@@ -1,0 +1,324 @@
+{
+  "nombre": "Carrera 30 con Calle 5 (Valencia, 2000)",
+  "ciudad": "Ejemplo publicado",
+  "analista": "",
+  "fecha": "",
+  "periodo": "",
+  "notas": "Volúmenes, anchos, pendientes y velocidades del ejemplo A.4 de Valencia Alaix, Principios sobre semáforos, Universidad Nacional de Colombia, 2000. El número de carriles se dedujo de los anchos de calzada y la figura A.5; cebras, esquinas y salidas son supuestos.",
+  "demarcacion_no_bloquear": false,
+  "senal_sr47": false,
+  "accesos": {
+    "S": {
+      "rumbo": 180,
+      "carriles": [
+        {
+          "ancho": 3.0,
+          "giros": [
+            "izquierda"
+          ]
+        },
+        {
+          "ancho": 3.6,
+          "giros": [
+            "directo"
+          ]
+        },
+        {
+          "ancho": 3.6,
+          "giros": [
+            "directo"
+          ]
+        },
+        {
+          "ancho": 3.6,
+          "giros": [
+            "directo",
+            "derecha"
+          ]
+        }
+      ],
+      "carriles_salida": 3,
+      "ancho_carril_salida": 3.6,
+      "separador": 0,
+      "radio_esquina": 8,
+      "velocidad": 40,
+      "pendiente": 1,
+      "volumenes": {
+        "izquierda": {
+          "livianos": 158.4,
+          "buses": 18.0,
+          "camiones": 3.6,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        },
+        "directo": {
+          "livianos": 699.6,
+          "buses": 79.5,
+          "camiones": 15.9,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        },
+        "derecha": {
+          "livianos": 79.2,
+          "buses": 9.0,
+          "camiones": 1.8,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        }
+      },
+      "cebra": {
+        "existe": true,
+        "ancho": 3,
+        "longitud": null,
+        "retranqueo": 1.0,
+        "volumen": 0,
+        "refugio": false,
+        "caras_peatonales": 2
+      },
+      "distancia_detencion": 1.2,
+      "ancho_linea_detencion": 0.5,
+      "caras_semaforo": 2,
+      "distancia_sp23": 80.0
+    },
+    "N": {
+      "rumbo": 0,
+      "carriles": [
+        {
+          "ancho": 3.0,
+          "giros": [
+            "izquierda"
+          ]
+        },
+        {
+          "ancho": 3.6,
+          "giros": [
+            "directo"
+          ]
+        },
+        {
+          "ancho": 3.6,
+          "giros": [
+            "directo"
+          ]
+        },
+        {
+          "ancho": 3.6,
+          "giros": [
+            "directo",
+            "derecha"
+          ]
+        }
+      ],
+      "carriles_salida": 3,
+      "ancho_carril_salida": 3.6,
+      "separador": 0,
+      "radio_esquina": 8,
+      "velocidad": 50,
+      "pendiente": -1,
+      "volumenes": {
+        "izquierda": {
+          "livianos": 99.4,
+          "buses": 11.3,
+          "camiones": 2.3,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        },
+        "directo": {
+          "livianos": 792.0,
+          "buses": 90.0,
+          "camiones": 18.0,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        },
+        "derecha": {
+          "livianos": 157.5,
+          "buses": 17.9,
+          "camiones": 3.6,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        }
+      },
+      "cebra": {
+        "existe": true,
+        "ancho": 3,
+        "longitud": null,
+        "retranqueo": 1.0,
+        "volumen": 0,
+        "refugio": false,
+        "caras_peatonales": 2
+      },
+      "distancia_detencion": 1.2,
+      "ancho_linea_detencion": 0.5,
+      "caras_semaforo": 2,
+      "distancia_sp23": 80.0
+    },
+    "O": {
+      "rumbo": 270,
+      "carriles": [
+        {
+          "ancho": 3.6,
+          "giros": [
+            "izquierda",
+            "directo"
+          ]
+        },
+        {
+          "ancho": 3.6,
+          "giros": [
+            "directo",
+            "derecha"
+          ]
+        }
+      ],
+      "carriles_salida": 1,
+      "ancho_carril_salida": 3.6,
+      "separador": 0,
+      "radio_esquina": 8,
+      "velocidad": 45,
+      "pendiente": 0.0,
+      "volumenes": {
+        "izquierda": {
+          "livianos": 127.4,
+          "buses": 2.6,
+          "camiones": 0,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        },
+        "directo": {
+          "livianos": 441.0,
+          "buses": 9.0,
+          "camiones": 0,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        },
+        "derecha": {
+          "livianos": 58.8,
+          "buses": 1.2,
+          "camiones": 0,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        }
+      },
+      "cebra": {
+        "existe": true,
+        "ancho": 3,
+        "longitud": null,
+        "retranqueo": 1.0,
+        "volumen": 0,
+        "refugio": false,
+        "caras_peatonales": 2
+      },
+      "distancia_detencion": 1.2,
+      "ancho_linea_detencion": 0.5,
+      "caras_semaforo": 2,
+      "distancia_sp23": 80.0
+    },
+    "E": {
+      "rumbo": 90,
+      "carriles": [
+        {
+          "ancho": 3.6,
+          "giros": [
+            "izquierda",
+            "directo",
+            "derecha"
+          ]
+        }
+      ],
+      "carriles_salida": 2,
+      "ancho_carril_salida": 3.6,
+      "separador": 0,
+      "radio_esquina": 8,
+      "velocidad": 45,
+      "pendiente": 0.0,
+      "volumenes": {
+        "izquierda": {
+          "livianos": 26.5,
+          "buses": 0.5,
+          "camiones": 0,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        },
+        "directo": {
+          "livianos": 176.4,
+          "buses": 3.6,
+          "camiones": 0,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        },
+        "derecha": {
+          "livianos": 117.6,
+          "buses": 2.4,
+          "camiones": 0,
+          "motos": 0,
+          "bicicletas": 0,
+          "fhp": 1.0
+        }
+      },
+      "cebra": {
+        "existe": true,
+        "ancho": 3,
+        "longitud": null,
+        "retranqueo": 1.0,
+        "volumen": 0,
+        "refugio": false,
+        "caras_peatonales": 2
+      },
+      "distancia_detencion": 1.2,
+      "ancho_linea_detencion": 0.5,
+      "caras_semaforo": 2,
+      "distancia_sp23": 80.0
+    }
+  },
+  "islas": [],
+  "parametros": {
+    "eq_livianos": 1.0,
+    "eq_buses": 2.25,
+    "eq_camiones": 2.5,
+    "eq_motos": 0.33,
+    "eq_bicicletas": 0.2,
+    "eq_izquierda_opuesta": 1.75,
+    "saturacion_base": 1650.0,
+    "factor_sitio": 1.0,
+    "longitud_vehiculo": 6.0,
+    "sobrepaso_directo": 3.0,
+    "sobrepaso_giro": 2.0,
+    "v_despeje_directo": 10.0,
+    "v_despeje_giro": 7.0,
+    "v_despeje_giro_cerrado": 5.0,
+    "v_entrada_vehiculo": 40.0,
+    "v_peaton": 1.2,
+    "v_entrada_peaton": 1.5,
+    "metodo_amarillo": "rilsa",
+    "tiempo_reaccion": 1.0,
+    "desaceleracion": 2.5,
+    "rojo_amarillo": 0.0,
+    "verde_minimo_vehicular": 6.0,
+    "verde_minimo_peatonal": 5.0,
+    "perdida_arranque": 2.0,
+    "ganancia_amarillo": 2.0,
+    "metodo_ciclo": "webster",
+    "ciclo_fijo": 90.0,
+    "ciclo_minimo": 30.0,
+    "ciclo_maximo": 120.0,
+    "multiplo_ciclo": 5,
+    "saturacion_objetivo": 0.9,
+    "izquierda_permisiva": false,
+    "giro_con_peatones": true,
+    "fase_peatonal_exclusiva": false,
+    "max_fases": 5
+  },
+  "plan_existente": [],
+  "version": 1
+}

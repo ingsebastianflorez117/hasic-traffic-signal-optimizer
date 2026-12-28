@@ -1,0 +1,276 @@
+"""Geometría en planta: carriles, cebras, líneas de detención y trayectorias.
+
+Sistema de ejes: x al este, y al norte, origen en el centro de la intersección.
+Sobre cada acceso se usan dos coordenadas locales:
+
+    t       distancia al centro, medida hacia afuera a lo largo del acceso
+    desvio  distancia al eje, positiva a la derecha de quien entra
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from .codificacion import ACCESOS, DERECHA, DIRECTO, GIRO_U, IZQUIERDA, codigo, destino
+from .modelo import Interseccion
+
+LARGO_TRAMO = 45.0  # largo dibujado de cada acceso
+
+
+@dataclass
+class GeoAcceso:
+    nombre: str
+    u: np.ndarray  # del centro hacia afuera
+    r: np.ndarray  # a la derecha de quien entra
+    carriles: list[tuple[float, float]]  # (desvío del eje del carril, ancho)
+    salidas: list[tuple[float, float]]
+    borde_entrada: float
+    borde_salida: float
+    esquina: float = 0.0  # t donde terminan los bordillos que se cruzan
+    tangente: float = 0.0  # t donde termina la curva de la esquina
+    curvas: tuple = ()  # (t de esquina, longitud tangente, radio) en entrada y salida
+    cebra_ini: float | None = None
+    cebra_fin: float | None = None
+    detencion: float = 0.0
+    lado_cebra: tuple[float, float] = (0.0, 0.0)  # desvíos de los dos extremos
+
+    def punto(self, t: float, desvio: float) -> np.ndarray:
+        return self.u * t + self.r * desvio
+
+    @property
+    def longitud_cebra(self) -> float:
+        return self.lado_cebra[1] - self.lado_cebra[0]
+
+
+@dataclass
+class Trayectoria:
+    """Línea media del recorrido de un carril de entrada a uno de salida."""
+
+    acceso: str
+    giro: str
+    carril: int
+    salida: str
+    carril_salida: int
+    ancho: float
+    puntos: np.ndarray  # empieza en la línea de detención
+    radio_interior: float = math.inf
+
+    def __post_init__(self):
+        tramos = np.hypot(*np.diff(self.puntos, axis=0).T)
+        self.s = np.concatenate([[0.0], np.cumsum(tramos)])
+
+    @property
+    def codigo(self) -> str:
+        return codigo(self.acceso, self.giro)
+
+    def en(self, s) -> np.ndarray:
+        """Punto(s) a la distancia s de la línea de detención."""
+        return np.stack(
+            [np.interp(s, self.s, self.puntos[:, 0]), np.interp(s, self.s, self.puntos[:, 1])], -1
+        )
+
+
+class Geometria:
+    def __init__(self, inter: Interseccion):
+        self.inter = inter
+        self.accesos = {a: self._acceso(a) for a in ACCESOS if a in inter.accesos}
+        self.orden = sorted(self.accesos, key=lambda a: inter.accesos[a].rumbo % 360)
+        self._esquinas()
+        self._cebras()
+        self.trayectorias = [t for a in self.accesos for t in self._trayectorias(a)]
+
+    # --- secciones transversales ------------------------------------------------
+    def _acceso(self, a: str) -> GeoAcceso:
+        acc = self.inter.accesos[a]
+        b = math.radians(acc.rumbo)
+        u = np.array([math.sin(b), math.cos(b)])
+        d = -u
+        r = np.array([d[1], -d[0]])
+        ancho_ent = sum(c.ancho for c in acc.carriles)
+        ancho_sal = acc.carriles_salida * acc.ancho_carril_salida
+        # Vía de un solo sentido: la calzada se centra en el eje.
+        x = acc.separador / 2 if ancho_ent and ancho_sal else -ancho_ent / 2
+        carriles = []
+        for c in acc.carriles:
+            carriles.append((x + c.ancho / 2, c.ancho))
+            x += c.ancho
+        borde_ent = x
+        x = -acc.separador / 2 if ancho_ent and ancho_sal else ancho_sal / 2
+        salidas = []
+        for _ in range(acc.carriles_salida):
+            salidas.append((x - acc.ancho_carril_salida / 2, acc.ancho_carril_salida))
+            x -= acc.ancho_carril_salida
+        borde_sal = x
+        if not ancho_ent:
+            borde_ent = ancho_sal / 2
+        if not ancho_sal:
+            borde_sal = -ancho_ent / 2
+        return GeoAcceso(a, u, r, carriles, salidas, borde_ent, borde_sal)
+
+    def angulo_a_siguiente(self, a: str) -> float:
+        """Ángulo en grados, en sentido horario, hasta el acceso siguiente."""
+        i = self.orden.index(a)
+        b = self.orden[(i + 1) % len(self.orden)]
+        rumbo = self.inter.accesos
+        return (rumbo[b].rumbo - rumbo[a].rumbo) % 360 or 360.0
+
+    def siguiente(self, a: str) -> str:
+        return self.orden[(self.orden.index(a) + 1) % len(self.orden)]
+
+    def _esquinas(self) -> None:
+        """Cruza el bordillo de salida de cada acceso con el de entrada del siguiente."""
+        datos = {a: {"entrada": (0.0, 0.0, 0.0), "salida": (0.0, 0.0, 0.0)} for a in self.accesos}
+        for a in self.orden:
+            b, theta = self.siguiente(a), self.angulo_a_siguiente(a)
+            if theta > 165:
+                continue  # frente recto (intersección en T)
+            ga, gb = self.accesos[a], self.accesos[b]
+            ta, tb = _cruce_de_rectas(
+                ga.r * ga.borde_salida, ga.u, gb.r * gb.borde_entrada, gb.u
+            )
+            radio = self.inter.accesos[b].radio_esquina
+            tangente = radio / math.tan(math.radians(theta) / 2)
+            datos[a]["salida"] = (ta, tangente, radio)
+            datos[b]["entrada"] = (tb, tangente, radio)
+        for a, g in self.accesos.items():
+            g.curvas = (datos[a]["entrada"], datos[a]["salida"])
+            g.esquina = max(0.0, *(c[0] for c in g.curvas))
+            g.tangente = max(g.esquina, *(c[0] + c[1] for c in g.curvas))
+
+    def _cebras(self) -> None:
+        for a, g in self.accesos.items():
+            acc = self.inter.accesos[a]
+            if not acc.cebra.existe:
+                g.detencion = g.esquina + acc.distancia_detencion
+                continue
+            g.cebra_ini = g.esquina + acc.cebra.retranqueo
+            g.cebra_fin = g.cebra_ini + acc.cebra.ancho
+            g.detencion = g.cebra_fin + acc.distancia_detencion
+            t = (g.cebra_ini + g.cebra_fin) / 2
+            ent, sal = (_ensanche(t, *c) for c in g.curvas)
+            g.lado_cebra = (g.borde_salida - sal, g.borde_entrada + ent)
+
+    # --- trayectorias -------------------------------------------------------------
+    def _trayectorias(self, a: str) -> list[Trayectoria]:
+        carriles = self.inter.accesos[a].carriles
+        resultado = []
+        for giro in (IZQUIERDA, DIRECTO, DERECHA, GIRO_U):
+            usados = [i for i, c in enumerate(carriles) if giro in c.giros]
+            b = destino(a, giro)
+            if not usados or b not in self.accesos or not self.accesos[b].salidas:
+                continue
+            n = len(self.accesos[b].salidas)
+            for k, i in enumerate(usados):
+                if giro == DERECHA:  # del andén hacia adentro
+                    j = n - 1 - min(len(usados) - 1 - k, n - 1)
+                elif giro == DIRECTO:  # se conserva la distancia al andén si caben
+                    j = max(0, n - len(usados)) + k if n > len(usados) else min(k, n - 1)
+                else:
+                    j = min(k, n - 1)
+                resultado.append(self._trayectoria(a, giro, i, b, j))
+        return resultado
+
+    def _trayectoria(self, a, giro, i, b, j) -> Trayectoria:
+        ga, gb = self.accesos[a], self.accesos[b]
+        desvio_a, ancho = ga.carriles[i]
+        desvio_b, _ = gb.salidas[j]
+        inicio = ga.punto(ga.detencion, desvio_a)
+        fin = gb.punto(gb.detencion + 12.0, desvio_b)
+        radio = math.inf
+        if giro == GIRO_U:
+            radio = abs(desvio_a - desvio_b) / 2
+            centro = ga.punto(ga.esquina, (desvio_a + desvio_b) / 2)
+            ang = np.linspace(0, math.pi, 25)
+            medio = [centro + ga.r * radio * math.cos(x) - ga.u * radio * math.sin(x) for x in ang]
+        else:
+            deflexion = math.degrees(math.acos(np.clip(np.dot(-ga.u, gb.u), -1, 1)))
+            if deflexion < 25:
+                medio = [ga.punto(ga.esquina, desvio_a), gb.punto(gb.esquina, desvio_b)]
+            else:
+                medio, radio = self._curva(ga, desvio_a, gb, desvio_b, giro)
+        puntos = np.array([inicio, *medio, fin])
+        distintos = np.r_[True, np.hypot(*np.diff(puntos, axis=0).T) > 1e-6]
+        radio_int = radio - ancho / 2 if math.isfinite(radio) else math.inf
+        return Trayectoria(a, giro, i, b, j, ancho, puntos[distintos], radio_int)
+
+    def _inicio_giro(self, g: GeoAcceso, giro: str) -> float:
+        """Distancia al centro donde el vehículo empieza (o termina) de girar.
+
+        La derecha sigue la curva del bordillo. La izquierda se abre desde la mitad de la
+        cebra, como en la práctica, para pasar por delante de la izquierda enfrentada.
+        """
+        if giro == DERECHA:
+            return g.tangente
+        return (g.cebra_ini + g.cebra_fin) / 2 if g.cebra_ini is not None else g.esquina + 3.0
+
+    def _curva(self, ga, desvio_a, gb, desvio_b, giro):
+        """Curva tangente al carril de entrada y al de salida, y su radio mínimo.
+
+        Es un cuarto de elipse (Bézier cúbica), que se vuelve arco de círculo cuando las
+        dos tangentes son iguales y los accesos son perpendiculares.
+        """
+        pa, pb = ga.r * desvio_a, gb.r * desvio_b
+        ta, tb = _cruce_de_rectas(pa, ga.u, pb, gb.u)
+        la, lb = self._inicio_giro(ga, giro) - ta, self._inicio_giro(gb, giro) - tb
+        vertice = pa + ga.u * ta
+        if min(la, lb) < 0.5:
+            return [vertice], 0.0
+        if giro == DERECHA:
+            la = lb = min(la, lb)
+        k = 0.5523
+        p0, p3 = vertice + ga.u * la, vertice + gb.u * lb
+        p1, p2 = p0 + (vertice - p0) * k, p3 + (vertice - p3) * k
+        x = np.linspace(0, 1, 25)[:, None]
+        curva = (1 - x) ** 3 * p0 + 3 * (1 - x) ** 2 * x * p1 + 3 * (1 - x) * x**2 * p2 + x**3 * p3
+        d1 = 3 * ((1 - x) ** 2 * (p1 - p0) + 2 * (1 - x) * x * (p2 - p1) + x**2 * (p3 - p2))
+        d2 = 6 * ((1 - x) * (p2 - 2 * p1 + p0) + x * (p3 - 2 * p2 + p1))
+        giro_local = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0])
+        radios = np.linalg.norm(d1, axis=1) ** 3 / np.maximum(giro_local, 1e-9)
+        return list(curva), float(radios.min())
+
+    # --- contorno para dibujar ------------------------------------------------------
+    def contorno(self) -> np.ndarray:
+        """Polígono de la calzada, en sentido horario."""
+        pts = []
+        for a in self.orden:
+            g = self.accesos[a]
+            lejos = g.detencion + LARGO_TRAMO
+            pts += [g.punto(lejos, g.borde_entrada), g.punto(lejos, g.borde_salida)]
+            t, tangente, radio = g.curvas[1]
+            sig = self.accesos[self.siguiente(a)]
+            if self.angulo_a_siguiente(a) > 165:
+                pts += [g.punto(0, g.borde_salida), sig.punto(0, sig.borde_entrada)]
+                continue
+            vertice = g.punto(t, g.borde_salida)
+            if radio < 0.05:
+                pts.append(vertice)
+                continue
+            p0, p1 = vertice + g.u * tangente, vertice + sig.u * tangente
+            bis = g.u + sig.u
+            centro = vertice + bis / np.linalg.norm(bis) * math.hypot(radio, tangente)
+            a0, a1 = (math.atan2(*(p - centro)[::-1]) for p in (p0, p1))
+            dif = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
+            for x in np.linspace(0, dif, 13):
+                pts.append(centro + radio * np.array([math.cos(a0 + x), math.sin(a0 + x)]))
+        return np.array(pts)
+
+
+def _cruce_de_rectas(p, u, q, v) -> tuple[float, float]:
+    """Parámetros (t, s) donde p + t·u = q + s·v."""
+    m = np.array([[u[0], -v[0]], [u[1], -v[1]]])
+    if abs(np.linalg.det(m)) < 1e-9:
+        return 0.0, 0.0
+    t, s = np.linalg.solve(m, q - p)
+    return float(t), float(s)
+
+
+def _ensanche(t: float, esquina: float, tangente: float, radio: float) -> float:
+    """Cuánto se abre el bordillo a la distancia t por efecto de la curva de la esquina."""
+    falta = esquina + tangente - t
+    if falta <= 0 or radio <= 0:
+        return 0.0
+    falta = min(falta, radio)
+    return radio - math.sqrt(radio**2 - falta**2)
