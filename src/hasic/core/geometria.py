@@ -10,14 +10,24 @@ Sobre cada acceso se usan dos coordenadas locales:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import product
 
 import numpy as np
 
-from .codificacion import ACCESOS, DERECHA, DIRECTO, GIRO_U, IZQUIERDA, codigo, destino
-from .modelo import Interseccion
-
-LARGO_TRAMO = 45.0  # largo dibujado de cada acceso
+from .codificacion import (
+    ACCESOS,
+    BICI,
+    DERECHA,
+    DIRECTO,
+    GIRO_U,
+    IZQUIERDA,
+    MIXTO,
+    TIPOS_CARRIL,
+    codigo_flujo,
+    destino,
+)
+from .modelo import LARGO_TRAMO, Interseccion
 
 
 @dataclass
@@ -36,9 +46,17 @@ class GeoAcceso:
     cebra_fin: float | None = None
     detencion: float = 0.0
     lado_cebra: tuple[float, float] = (0.0, 0.0)  # desvíos de los dos extremos
+    tipos: list[str] = field(default_factory=list)  # de cada carril de entrada
+    tipos_salida: list[str] = field(default_factory=list)
+    largo: float = LARGO_TRAMO
 
     def punto(self, t: float, desvio: float) -> np.ndarray:
         return self.u * t + self.r * desvio
+
+    @property
+    def lejos(self) -> float:
+        """Distancia al centro donde termina el dibujo del acceso."""
+        return self.detencion + self.largo
 
     @property
     def longitud_cebra(self) -> float:
@@ -57,6 +75,8 @@ class Trayectoria:
     ancho: float
     puntos: np.ndarray  # empieza en la línea de detención
     radio_interior: float = math.inf
+    tipo: str = MIXTO  # tipo del carril de entrada
+    tipo_salida: str = MIXTO
 
     def __post_init__(self):
         tramos = np.hypot(*np.diff(self.puntos, axis=0).T)
@@ -64,7 +84,7 @@ class Trayectoria:
 
     @property
     def codigo(self) -> str:
-        return codigo(self.acceso, self.giro)
+        return codigo_flujo(self.acceso, self.giro, self.tipo)
 
     def en(self, s) -> np.ndarray:
         """Punto(s) a la distancia s de la línea de detención."""
@@ -90,7 +110,8 @@ class Geometria:
         d = -u
         r = np.array([d[1], -d[0]])
         ancho_ent = sum(c.ancho for c in acc.carriles)
-        ancho_sal = acc.carriles_salida * acc.ancho_carril_salida
+        lista_salidas = acc.lista_salidas()
+        ancho_sal = sum(c.ancho for c in lista_salidas)
         # Vía de un solo sentido: la calzada se centra en el eje.
         x = acc.separador / 2 if ancho_ent and ancho_sal else -ancho_ent / 2
         carriles = []
@@ -100,15 +121,18 @@ class Geometria:
         borde_ent = x
         x = -acc.separador / 2 if ancho_ent and ancho_sal else ancho_sal / 2
         salidas = []
-        for _ in range(acc.carriles_salida):
-            salidas.append((x - acc.ancho_carril_salida / 2, acc.ancho_carril_salida))
-            x -= acc.ancho_carril_salida
+        for c in lista_salidas:
+            salidas.append((x - c.ancho / 2, c.ancho))
+            x -= c.ancho
         borde_sal = x
         if not ancho_ent:
             borde_ent = ancho_sal / 2
         if not ancho_sal:
             borde_sal = -ancho_ent / 2
-        return GeoAcceso(a, u, r, carriles, salidas, borde_ent, borde_sal)
+        return GeoAcceso(
+            a, u, r, carriles, salidas, borde_ent, borde_sal, largo=acc.largo,
+            tipos=[c.tipo for c in acc.carriles], tipos_salida=[c.tipo for c in lista_salidas],
+        )
 
     def angulo_a_siguiente(self, a: str) -> float:
         """Ángulo en grados, en sentido horario, hasta el acceso siguiente."""
@@ -157,20 +181,25 @@ class Geometria:
     def _trayectorias(self, a: str) -> list[Trayectoria]:
         carriles = self.inter.accesos[a].carriles
         resultado = []
-        for giro in (IZQUIERDA, DIRECTO, DERECHA, GIRO_U):
-            usados = [i for i, c in enumerate(carriles) if giro in c.giros]
+        for giro, tipo in product((IZQUIERDA, DIRECTO, DERECHA, GIRO_U), TIPOS_CARRIL):
+            usados = [i for i, c in enumerate(carriles) if giro in c.giros and c.tipo == tipo]
             b = destino(a, giro)
-            if not usados or b not in self.accesos or not self.accesos[b].salidas:
+            if not usados or b not in self.accesos:
                 continue
-            n = len(self.accesos[b].salidas)
+            posibles = self.inter.accesos[b].salidas_para(tipo)
+            if not posibles:
+                continue
+            n = len(posibles)
             for k, i in enumerate(usados):
-                if giro == DERECHA:  # del andén hacia adentro
+                # La bicicleta sin carril propio de salida sigue junto al andén.
+                junto_al_anden = tipo == BICI != self.accesos[b].tipos_salida[posibles[0]]
+                if giro == DERECHA or junto_al_anden:  # del andén hacia adentro
                     j = n - 1 - min(len(usados) - 1 - k, n - 1)
                 elif giro == DIRECTO:  # se conserva la distancia al andén si caben
                     j = max(0, n - len(usados)) + k if n > len(usados) else min(k, n - 1)
                 else:
                     j = min(k, n - 1)
-                resultado.append(self._trayectoria(a, giro, i, b, j))
+                resultado.append(self._trayectoria(a, giro, i, b, posibles[j]))
         return resultado
 
     def _trayectoria(self, a, giro, i, b, j) -> Trayectoria:
@@ -194,7 +223,9 @@ class Geometria:
         puntos = np.array([inicio, *medio, fin])
         distintos = np.r_[True, np.hypot(*np.diff(puntos, axis=0).T) > 1e-6]
         radio_int = radio - ancho / 2 if math.isfinite(radio) else math.inf
-        return Trayectoria(a, giro, i, b, j, ancho, puntos[distintos], radio_int)
+        return Trayectoria(
+            a, giro, i, b, j, ancho, puntos[distintos], radio_int, ga.tipos[i], gb.tipos_salida[j]
+        )
 
     def _inicio_giro(self, g: GeoAcceso, giro: str) -> float:
         """Distancia al centro donde el vehículo empieza (o termina) de girar.
@@ -237,7 +268,7 @@ class Geometria:
         pts = []
         for a in self.orden:
             g = self.accesos[a]
-            lejos = g.detencion + LARGO_TRAMO
+            lejos = g.lejos
             pts += [g.punto(lejos, g.borde_entrada), g.punto(lejos, g.borde_salida)]
             t, tangente, radio = g.curvas[1]
             sig = self.accesos[self.siguiente(a)]

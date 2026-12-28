@@ -31,6 +31,7 @@ URL = f"https://github.com/pyodide/pyodide/releases/download/{PYODIDE}/pyodide-{
 NUCLEO = ["pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "pyodide-lock.json",
           "python_stdlib.zip"]
 # Paquetes de Pyodide y de PyPI que lleva cada grupo. La página carga los grupos en este orden.
+GUIONES = ("app.js", "editor/paneles.js", "editor/plano.js", "editor/modo.js", "inicio.js")
 GRUPOS = {
     "calculo": (["numpy"], []),
     "figuras": (["matplotlib", "contourpy", "cycler", "kiwisolver", "packaging", "pillow",
@@ -134,10 +135,10 @@ def archivo_unico() -> None:
     estilo = re.sub(r"url\((fuentes/[^)]+)\)", letra, (WEB / "app.css").read_text(encoding="utf-8"))
     guiones = (f'<script type="text/plain" id="arranque">\n{leer("arranque.js")}</script>\n'
                f'<script type="text/plain" id="paquete">{base64.b64encode(paquete).decode()}</script>\n'
-               f'<script>\n{leer("local.js")}</script>\n<script>\n{leer("app.js")}</script>')
+               + "\n".join(f"<script>\n{leer(n)}</script>" for n in ("local.js", *GUIONES)))
     pagina = (WEB / "index.html").read_text(encoding="utf-8")
     for marca, nuevo in (('<link rel="stylesheet" href="app.css">', f"<style>\n{estilo}</style>"),
-                         ('<script src="app.js"></script>', guiones)):
+                         ("\n".join(f'<script src="{n}"></script>' for n in GUIONES), guiones)):
         if marca not in pagina:
             raise SystemExit(f"index.html ya no contiene {marca}")
         pagina = pagina.replace(marca, nuevo)
@@ -150,7 +151,7 @@ def main() -> None:
     shutil.rmtree(DIST, ignore_errors=True)
     python = DIST / "python"
     letras = [f"fuentes/{p.name}" for p in sorted((WEB / "fuentes").iterdir())]
-    for n in ("index.html", "app.css", "app.js", "trabajador.js", *letras):
+    for n in ("index.html", "app.css", *GUIONES, "trabajador.js", *letras):
         escribir(DIST / n, (WEB / n).read_bytes())
     for n in NUCLEO[:4]:
         escribir(python / n, (pyodide / n).read_bytes())
@@ -175,7 +176,7 @@ def main() -> None:
     fuente = RAIZ / "src"
     hasic = {str(p.relative_to(fuente).as_posix()): p.read_text(encoding="utf-8")
              for p in sorted((fuente / "hasic").rglob("*")) if p.suffix in (".py", ".json")}
-    ejemplos = {p.stem: p.read_text(encoding="utf-8") for p in sorted((RAIZ / "data").glob("*.json"))}
+    ejemplos = {p.stem: p.read_text(encoding="utf-8") for p in sorted((RAIZ / "data").rglob("*.json"))}
     escribir_json(python / "hasic.json", {"textos": hasic, "archivos": {}, "ejemplos": ejemplos})
 
     tamanos = {str(p.relative_to(python).as_posix()): p.stat().st_size

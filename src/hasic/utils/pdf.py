@@ -26,7 +26,7 @@ from . import graficos, tablas
 
 _AZUL = colors.HexColor("#1F4E5F")
 _FONDO = {
-    "X": "#F4C7C3", "P": "#FCE8B2", "—": "#E6E8EB",
+    "X": "#F4C7C3", "I": "#F4C7C3", "M": "#FCE8B2", "P": "#FCE8B2", "—": "#E6E8EB",
     "No cumple": "#F4C7C3", "Advertencia": "#FCE8B2", "Cumple": "#CFE8D5",
 }
 _base = getSampleStyleSheet()
@@ -72,9 +72,16 @@ def exportar_pdf(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
     e += _seccion("Alternativas evaluadas", _tabla(tablas.alternativas(res), ancho, {9: 6}))
     e += _seccion(
         "Matriz de conflictos",
-        Paragraph("X: exige fases separadas. P: permitido cediendo el paso.", _TXT),
+        Paragraph(tablas.nota_matriz(res), _TXT),
         _tabla(tablas.matriz_conflictos(res).reset_index(names="Grupo"), ancho),
     )
+    if res.inter.complejo:
+        e += _seccion("Conflictos por tipo de usuario",
+                      _tabla(tablas.conflictos_por_usuario(res), ancho))
+        e += [Paragraph("Puntos de conflicto X y M", _T2), Paragraph(
+            f"X: cruce ({tablas.contar(res, 'cruce')}). "
+            f"M: convergencia ({tablas.contar(res, 'convergencia')}).", _TXT),
+            _tabla(tablas.puntos_conflicto(res), ancho, {10: 1.6}), Spacer(1, 8)]
     e += _seccion(
         "Matriz de entretiempos (s)",
         Paragraph("La fila despeja y la columna entra.", _TXT),
@@ -85,7 +92,8 @@ def exportar_pdf(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
     e += [Paragraph("Volúmenes vehiculares", _T2), _tabla(tablas.volumenes(res), ancho)]
     if not (peat := tablas.peatones(res)).empty:
         e += _seccion("Cruces peatonales", _tabla(peat, ancho))
-    e += _seccion("Carga por carril", _tabla(tablas.carriles(res), ancho))
+    nota = [Paragraph(tablas.NOTA_BICI, _TXT)] if res.inter.complejo else []
+    e += _seccion("Carga por carril", *nota, _tabla(tablas.carriles(res), ancho))
     e += [Paragraph("Diagnóstico normativo", _T2),
           _tabla(tablas.hallazgos(res.geometria + (ev.hallazgos if ev else [])), ancho,
                  {1: 1.4, 2: 1.8, 3: 4, 4: 4})]

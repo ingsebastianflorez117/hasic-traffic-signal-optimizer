@@ -1,8 +1,8 @@
 'use strict';
 // Página de HASIC. Aquí solo hay interfaz: los datos y el cálculo están en Python (trabajador.js).
+// Este archivo tiene lo común y el modo sencillo; el editor geométrico está en editor/.
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const CLAVE = 'hasic.documento';
 const recordar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 const recordado = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
@@ -11,7 +11,9 @@ let res = null;        // últimos resultados
 let plan = 0;          // plan elegido
 let ejemplos = {};
 let descargas = null;
-let tab = {datos: 'Acceso', resultados: 'Dibujo'};
+let modo = 'simple';   // 'simple' o 'complejo' (editor geométrico)
+const tabs = {simple: {datos: 'Acceso', resultados: 'Dibujo'}, complejo: {datos: 'Acceso', resultados: 'Dibujo'}};
+let tab = tabs.simple;
 
 // --- comunicación con Python ----------------------------------------------------------
 let trabajador;
@@ -28,7 +30,7 @@ let numero = 0;
 function pedir(metodo, ...args) {
   return new Promise((ok, mal) => {
     espera.set(++numero, {ok, mal});
-    trabajador.postMessage({id: numero, metodo, args});
+    trabajador.postMessage({id: numero, metodo, args, modo});
   });
 }
 trabajador.onmessage = ({data}) => {
@@ -79,7 +81,7 @@ function recibir(nuevo) {
   pintarPanel();
   if (doc !== previo) {
     previo = doc;
-    recordar(CLAVE, doc);
+    recordar(MODOS[modo].clave, doc);
     programarCalculo();
   }
 }
@@ -119,7 +121,7 @@ function pintarResumen() {
   const dato = (n, v, mal) => `<div><dt>${n}</dt><dd${mal ? ' class="mal"' : ''}>${esc(v)}</dd></div>`;
   $('resumen').innerHTML = `<select id="plan" class="plan" aria-label="Plan">${res.planes.map((x, i) =>
     `<option value="${i}"${i === plan ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select><dl>` +
-    dato('Ciclo', `${p.ciclo} s`) + dato('Fases', p.fases) + dato('Saturación', p.saturacion, p.saturacion > 1) +
+    MODOS[modo].resumen(res).map(x => dato(...x)).join('') + dato('Ciclo', `${p.ciclo} s`) + dato('Fases', p.fases) + dato('Saturación', p.saturacion, p.saturacion > 1) +
     dato('Demora', `${p.demora} s/veh`) + dato('Nivel', p.nivel, p.malo) +
     dato('Incumplimientos', p.incumple, p.incumple) + '</dl>' +
     (res.aviso ? `<p class="mal">${esc(res.aviso)}</p>` : '');
@@ -127,7 +129,7 @@ function pintarResumen() {
 }
 
 // --- páginas de resultados ------------------------------------------------------------------
-const FONDO = {'X': 't-malo', 'No cumple': 't-malo', 'P': 't-aviso', 'Advertencia': 't-aviso', '—': 't-nada', 'Cumple': 't-bien'};
+const FONDO = {'X': 't-malo', 'I': 't-malo', 'M': 't-aviso', 'No cumple': 't-malo', 'P': 't-aviso', 'Advertencia': 't-aviso', '—': 't-nada', 'Cumple': 't-bien'};
 function tabla(t, anchas = []) {
   const celda = (v, j) => `<td class="${FONDO[v] ?? ''}${anchas.includes(j) ? ' texto' : ''}">${esc(v)}</td>`;
   return `<div class="scroll"><table class="tabla${t.indice ? ' matriz' : ''}"><thead><tr>${t.indice ? '<th></th>' : ''}${
@@ -157,7 +159,7 @@ function pintarPagina() {
   $('pagina').hidden = enDibujo;
   if (enDibujo || !res) return;
   $('pagina').innerHTML = res.error ? parrafo('Corrija los datos para ver los resultados.')
-    : PAGINAS[tab.resultados](res, res.planes[plan]) || parrafo('No hay un plan para mostrar.');
+    : MODOS[modo].paginas[tab.resultados](res, res.planes[plan]) || parrafo('No hay un plan para mostrar.');
   $('pagina').querySelectorAll('[data-figura]').forEach(mostrarFigura);
 }
 
@@ -210,7 +212,38 @@ const texto = (titulo, ruta, area) => `<div class="campo ancho"><label for="f-${
 const lista = (titulo, ruta, opciones) => `<div class="campo"><label for="f-${ruta.join('-')}">${titulo}</label>
   <select id="f-${ruta.join('-')}" data-texto='${JSON.stringify(ruta)}'>${Object.entries(opciones).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`;
 const accion = (titulo, ...op) => `<button data-op='${JSON.stringify(op)}'>${titulo}</button>`;
-const leer = ruta => ruta.reduce((o, k) => o?.[k], est.inter);
+const leer = ruta => MODOS[modo].leer(ruta);
+
+const panelParametros = p => h2('Organización de fases') +
+      marca('Izquierda permisiva (cede ante el directo opuesto)', p('izquierda_permisiva'), 'El Manual 2024 (4.4.1) exige flecha verde en vías de doble sentido.') +
+      marca('Giros junto con peatones paralelos', p('giro_con_peatones'), 'Los vehículos que giran ceden el paso a los peatones de la cebra de salida.') +
+      marca('Fase peatonal exclusiva (todo rojo vehicular)', p('fase_peatonal_exclusiva')) +
+      num('Máximo de fases', p('max_fases'), 2, 6, 0) +
+      h2('Ciclo y verdes') +
+      lista('Método', p('metodo_ciclo'), {webster: 'Webster', rilsa: 'RILSA, saturación objetivo', fijo: 'Ciclo fijo'}) +
+      num('Ciclo fijo', p('ciclo_fijo'), 20, 240, 0, 's') + num('Ciclo mínimo', p('ciclo_minimo'), 20, 120, 0, 's') +
+      num('Ciclo máximo', p('ciclo_maximo'), 60, 240, 0, 's') + num('Redondear a múltiplos de', p('multiplo_ciclo'), 1, 10, 0, 's') +
+      num('Saturación objetivo', p('saturacion_objetivo'), 0.5, 1) +
+      num('Verde mínimo vehicular', p('verde_minimo_vehicular'), 5, 30, 0, 's') + num('Verde mínimo peatonal', p('verde_minimo_peatonal'), 4, 30, 0, 's') +
+      num('Pérdida al arranque', p('perdida_arranque'), 0, 6, 0, 's') + num('Ganancia en amarillo', p('ganancia_amarillo'), 0, 6, 0, 's') +
+      h2('Entretiempos (Manual 2024, 4.4.4, y RILSA 2.5)') +
+      lista('Amarillo', p('metodo_amarillo'), {rilsa: 'RILSA, por velocidad', cinematico: 'Reacción y frenado'}) +
+      num('Tiempo de reacción', p('tiempo_reaccion'), 0.5, 3, 1, 's') + num('Desaceleración', p('desaceleracion'), 1.5, 4.5, 1, 'm/s²') +
+      num('Rojo y amarillo', p('rojo_amarillo'), 0, 3, 0, 's', 'Aviso antes del verde, dentro del entretiempo') +
+      num('Sobrepaso, directo', p('sobrepaso_directo'), 0, 6, 1, 's') + num('Sobrepaso, giros', p('sobrepaso_giro'), 0, 6, 1, 's') +
+      num('Sobrepaso, bicicletas', p('sobrepaso_bicicleta'), 0, 6, 1, 's') + num('Sobrepaso, peatones', p('sobrepaso_peaton'), 0, 6, 1, 's') +
+      num('Despeje, directo', p('v_despeje_directo'), 3, 20, 1, 'm/s') + num('Despeje, giros', p('v_despeje_giro'), 2, 15, 1, 'm/s') +
+      num('Despeje, giros cerrados', p('v_despeje_giro_cerrado'), 2, 15, 1, 'm/s', 'Radio menor a 10 m. El Manual fija 5 m/s') +
+      num('Longitud del vehículo', p('longitud_vehiculo'), 0, 25, 1, 'm') +
+      num('Velocidad de entrada', p('v_entrada_vehiculo'), 10, 80, 1, 'km/h', '25.2 km/h (7 m/s) en el Manual; 40 km/h en RILSA') +
+      num('Velocidad del peatón', p('v_peaton'), 0.6, 1.5, 2, 'm/s') +
+      marca('Calcular el despeje de las bicicletas', p('despeje_bicicletas'), 'Desactívela solo si los ciclistas tienen semáforo propio.') +
+      num('Despeje, bicicletas', p('v_despeje_bicicleta'), 1, 10, 1, 'm/s') +
+      h2('Demanda y capacidad') +
+      TIPOS.map(t => num(`Equivalencia, ${t}`, p(`eq_${t}`), 0, 6)).join('') +
+      num('Equivalencia, izquierda opuesta', p('eq_izquierda_opuesta'), 1, 5) +
+      num('Saturación base por carril', p('saturacion_base'), 800, 2400, 0, 'ADE/hv') +
+      num('Factor del sitio', p('factor_sitio'), 0.5, 1.2, 2, '', '1.20 bueno; 1.00 promedio; 0.85 pobre');
 
 const PANELES = {
   Acceso() {
@@ -256,39 +289,7 @@ const PANELES = {
       est.movimientos.map(([a, g, rotulo], i) => `<tr><th scope="row">${esc(rotulo)}</th>${[...TIPOS, 'fhp'].map((t, j) =>
         `<td><input id="v-${i}-${j}" inputmode="decimal" autocomplete="off" aria-label="${esc(rotulo)}, ${t}" data-celda='${JSON.stringify(['accesos', a, 'volumenes', g, t])}'></td>`).join('')}<td class="total" data-total="${a} ${g}"></td></tr>`).join('')}</tbody></table></div>`;
   },
-  Parámetros() {
-    const p = c => ['parametros', c];
-    return h2('Organización de fases') +
-      marca('Izquierda permisiva (cede ante el directo opuesto)', p('izquierda_permisiva'), 'El Manual 2024 (4.4.1) exige flecha verde en vías de doble sentido.') +
-      marca('Giros junto con peatones paralelos', p('giro_con_peatones'), 'Los vehículos que giran ceden el paso a los peatones de la cebra de salida.') +
-      marca('Fase peatonal exclusiva (todo rojo vehicular)', p('fase_peatonal_exclusiva')) +
-      num('Máximo de fases', p('max_fases'), 2, 6, 0) +
-      h2('Ciclo y verdes') +
-      lista('Método', p('metodo_ciclo'), {webster: 'Webster', rilsa: 'RILSA, saturación objetivo', fijo: 'Ciclo fijo'}) +
-      num('Ciclo fijo', p('ciclo_fijo'), 20, 240, 0, 's') + num('Ciclo mínimo', p('ciclo_minimo'), 20, 120, 0, 's') +
-      num('Ciclo máximo', p('ciclo_maximo'), 60, 240, 0, 's') + num('Redondear a múltiplos de', p('multiplo_ciclo'), 1, 10, 0, 's') +
-      num('Saturación objetivo', p('saturacion_objetivo'), 0.5, 1) +
-      num('Verde mínimo vehicular', p('verde_minimo_vehicular'), 5, 30, 0, 's') + num('Verde mínimo peatonal', p('verde_minimo_peatonal'), 4, 30, 0, 's') +
-      num('Pérdida al arranque', p('perdida_arranque'), 0, 6, 0, 's') + num('Ganancia en amarillo', p('ganancia_amarillo'), 0, 6, 0, 's') +
-      h2('Entretiempos (Manual 2024, 4.4.4, y RILSA 2.5)') +
-      lista('Amarillo', p('metodo_amarillo'), {rilsa: 'RILSA, por velocidad', cinematico: 'Reacción y frenado'}) +
-      num('Tiempo de reacción', p('tiempo_reaccion'), 0.5, 3, 1, 's') + num('Desaceleración', p('desaceleracion'), 1.5, 4.5, 1, 'm/s²') +
-      num('Rojo y amarillo', p('rojo_amarillo'), 0, 3, 0, 's', 'Aviso antes del verde, dentro del entretiempo') +
-      num('Sobrepaso, directo', p('sobrepaso_directo'), 0, 6, 1, 's') + num('Sobrepaso, giros', p('sobrepaso_giro'), 0, 6, 1, 's') +
-      num('Sobrepaso, bicicletas', p('sobrepaso_bicicleta'), 0, 6, 1, 's') + num('Sobrepaso, peatones', p('sobrepaso_peaton'), 0, 6, 1, 's') +
-      num('Despeje, directo', p('v_despeje_directo'), 3, 20, 1, 'm/s') + num('Despeje, giros', p('v_despeje_giro'), 2, 15, 1, 'm/s') +
-      num('Despeje, giros cerrados', p('v_despeje_giro_cerrado'), 2, 15, 1, 'm/s', 'Radio menor a 10 m. El Manual fija 5 m/s') +
-      num('Longitud del vehículo', p('longitud_vehiculo'), 0, 25, 1, 'm') +
-      num('Velocidad de entrada', p('v_entrada_vehiculo'), 10, 80, 1, 'km/h', '25.2 km/h (7 m/s) en el Manual; 40 km/h en RILSA') +
-      num('Velocidad del peatón', p('v_peaton'), 0.6, 1.5, 2, 'm/s') +
-      marca('Calcular el despeje de las bicicletas', p('despeje_bicicletas'), 'Desactívela solo si los ciclistas tienen semáforo propio.') +
-      num('Despeje, bicicletas', p('v_despeje_bicicleta'), 1, 10, 1, 'm/s') +
-      h2('Demanda y capacidad') +
-      TIPOS.map(t => num(`Equivalencia, ${t}`, p(`eq_${t}`), 0, 6)).join('') +
-      num('Equivalencia, izquierda opuesta', p('eq_izquierda_opuesta'), 1, 5) +
-      num('Saturación base por carril', p('saturacion_base'), 800, 2400, 0, 'ADE/hv') +
-      num('Factor del sitio', p('factor_sitio'), 0.5, 1.2, 2, '', '1.20 bueno; 1.00 promedio; 0.85 pobre');
-  },
+  Parámetros: () => panelParametros(c => ['parametros', c]),
   'Plan existente'() {
     return parrafo('Ingrese las fases del plan que opera hoy para revisar su seguridad y compararlo. Escriba los movimientos separados por comas, por ejemplo: 1, 9(1), 2, 9(2), 23, 24.') +
       `<div class="scroll"><table class="rejilla"><thead><tr><th>Fase</th><th>Movimientos</th><th>Verde</th><th>Amarillo</th><th>Todo rojo</th><th></th></tr></thead><tbody>${
@@ -309,12 +310,11 @@ const PANELES = {
 // para no perder el foco ni un clic a medio hacer.
 let estructura = '';
 function pintarPanel() {
-  const firma = JSON.stringify([tab.datos, est.acceso, est.accesos, est.giros[est.acceso], est.movimientos,
-    est.inter.accesos[est.acceso].carriles.length, est.inter.islas.length, est.inter.plan_existente.length]);
+  const m = MODOS[modo], firma = JSON.stringify([tab.datos, modo, ...m.firma()]);
   if (firma !== estructura) {
     const foco = document.activeElement?.id, cambio = !estructura || JSON.parse(estructura)[0] !== tab.datos;
     estructura = firma;
-    $('panel').innerHTML = PANELES[tab.datos]();
+    $('panel').innerHTML = m.paneles[tab.datos]();
     if (cambio) $('panel').scrollTop = 0;
     if (foco && !$(foco)?.matches?.(':focus')) $('panel').querySelector(`#${CSS.escape(foco)}`)?.focus();
   }
@@ -326,45 +326,65 @@ function pintarPanel() {
   p.querySelectorAll('[data-num]').forEach(e => {
     const {ruta} = JSON.parse(e.dataset.num);
     let v = leer(ruta);
-    if (ruta.at(-1) === 'longitud') { e.disabled = v === null; v ??= est.cebras[est.acceso]; }
+    if (/^(cebra,longitud|crosswalk,length_m)$/.test(ruta.slice(-2))) { e.disabled = v === null; v ??= est.cebras[est.acceso]; }
     poner(e, v === null ? '' : String(+(+v).toFixed(3)));
   });
   p.querySelectorAll('[data-celda]').forEach(e => {
     const ruta = JSON.parse(e.dataset.celda);
-    poner(e, String(leer(ruta) ?? (ruta.at(-1) === 'fhp' ? 1 : 0)));
+    poner(e, String(leer(ruta) ?? (/fhp|phf/.test(ruta.at(-1)) ? 1 : 0)));
   });
   p.querySelectorAll('[data-texto]').forEach(e => poner(e, leer(JSON.parse(e.dataset.texto)) ?? ''));
+  m.valores(p, poner);
   p.querySelectorAll('[data-movs]').forEach(e => poner(e, est.inter.plan_existente[e.dataset.movs].movimientos.join(', ')));
   p.querySelectorAll('[data-marca]').forEach(e => { e.checked = leer(JSON.parse(e.dataset.marca)); });
-  p.querySelectorAll('[data-giro]').forEach(e => {
-    const [a, i, g] = JSON.parse(e.dataset.giro);
-    e.checked = est.inter.accesos[a].carriles[i].giros.includes(g);
-  });
-  p.querySelectorAll('[data-total]').forEach(e => {
-    const [a, g] = e.dataset.total.split(' '), v = est.inter.accesos[a].volumenes[g];
-    e.textContent = v ? +TIPOS.reduce((s, t) => s + v[t], 0).toFixed(2) : 0;
-  });
-  if ($('medir')) $('medir').checked = est.inter.accesos[est.acceso].cebra.longitud === null;
 }
+
+const MODOS = {simple: {
+  clave: 'hasic.documento',
+  paneles: PANELES,
+  paginas: PAGINAS,
+  leer: ruta => ruta.reduce((o, k) => o?.[k], est.inter),
+  firma: () => [est.acceso, est.accesos, est.giros[est.acceso], est.movimientos,
+    est.inter.accesos[est.acceso].carriles.length, est.inter.islas.length, est.inter.plan_existente.length],
+  valores(p) {
+    p.querySelectorAll('[data-giro]').forEach(e => {
+      const [a, i, g] = JSON.parse(e.dataset.giro);
+      e.checked = est.inter.accesos[a].carriles[i].giros.includes(g);
+    });
+    p.querySelectorAll('[data-total]').forEach(e => {
+      const [a, g] = e.dataset.total.split(' '), v = est.inter.accesos[a].volumenes[g];
+      e.textContent = v ? +TIPOS.reduce((s, t) => s + v[t], 0).toFixed(2) : 0;
+    });
+    if ($('medir')) $('medir').checked = est.inter.accesos[est.acceso].cebra.longitud === null;
+  },
+  resumen: () => [],
+  nombre: () => est.inter.nombre,
+  longitudCebra: () => ['accesos', est.acceso, 'cebra', 'longitud'],
+  ayuda: 'Clic en una vía para elegirla. Arrastre los cuadros azules para cambiar medidas y el círculo para girar. Clic derecho, o toque sostenido, para carriles, accesos e islas.',
+  elegir: donde => cambiar('seleccionar', donde[0]),
+  menu: menuSimple,
+  cambio: () => false,
+}};
 
 // Acepta coma o punto decimal.
 function aNumero(s) {
   const n = /^\s*[-+]?(\d+([.,]\d*)?|[.,]\d+)\s*$/.test(s) ? Number(s.trim().replace(',', '.')) : NaN;
   return Math.abs(n) < 1e9 ? n : null;
 }
-const celdaValida = (ruta, n) => n !== null && (ruta.at(-1) === 'fhp' ? n > 0 && n <= 1 : n >= 0);
+const celdaValida = (ruta, n) => n !== null && (/fhp|phf/.test(ruta.at(-1)) ? n > 0 && n <= 1 : n >= 0);
 
 $('panel').addEventListener('input', e => { e.target.dataset.sucio = '1'; });
 $('panel').addEventListener('change', e => {
   const c = e.target, d = c.dataset;
   delete d.sucio;
+  if (MODOS[modo].cambio(c)) return;
   if (c.id === 'elegir') cambiar('seleccionar', c.value);
   else if (c.id === 'medir') {
-    fijar([['accesos', est.acceso, 'cebra', 'longitud'], c.checked ? null : est.cebras[est.acceso]]);
+    fijar([MODOS[modo].longitudCebra(), c.checked ? null : est.cebras[est.acceso]]);
   } else if (d.num) {
     const {ruta, min, max, dec} = JSON.parse(d.num), campo = ruta.at(-1);
     let n = aNumero(c.value);
-    if (campo === 'distancia_sp23' && (!c.value.trim() || n === 0)) { fijar([ruta, null]); return; }
+    if (/^(distancia_sp23|sp23_m)$/.test(campo) && (!c.value.trim() || n === 0)) { fijar([ruta, null]); return; }
     if (n === null) { c.value = d.previo; nota('Escriba un número.'); return; }
     if (n < min || n > max) nota(`El valor debe estar entre ${min} y ${max}. Se ajustó.`);
     n = +Math.min(max, Math.max(min, n)).toFixed(dec);
@@ -374,7 +394,7 @@ $('panel').addEventListener('change', e => {
   } else if (d.celda) {
     const ruta = JSON.parse(d.celda), n = aNumero(c.value);
     if (celdaValida(ruta, n)) { c.value = String(n); fijar([ruta, n]); }
-    else { c.value = d.previo; nota(ruta.at(-1) === 'fhp' ? 'El FHP debe estar entre 0 y 1.' : 'Escriba un número mayor o igual a cero.'); }
+    else { c.value = d.previo; nota(/fhp|phf/.test(ruta.at(-1)) ? 'El FHP debe estar entre 0 y 1.' : 'Escriba un número mayor o igual a cero.'); }
   } else if (d.movs) {
     fijar([['plan_existente', +d.movs, 'movimientos'], c.value.split(',').map(s => s.trim()).filter(Boolean)]);
   } else if (d.marca) fijar([JSON.parse(d.marca), c.checked]);
@@ -422,14 +442,14 @@ const FORMA = {
   p: ([, pts, relleno, borde]) => `<polygon points="${pts.join(' ')}" fill="${relleno}"${borde ? ` stroke="${borde}" stroke-width=".12"` : ''}/>`,
   l: ([, pts, color, ancho, trazos]) => `<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${ancho}"${trazos ? ' stroke-dasharray="1.7 1.4"' : ''}/>`,
   c: ([, x, y, r, relleno, borde]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${relleno}"${borde ? ` stroke="${borde}" stroke-width=".15"` : ''}/>`,
-  t: ([, x, y, s, alto, negrita, acceso]) => `<text x="${x}" y="${y}" font-size="${alto * 1.25}" fill="${acceso === est.acceso ? '#1f66bd' : '#1f2328'}"${negrita ? ' font-weight="800"' : ''}>${esc(s)}</text>`,
+  t: ([, x, y, s, alto, negrita, acceso, color]) => `<text x="${x}" y="${y}" font-size="${alto * 1.25}" fill="${color ?? (acceso === est.acceso ? '#1f66bd' : '#1f2328')}"${negrita ? ' font-weight="800"' : ''}>${esc(s)}</text>`,
 };
 function pintarPlano() {
   encuadrar();
   const r = Math.max(0.65, 6 / escala());
   plano.innerHTML = est.formas.map(f => FORMA[f[0]](f)).join('') + est.controles.map(c => {
-    const redondo = c.tipo === 'rumbo' || c.tipo === 'isla';
-    return `<rect class="control" x="${c.x - r}" y="${c.y - r}" width="${2 * r}" height="${2 * r}" rx="${redondo ? r : 0}" stroke-width="${r / 4}"><title>${esc(c.ayuda)}</title></rect>`;
+    const redondo = ['rumbo', 'isla', 'vertice'].includes(c.tipo);
+    return `<rect class="control ${c.tipo}" x="${c.x - r}" y="${c.y - r}" width="${2 * r}" height="${2 * r}" rx="${redondo ? r : 0}" stroke-width="${r / 4}"><title>${esc(c.ayuda)}</title></rect>`;
   }).join('');
 }
 new ResizeObserver(() => { if (est && plano.clientWidth) pintarPlano(); }).observe(plano);
@@ -519,7 +539,7 @@ async function levantar(e) {
     cambiar('soltar');
   } else if (g?.pan && !g.movido && e.type === 'pointerup') {
     const donde = JSON.parse(await pedir('bajo', ...mundo(e)));
-    if (donde) cambiar('seleccionar', donde[0]);
+    if (donde) MODOS[modo].elegir(donde);
   }
 }
 plano.addEventListener('pointerup', levantar);
@@ -540,9 +560,19 @@ function cerrarMenus() {
 }
 plano.addEventListener('contextmenu', e => { e.preventDefault(); if (est && e.pointerType !== 'touch') menuDibujo(e); });
 async function menuDibujo(e) {
-  const [x, y] = mundo(e), control = controlEn(e), lista = [];
+  const lista = [];
   const boton = (t, op, activa) => lista.push(`<button data-op='${JSON.stringify(op)}'${
     activa === undefined ? ' role="menuitem"' : ` role="menuitemcheckbox" aria-checked="${activa}"`}>${esc(t)}</button>`);
+  await MODOS[modo].menu(e, lista, boton);
+  const m = $('contexto');
+  m.innerHTML = lista.join('');
+  m.hidden = false;
+  m.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - m.offsetWidth - 8))}px`;
+  m.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - m.offsetHeight - 8))}px`;
+  m.querySelector('button').focus();
+}
+async function menuSimple(e, lista, boton) {
+  const [x, y] = mundo(e), control = controlEn(e);
   const donde = control?.tipo === 'isla' ? null : JSON.parse(await pedir('bajo', x, y));
   if (control?.tipo === 'isla') {
     lista.push('<b>Isla</b>');
@@ -567,19 +597,14 @@ async function menuDibujo(e) {
     boton('Agregar isla rectangular', ['agregar_isla', x, y, 'rectangular']);
     boton('Agregar isla triangular', ['agregar_isla', x, y, 'triangular']);
   }
-  const m = $('contexto');
-  m.innerHTML = lista.join('');
-  m.hidden = false;
-  m.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - m.offsetWidth - 8))}px`;
-  m.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - m.offsetHeight - 8))}px`;
-  m.querySelector('button').focus();
 }
 $('contexto').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
   cerrarMenus();
   if (b.dataset.op) cambiar('operar', ...JSON.parse(b.dataset.op));
-  else fijar([['accesos', b.dataset.cebra, 'cebra', 'existe'], b.getAttribute('aria-checked') !== 'true']);
+  else if (b.dataset.cebra) fijar([['accesos', b.dataset.cebra, 'cebra', 'existe'], b.getAttribute('aria-checked') !== 'true']);
+  else fijar([JSON.parse(b.dataset.alternar), b.getAttribute('aria-checked') !== 'true']);
 };
 $('b-archivo').onclick = () => {
   const abrir = $('m-archivo').hidden;
@@ -597,17 +622,25 @@ async function reemplazar(metodo, mensaje, ...args) {
 }
 $('b-nueva').onclick = () => reemplazar('nueva', 'Intersección nueva.');
 document.querySelectorAll('[data-ejemplo]').forEach(b => {
-  b.onclick = () => reemplazar('abrir', 'Ejemplo abierto.', ejemplos[b.dataset.ejemplo]);
+  b.onclick = () => abrirTexto(ejemplos[b.dataset.ejemplo], 'Ejemplo abierto.');
 });
 $('b-abrir').onclick = () => { cerrarMenus(); $('archivo').click(); };
+// El contenido dice a qué modo pertenece: los del editor tienen "intersections".
+async function abrirTexto(texto, mensaje) {
+  cerrarMenus();
+  let datos = null;
+  try { datos = JSON.parse(texto); } catch { /* el error lo informa Python */ }
+  if (datos) await cambiarModo(datos.intersections ? 'complejo' : 'simple');
+  reemplazar('abrir', mensaje, texto);
+}
 async function abrirArchivo(archivo) {
-  if (archivo) reemplazar('abrir', `Se abrió ${archivo.name}.`, await archivo.text());
+  if (archivo) abrirTexto(await archivo.text(), `Se abrió ${archivo.name}.`);
 }
 $('archivo').onchange = async e => { await abrirArchivo(e.target.files[0]); e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); if (est) abrirArchivo(e.dataTransfer.files[0]); });
 
-const nombreArchivo = () => (est.inter.nombre || 'interseccion').normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '_').toLowerCase().slice(0, 60) || 'interseccion';
+const nombreArchivo = () => (MODOS[modo].nombre() || 'interseccion').normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '_').toLowerCase().slice(0, 60) || 'interseccion';
 async function guardar(filename, data) {
   try {
     await descargas.save({filename, data});
@@ -650,8 +683,31 @@ function verVista(v) {
 }
 $('vistas').onclick = e => { if (e.target.dataset.vista) verVista(e.target.dataset.vista); };
 verVista('resultados');
-pestanas('datos', Object.keys(PANELES), () => est && pintarPanel());
-pestanas('resultados', Object.keys(PAGINAS), pintarPagina);
+
+// --- modos -------------------------------------------------------------------------------------------
+function prepararModo() {
+  tab = tabs[modo];
+  document.body.dataset.modo = modo;
+  document.querySelectorAll('[data-ir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ir === modo));
+  document.querySelector('.ayuda').textContent = MODOS[modo].ayuda;
+  pestanas('datos', Object.keys(MODOS[modo].paneles), () => est && pintarPanel());
+  pestanas('resultados', Object.keys(MODOS[modo].paginas), pintarPagina);
+}
+async function cambiarModo(nuevo) {
+  if (nuevo === modo || !est) return;
+  const estado = await pedir('entrar', nuevo, recordado(MODOS[nuevo].clave));
+  modo = nuevo;
+  recordar('hasic.modo', modo);
+  previo = '';
+  vista = null;
+  ajustada = true;
+  $('ver-conflictos').checked = false;
+  prepararModo();
+  recibir(JSON.parse(estado));
+  await cambiar('conflictos', false);
+  pintarPagina();
+}
+document.querySelectorAll('[data-ir]').forEach(b => { b.onclick = () => cambiarModo(b.dataset.ir); });
 
 const sinDescargas = () => document.querySelectorAll('.descarga').forEach(b => { b.hidden = true; });
 if (window.claude?.use) window.claude.use('downloads').then(d => { descargas = d; if (!d) sinDescargas(); }, sinDescargas);
@@ -662,14 +718,3 @@ else descargas = {save({filename, data}) {  // fuera de claude.ai: descarga norm
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }};
-
-pedir('iniciar', recordado(CLAVE)).then(async r => {
-  ejemplos = r.ejemplos;
-  recibir(JSON.parse(r.estado));
-  await calcular();
-  $('carga').hidden = true;
-  pedir('preparar');
-}, e => {
-  console.error(e.detalle);
-  $('carga-texto').textContent = `No se pudo abrir HASIC. Revise la conexión y recargue la página. (${e.detalle || e.message})`;
-});

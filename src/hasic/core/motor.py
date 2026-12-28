@@ -106,11 +106,14 @@ def calcular(inter: Interseccion, normativa: Normativa | None = None) -> Resulta
     ], dtype=float)
     datos = Datos(grupos, conflictos, tz, carga, verde_min, amar, par)
 
+    largos = {a: acc.largo for a, acc in inter.accesos.items()} if inter.complejo else None
+
     def evaluado(plan: Plan) -> PlanEvaluado:
         desempeno = evaluar(plan, carriles, par)
         fallas = verificar(datos, plan)
         return PlanEvaluado(
-            plan, desempeno, fallas, diagnosticar_plan(plan, datos, desempeno, norma, fallas)
+            plan, desempeno, fallas,
+            diagnosticar_plan(plan, datos, desempeno, norma, fallas, largos),
         )
 
     planes = alternativas(datos, lambda p: demora_media(evaluar(p, carriles, par)))

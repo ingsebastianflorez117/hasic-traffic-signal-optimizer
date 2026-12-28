@@ -5,7 +5,7 @@ Es el mismo dibujo de gui/lienzo.py. Las coordenadas van en metros, con el eje y
     ["p", puntos, relleno, borde]                    polígono
     ["l", puntos, color, ancho, discontinua]         línea
     ["c", x, y, radio, relleno, borde]               círculo
-    ["t", x, y, texto, alto, negrita, acceso]        texto; acceso si rotula una vía
+    ["t", x, y, texto, alto, negrita, acceso, color] texto; acceso si rotula una vía
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import numpy as np
 
 from ..core.codificacion import NOMBRE_ACCESO
 from ..core.conflictos import puntos_de_conflicto
-from ..core.geometria import LARGO_TRAMO, Geometria
+from ..core.geometria import Geometria
 from ..gui.controles import controles_de_acceso, controles_de_islas
 from ..utils import planta as gr
 
@@ -31,12 +31,15 @@ class Escena:
         for a, g in geo.accesos.items():
             self._acceso(a, g, inter.accesos[a])
         for isla in inter.islas:
-            self._poligono(gr.puntos_isla(isla), gr.SEPARADOR, gr.TINTA)
+            self._poligono(gr.puntos_isla(isla), gr.COLOR_ISLA[isla.clase], gr.TINTA)
         if ver_conflictos:
             for t in geo.trayectorias:
                 self._linea(t.puntos, BLANCO, 0.12)
             for p in puntos_de_conflicto(geo):
-                self._circulo((p.x, p.y), 0.45, gr.COLOR_PUNTO[p.tipo], BLANCO)
+                letra = {"cruce": "X", "convergencia": "M"}.get(p.tipo) if inter.complejo else None
+                self._circulo((p.x, p.y), 0.55 if letra else 0.45, gr.COLOR_PUNTO[p.tipo], BLANCO)
+                if letra:
+                    self.formas.append(["t", _r(p.x), _r(-p.y), letra, 0.62, True, None, BLANCO])
         controles = controles_de_islas(inter)
         if elegido in geo.accesos:
             controles += controles_de_acceso(geo, elegido)
@@ -47,18 +50,24 @@ class Escena:
         self.radio = max(g.detencion for g in geo.accesos.values()) + 36
 
     def _acceso(self, a, g, acc) -> None:
-        lejos = g.detencion + LARGO_TRAMO
+        lejos = g.lejos
+        for zona, color in gr.carriles_exclusivos(g):
+            self._poligono(zona, color)
         if g.carriles and g.salidas:
             if acc.separador > 0:
                 m = acc.separador / 2
                 for t0, t1 in gr.tramos_separador(g, acc):
                     self._poligono(gr.esquinas_rectangulo(g, t0, t1, -m, m), gr.SEPARADOR, gr.TINTA)
+                if self.geo.inter.complejo:  # el separador sigue como demarcación hasta el final
+                    for d in (-m, m):
+                        self._linea([g.punto(t1, d), g.punto(lejos, d)], gr.AMARILLO, 0.15)
             else:
                 self._linea([g.punto(g.detencion, 0), g.punto(lejos, 0)], gr.AMARILLO, 0.15)
-        for lista in (g.carriles, g.salidas):
-            for (d1, w1), (d2, _) in zip(lista, lista[1:]):
+        for lista, tipos in ((g.carriles, g.tipos), (g.salidas, g.tipos_salida)):
+            for (d1, w1), (d2, _), t1, t2 in zip(lista, lista[1:], tipos, tipos[1:]):
+                igual = t1 == t2  # junto a un carril exclusivo la línea es continua (Manual 3.11.2)
                 b = d1 + math.copysign(w1 / 2, d2 - d1)
-                self._linea([g.punto(g.detencion, b), g.punto(lejos, b)], BLANCO, 0.12, True)
+                self._linea([g.punto(g.detencion, b), g.punto(lejos, b)], BLANCO, 0.12, igual)
         if g.carriles:
             ini = g.carriles[0][0] - g.carriles[0][1] / 2
             self._poligono(gr.esquinas_rectangulo(
@@ -70,11 +79,12 @@ class Escena:
         for desvio, _ in g.salidas:
             self._flecha(np.array(
                 [g.punto(g.detencion + 14, desvio), g.punto(g.detencion + 18, desvio)]))
+        complejo = self.geo.inter.complejo
         if g.cebra_ini is not None:
-            for f in gr.franjas_cebra(g):
+            for f in gr.franjas_cebra(g, gr.extremos_cebra(g, acc.cebra) if complejo else None):
                 self._poligono(f, BLANCO)
             largo = acc.cebra.longitud or g.longitud_cebra
-            self._texto(g.punto((g.cebra_ini + g.cebra_fin) / 2, g.lado_cebra[1] + 5),
+            self._texto(g.punto((g.cebra_ini + g.cebra_fin) / 2, g.lado_cebra[1] + (7 if complejo else 5)),
                         f"{acc.cebra.ancho:.1f} × {largo:.1f} m", 1.5)
         for p in gr.posiciones_semaforos(self.geo, a):
             self._circulo(p, 0.8, gr.TINTA, BLANCO)

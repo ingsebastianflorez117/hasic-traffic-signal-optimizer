@@ -18,7 +18,9 @@
       <hr>
       <button data-ejemplo="interseccion_tipo">Ejemplo: intersección tipo</button>
       <button data-ejemplo="valencia_cra30_calle5">Ejemplo: Carrera 30 con Calle 5</button>
+      <button data-ejemplo="cruce_brt_bici">Ejemplo del editor: cruce con BRT y bicicarril</button>
     </div></div>
+  <div id="modos" role="group" aria-label="Modo"><button data-ir="simple">Intersección sencilla</button><button data-ir="complejo">Intersección compleja (editor geométrico)</button></div>
   <button id="b-deshacer" disabled>Deshacer</button>
   <button id="b-rehacer" disabled>Rehacer</button>
   <span class="aire"></span>
@@ -39,11 +41,13 @@
     <div id="dibujo">
       <div class="barra">
         <label><input type="checkbox" id="ver-conflictos"> Trayectorias y puntos de conflicto</label>
+        <label class="solo-editor"><input type="checkbox" id="ajustar-angulo" checked> Ajustar ángulos a 15°</label>
         <span class="aire"></span>
         <button id="b-menos" aria-label="Alejar">−</button><button id="b-mas" aria-label="Acercar">+</button><button id="b-ajustar">Ajustar vista</button>
       </div>
       <svg id="plano" role="img" aria-label="Planta de la intersección"></svg>
-      <p class="suave ayuda">Clic en una vía para elegirla. Arrastre los cuadros azules para cambiar medidas y el círculo para girar. Clic derecho, o toque sostenido, para carriles, accesos e islas.</p>
+      <ul class="leyenda solo-editor"><li class="l-mixed">Mixto</li><li class="l-brt">BRT</li><li class="l-bici">Bicicleta</li><li class="l-island">Isla</li><li class="l-separator">Separador</li><li class="l-refuge">Refugio</li></ul>
+      <p class="suave ayuda"></p>
     </div>
     <div id="pagina" hidden></div>
   </section>
@@ -56,5 +60,9 @@
 <div id="contexto" class="flotante" role="menu" hidden></div>
 <div id="nota" role="status" hidden></div>
 <script src="app.js"></script>
+<script src="editor/paneles.js"></script>
+<script src="editor/plano.js"></script>
+<script src="editor/modo.js"></script>
+<script src="inicio.js"></script>
 </body>
 </html>

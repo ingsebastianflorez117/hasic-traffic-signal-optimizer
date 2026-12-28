@@ -34,6 +34,10 @@ header .fuerte{background:#fff;color:#0b4ea2;font-weight:600}
 .flotante [aria-checked=true]::before{content:"✓ "}
 .flotante [aria-checked=false]::before{content:"✓ ";visibility:hidden}
 
+#modos{display:flex;border:1px solid #fff8;border-radius:6px;overflow:hidden}
+#modos button{border:0;border-radius:0;background:transparent}
+#modos [aria-pressed=true]{background:#fff;color:#0b4ea2;font-weight:600}
+
 #vistas{display:none}
 main{flex:1;display:grid;grid-template-columns:minmax(0,500px) minmax(0,1fr);min-height:0}
 #datos,#resultados{display:flex;flex-direction:column;min-height:0}
@@ -61,6 +65,24 @@ label.marca{display:block;padding:7px 0}
 .carril{border:1px solid var(--linea);border-radius:8px;padding:8px 12px;margin-bottom:8px}
 .carril .giros{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:2px 10px;font-size:15px}
 .carril .giros label{padding:5px 0}
+
+.carril.elegido{outline:3px solid var(--amarillo);outline-offset:-1px}
+.carril.tipo-brt{border-left:8px solid #c62828}
+.carril.tipo-bici{border-left:8px solid #1565c0}
+.carril.tipo-mixed{border-left:8px solid #6b7178}
+.fila.chica{margin:6px 0 0}
+.fila.chica button,#panel td button{min-height:30px;padding:2px 8px;font-size:14px}
+input.corto:not([type=checkbox]){width:80px}
+.fila label{align-self:center}
+#json{height:60vh;font:13px/1.4 ui-monospace,Consolas,monospace;white-space:pre}
+body[data-modo=complejo] #resumen{gap:8px 20px}
+body[data-modo=complejo] #resumen dd{font-size:24px}
+body[data-modo=complejo] #resumen .plan{width:190px}
+body[data-modo=simple] .solo-editor{display:none}
+.leyenda{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;padding:6px 16px 0;list-style:none;font-size:14px}
+.leyenda li::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;border:1px solid #1f2328;border-radius:2px;vertical-align:-2px;background:#6b7178}
+.leyenda .l-brt::before{background:#c62828}.leyenda .l-bici::before{background:#1565c0}
+.leyenda .l-island::before{background:#b9c6a7}.leyenda .l-separator::before{background:#9a9489}.leyenda .l-refuge::before{background:#f0d48a}
 
 .rejilla{width:max-content;min-width:100%;border-collapse:collapse;font-size:14px}
 .rejilla th{padding:6px 3px;font-size:13px;text-align:left;font-weight:600;white-space:nowrap}

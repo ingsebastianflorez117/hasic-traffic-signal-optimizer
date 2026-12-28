@@ -6,9 +6,16 @@ import math
 
 import pandas as pd
 
-from ..core.codificacion import NOMBRE_ACCESO, NOMBRE_GIRO, codigo
-from ..core.conflictos import INCOMPATIBLE, PERMITIDO
-from ..core.demanda import flujo_equivalente
+from ..core.codificacion import (
+    BICI,
+    NOMBRE_ACCESO,
+    NOMBRE_GIRO,
+    NOMBRE_TIPO,
+    codigo,
+    codigo_flujo,
+)
+from ..core.conflictos import INCOMPATIBLE, PERMITIDO, clasificar
+from ..core.demanda import asignar_demanda, flujo_de_demanda, flujo_equivalente
 from ..core.entretiempos import longitud_cruce
 from ..core.modelo import TIPOS_VEHICULO, Volumen
 from ..core.motor import PlanEvaluado, Resultado
@@ -21,6 +28,8 @@ def _num(x: float, dec: int = 1):
 
 
 def volumenes(res: Resultado) -> pd.DataFrame:
+    if res.inter.complejo:
+        return _demanda(res)
     filas = []
     for a, g in res.inter.movimientos():
         v = res.inter.accesos[a].volumenes.get(g, Volumen())
@@ -31,6 +40,67 @@ def volumenes(res: Resultado) -> pd.DataFrame:
             "Flujo (ADE/h)": _num(flujo_equivalente(v, res.inter.parametros), 0),
         })
     return pd.DataFrame(filas)
+
+
+def _demanda(res: Resultado) -> pd.DataFrame:
+    return pd.DataFrame([{
+        "Movimiento": codigo_flujo(d.acceso, d.giro, d.origen), "Acceso": NOMBRE_ACCESO[d.acceso],
+        "Giro": NOMBRE_GIRO[d.giro],
+        "Circula por": f"Carril {NOMBRE_TIPO[d.carril].lower()}" if d.carril else "Ningún carril",
+        **{t.capitalize(): float(getattr(d.volumen, t)) for t in TIPOS_VEHICULO},
+        "Total por hora": float(d.volumen.total), "FHP": float(d.volumen.fhp),
+        "Flujo": _num(flujo_de_demanda(d, res.inter.parametros), 0),
+        "Unidad": "bici/h" if d.carril == BICI else "ADE/h",
+    } for d in asignar_demanda(res.inter)])
+
+
+NOTA_CONFLICTOS = "X: exige fases separadas. P: permitido cediendo el paso."
+NOTA_COMPATIBILIDAD = ("I: incompatible, exige fases separadas. P: permitido cediendo el paso. "
+                       "Los cruces (X) y convergencias (M) están en la tabla de puntos.")
+
+
+def nota_matriz(res: Resultado) -> str:
+    return NOTA_COMPATIBILIDAD if res.inter.complejo else NOTA_CONFLICTOS
+
+
+LETRA_PUNTO = {"cruce": "X", "convergencia": "M", "proximidad": "Proximidad",
+               "peatonal": "Peatonal"}
+
+
+def puntos_conflicto(res: Resultado, tipos=("cruce", "convergencia")) -> pd.DataFrame:
+    """Un renglón por punto. X es cruce y M es convergencia."""
+    filas = []
+    for p in sorted((p for p in res.puntos if p.tipo in tipos), key=lambda p: tipos.index(p.tipo)):
+        ta, tb = p.tray_a, p.tray_b
+        filas.append({
+            "N.º": len(filas) + 1, "Tipo": LETRA_PUNTO[p.tipo],
+            "Movimiento A": codigo(ta.acceso, ta.giro), "Usuario A": p.usuarios[0],
+            "Carril A": f"{ta.acceso}{ta.carril + 1}",
+            "Movimiento B": codigo(tb.acceso, tb.giro) if tb else p.b, "Usuario B": p.usuarios[1],
+            "Carril B": f"{tb.acceso}{tb.carril + 1}" if tb else "cebra",
+            "x (m)": _num(p.x, 2), "y (m)": _num(p.y, 2),
+            "Tratamiento": "Cede el paso" if clasificar(res.geo, p) == PERMITIDO
+            else "Fases separadas",
+        })
+    return pd.DataFrame(filas)
+
+
+def conflictos_por_usuario(res: Resultado) -> pd.DataFrame:
+    """Número de puntos X y M para cada par de usuarios."""
+    cuenta: dict[tuple[str, str], dict[str, int]] = {}
+    orden = ("vehicle", "brt", "bici", "ped")
+    for p in res.puntos:
+        par = tuple(sorted(p.usuarios, key=orden.index))
+        c = cuenta.setdefault(par, {"cruce": 0, "convergencia": 0, "proximidad": 0, "peatonal": 0})
+        c[p.tipo] += 1
+    return pd.DataFrame([{
+        "Usuarios": f"{a} y {b}", "Cruces X": c["cruce"], "Convergencias M": c["convergencia"],
+        "Proximidad": c["proximidad"], "Con peatones": c["peatonal"],
+    } for (a, b), c in sorted(cuenta.items(), key=lambda x: [orden.index(u) for u in x[0]])])
+
+
+def contar(res: Resultado, tipo: str) -> int:
+    return sum(p.tipo == tipo for p in res.puntos)
 
 
 def peatones(res: Resultado) -> pd.DataFrame:
@@ -48,7 +118,8 @@ def peatones(res: Resultado) -> pd.DataFrame:
 
 
 def matriz_conflictos(res: Resultado) -> pd.DataFrame:
-    marca = {INCOMPATIBLE: "X", PERMITIDO: "P"}
+    # En el editor geométrico la X se reserva para los puntos de cruce.
+    marca = {INCOMPATIBLE: "I" if res.inter.complejo else "X", PERMITIDO: "P"}
     n = [g.nombre for g in res.grupos]
     datos = [["—" if i == j else marca.get(v, "") for j, v in enumerate(f)]
              for i, f in enumerate(res.conflictos)]
@@ -77,7 +148,9 @@ def detalle_entretiempos(res: Resultado, todos: bool = False) -> pd.DataFrame:
 
 def carriles(res: Resultado) -> pd.DataFrame:
     return pd.DataFrame([{
-        "Carril": f"{c.acceso}{c.indice + 1}", "Grupo": res.grupos[c.grupo].nombre,
+        "Carril": f"{c.acceso}{c.indice + 1}",
+        **({"Tipo": NOMBRE_TIPO[c.tipo]} if res.inter.complejo else {}),
+        "Grupo": res.grupos[c.grupo].nombre,
         "Flujo q (ADE/h)": _num(c.flujo, 0), "Saturación s (ADE/hv)": _num(c.saturacion, 0),
         "y = q/s": _num(c.carga, 3),
     } for c in res.carriles])
@@ -111,6 +184,9 @@ def grupos(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
             "Verde mínimo (s)": _num(res.datos.verde_min[i], 0),
         })
     return pd.DataFrame(filas)
+
+
+NOTA_BICI = "En los carriles bici, el flujo y la capacidad van en bicicletas por hora."
 
 
 def desempeno(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
