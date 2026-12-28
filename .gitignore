@@ -26,3 +26,7 @@ Thumbs.db
 
 # Análisis de código
 .ruff_cache/
+
+# Versión web armada
+web/dist/
+web/.cache/

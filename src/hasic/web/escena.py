@@ -1,0 +1,109 @@
+"""Dibujo de la intersección como lista de formas que la página convierte en SVG.
+
+Es el mismo dibujo de gui/lienzo.py. Las coordenadas van en metros, con el eje y hacia abajo.
+
+    ["p", puntos, relleno, borde]                    polígono
+    ["l", puntos, color, ancho, discontinua]         línea
+    ["c", x, y, radio, relleno, borde]               círculo
+    ["t", x, y, texto, alto, negrita, acceso]        texto; acceso si rotula una vía
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from ..core.codificacion import NOMBRE_ACCESO
+from ..core.conflictos import puntos_de_conflicto
+from ..core.geometria import LARGO_TRAMO, Geometria
+from ..gui.controles import controles_de_acceso, controles_de_islas
+from ..utils import planta as gr
+
+BLANCO = "#ffffff"
+
+
+class Escena:
+    def __init__(self, geo: Geometria, elegido: str, ver_conflictos: bool = False):
+        self.geo, self.formas = geo, []
+        inter = geo.inter
+        self._poligono(geo.contorno(), gr.CALZADA, gr.TINTA)
+        for a, g in geo.accesos.items():
+            self._acceso(a, g, inter.accesos[a])
+        for isla in inter.islas:
+            self._poligono(gr.puntos_isla(isla), gr.SEPARADOR, gr.TINTA)
+        if ver_conflictos:
+            for t in geo.trayectorias:
+                self._linea(t.puntos, BLANCO, 0.12)
+            for p in puntos_de_conflicto(geo):
+                self._circulo((p.x, p.y), 0.45, gr.COLOR_PUNTO[p.tipo], BLANCO)
+        controles = controles_de_islas(inter)
+        if elegido in geo.accesos:
+            controles += controles_de_acceso(geo, elegido)
+        self.controles = [
+            {"tipo": c.tipo, "indice": c.indice, "x": _r(c.x), "y": _r(-c.y), "ayuda": c.ayuda}
+            for c in controles
+        ]
+        self.radio = max(g.detencion for g in geo.accesos.values()) + 36
+
+    def _acceso(self, a, g, acc) -> None:
+        lejos = g.detencion + LARGO_TRAMO
+        if g.carriles and g.salidas:
+            if acc.separador > 0:
+                m = acc.separador / 2
+                for t0, t1 in gr.tramos_separador(g, acc):
+                    self._poligono(gr.esquinas_rectangulo(g, t0, t1, -m, m), gr.SEPARADOR, gr.TINTA)
+            else:
+                self._linea([g.punto(g.detencion, 0), g.punto(lejos, 0)], gr.AMARILLO, 0.15)
+        for lista in (g.carriles, g.salidas):
+            for (d1, w1), (d2, _) in zip(lista, lista[1:]):
+                b = d1 + math.copysign(w1 / 2, d2 - d1)
+                self._linea([g.punto(g.detencion, b), g.punto(lejos, b)], BLANCO, 0.12, True)
+        if g.carriles:
+            ini = g.carriles[0][0] - g.carriles[0][1] / 2
+            self._poligono(gr.esquinas_rectangulo(
+                g, g.detencion, g.detencion + acc.ancho_linea_detencion, ini, g.borde_entrada
+            ), BLANCO)
+            for (desvio, _), carril in zip(g.carriles, acc.carriles):
+                for linea in gr.flechas_carril(g, desvio, carril.giros, g.detencion + 3):
+                    self._flecha(linea)
+        for desvio, _ in g.salidas:
+            self._flecha(np.array(
+                [g.punto(g.detencion + 14, desvio), g.punto(g.detencion + 18, desvio)]))
+        if g.cebra_ini is not None:
+            for f in gr.franjas_cebra(g):
+                self._poligono(f, BLANCO)
+            largo = acc.cebra.longitud or g.longitud_cebra
+            self._texto(g.punto((g.cebra_ini + g.cebra_fin) / 2, g.lado_cebra[1] + 5),
+                        f"{acc.cebra.ancho:.1f} × {largo:.1f} m", 1.5)
+        for p in gr.posiciones_semaforos(self.geo, a):
+            self._circulo(p, 0.8, gr.TINTA, BLANCO)
+            self._circulo(p, 0.4, gr.VERDE)
+        self._texto(g.punto(g.detencion + 24, g.borde_entrada + 5), NOMBRE_ACCESO[a], 2.6, True, a)
+
+    def _poligono(self, pts, relleno, borde=None) -> None:
+        self.formas.append(["p", _puntos(pts), relleno, borde])
+
+    def _linea(self, pts, color, ancho, discontinua=False) -> None:
+        self.formas.append(["l", _puntos(pts), color, ancho, discontinua])
+
+    def _circulo(self, p, r, relleno, borde=None) -> None:
+        self.formas.append(["c", _r(p[0]), _r(-p[1]), r, relleno, borde])
+
+    def _flecha(self, linea) -> None:
+        self._linea(linea, BLANCO, 0.22)
+        d = linea[-1] - linea[-2]
+        d = d / np.linalg.norm(d)
+        n = np.array([-d[1], d[0]])
+        self._poligono([linea[-1] + d * 0.7, linea[-1] + n * 0.4, linea[-1] - n * 0.4], BLANCO)
+
+    def _texto(self, p, s, alto, negrita=False, acceso=None) -> None:
+        self.formas.append(["t", _r(p[0]), _r(-p[1]), s, alto, negrita, acceso])
+
+
+def _r(v) -> float:
+    return round(float(v), 3)
+
+
+def _puntos(pts) -> list[list[float]]:
+    return [[_r(p[0]), _r(-p[1])] for p in pts]

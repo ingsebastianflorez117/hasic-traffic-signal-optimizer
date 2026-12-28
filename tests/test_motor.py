@@ -26,6 +26,8 @@ from hasic.core.normativa import Normativa, ancho_minimo_cebra, ubicacion_sp23
 codigos_a_acceso = {"21": "N", "22": "S", "23": "O", "24": "E"}
 EJEMPLOS = sorted((Path(__file__).parent.parent / "data").glob("*.json"))
 
+DATOS = Path(__file__).parent.parent / "data"
+
 
 def con_volumen(factor=1.0):
     inter = interseccion_nueva()
@@ -344,3 +346,17 @@ def test_duracion_del_ciclo(ciclo, estado):
         assert tema[0].estado == estado
     else:
         assert ciclo == 50 and res.optimo.plan.ciclo > ciclo
+
+
+def test_puntos_de_conflicto_no_dependen_del_redondeo():
+    """Mover un acceso una cantidad ínfima no puede cambiar los cruces ni los entretiempos."""
+    base = Interseccion.abrir(DATOS / "interseccion_tipo.json")
+    a = calcular(base)
+    for delta in (1e-10, -1e-10, 3e-10):
+        otra = Interseccion.abrir(DATOS / "interseccion_tipo.json")
+        for acc in otra.accesos.values():
+            acc.rumbo += delta
+            acc.carriles[0].ancho += delta
+        b = calcular(otra)
+        assert [p.tipo for p in b.puntos] == [p.tipo for p in a.puntos]
+        assert np.array_equal(a.entretiempos, b.entretiempos, equal_nan=True)

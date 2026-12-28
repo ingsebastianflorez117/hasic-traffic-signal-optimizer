@@ -229,6 +229,6 @@ def detalle_que_rige(
     peor: dict[tuple[int, int], DetalleEntretiempo] = {}
     for d in lista:
         k = de[d.despeja], de[d.entra]
-        if k not in peor or d.tz > peor[k].tz:
+        if k not in peor or d.tz > peor[k].tz + 1e-9:
             peor[k] = d
     return [(i, j, d) for (i, j), d in sorted(peor.items(), key=lambda x: x[0])]

@@ -9,6 +9,12 @@ exporta el informe a PDF y Excel.
 
 ![Dibujo de la intersección](docs/img/dibujo.png)
 
+## Versión web
+
+La carpeta `web/` tiene una versión que abre en el navegador, sin instalar nada, y usa el mismo motor
+de cálculo. Cómo armarla está en la
+[documentación técnica](docs/documentacion_tecnica.md#13-versión-web).
+
 ## Instalación
 
 Requiere Python 3.10 o posterior.
@@ -34,6 +40,7 @@ hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xls
 |---|---|
 | `src/hasic/core/` | Modelo de datos y motor de cálculo |
 | `src/hasic/gui/` | Interfaz gráfica |
+| `src/hasic/web/`, `web/` | Versión para el navegador |
 | `src/hasic/utils/` | Figuras, tablas y exportación a PDF y Excel |
 | `tests/` | Pruebas |
 | `data/` | Casos de ejemplo |
