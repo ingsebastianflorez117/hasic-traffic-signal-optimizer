@@ -1,0 +1,131 @@
+# Manual de usuario
+
+## 1. La ventana
+
+A la izquierda se ingresan los datos y a la derecha se ven el dibujo y los resultados. HASIC
+recalcula solo, menos de un segundo después de cada cambio. La línea superior resume el plan elegido o
+explica qué dato impide calcular.
+
+![Ventana principal](img/dibujo.png)
+
+## 2. Dibujar la intersección
+
+El programa abre con un cruce de cuatro accesos. Cada acceso lleva el nombre del lado **desde el que
+llega** el tránsito.
+
+| Para | Haga esto en el dibujo |
+|---|---|
+| Elegir un acceso | Clic sobre la vía |
+| Cambiar anchos, separador, cebra o línea de detención | Arrastre los cuadros azules |
+| Girar un acceso | Arrastre el círculo azul (pasos de 5°) |
+| Agregar o quitar carriles, cebra o acceso | Clic derecho sobre la vía |
+| Cambiar los movimientos de un carril | Clic derecho sobre ese carril |
+| Agregar un acceso o una isla | Clic derecho fuera de la calzada |
+| Acercar y desplazar | Rueda del ratón; arrastrar el fondo |
+| Deshacer y rehacer | Ctrl+Z y Ctrl+Y |
+
+Los mismos datos se pueden escribir con precisión en la pestaña **Acceso**. Ahí también están la
+velocidad, la pendiente, el número de caras de semáforo y la distancia de la señal SP-23.
+
+Una intersección en T se obtiene quitando un acceso. Una vía de un solo sentido se obtiene dejando
+en cero los carriles de salida, o quitando los de entrada.
+
+Las islas adicionales se dibujan, pero no cambian las trayectorias ni los tiempos.
+
+### Cruces peatonales
+
+Defina el ancho de la cebra, el volumen y si el separador sirve de refugio. La longitud se mide
+sobre el dibujo; desactive **Medir la longitud sobre el dibujo** para escribir la de campo.
+
+## 3. Volúmenes
+
+La pestaña **Volúmenes** tiene una fila por movimiento, con el código usado en Colombia:
+
+| Movimiento | Desde N | Desde S | Desde O | Desde E |
+|---|---|---|---|---|
+| Directo | 1 | 2 | 3 | 4 |
+| Izquierda | 5 | 6 | 7 | 8 |
+| Derecha | 9(1) | 9(2) | 9(3) | 9(4) |
+| Giro en U | 10(1) | 10(2) | 10(3) | 10(4) |
+| Peatones que cruzan el acceso | 21 | 22 | 23 | 24 |
+
+Ingrese vehículos por hora por tipo y el factor de hora pico (FHP) de cada movimiento. Puede copiar
+un bloque en Excel, seleccionar la primera celda y pegarlo con Ctrl+V.
+
+## 4. Parámetros
+
+Los valores iniciales son los de las fuentes citadas en la
+[documentación técnica](documentacion_tecnica.md). Los que más cambian el resultado son:
+
+- **Izquierda permisiva.** Desactivada, cada izquierda queda protegida del directo opuesto.
+  Activada, puede avanzar junto con él y ceder el paso. El Manual 2024 no lo permite en vías de
+  doble sentido, y el diagnóstico lo marca como incumplimiento.
+- **Velocidad de entrada.** 25,2 km/h, la del Manual. Con 40 km/h, la de RILSA, los entretiempos
+  son más largos.
+- **Despeje, giros cerrados.** 7 m/s. El Manual fija 5 m/s para radios menores a 10 m, así que el
+  diagnóstico marca un incumplimiento mientras no lo cambie a 5.
+- **Calcular el despeje de las bicicletas.** Alarga los entretiempos de los movimientos que tienen
+  bicicletas. Desactívelo solo si los ciclistas tienen semáforo propio.
+- **Giros junto con peatones paralelos.** Permite que quien gira ceda el paso a los peatones.
+- **Fase peatonal exclusiva.** Reserva una fase con todos los vehículos en rojo.
+- **Método de ciclo.** Webster, RILSA con saturación objetivo, o un ciclo fijo. Los dos primeros
+  ajustan el ciclo a la demanda, entre 60 y 200 s. El diagnóstico avisa cuando pasa de 120 s.
+- **Equivalencias y saturación base.** Reemplácelas por mediciones locales cuando las tenga. La
+  equivalencia de motos pesa mucho en Colombia.
+
+## 5. Leer los resultados
+
+| Pestaña | Qué contiene |
+|---|---|
+| Diagnóstico | Requisitos que se cumplen y que no, con su fuente |
+| Conflictos | X exige fases separadas; P se permite cediendo el paso |
+| Entretiempos | La fila despeja y la columna entra; debajo, el cálculo que rige |
+| Fases | Movimientos de cada fase y diagrama de tiempos |
+| Planeamiento | Verde, amarillo, todo rojo y rojo por fase y por grupo |
+| Desempeño | Capacidad, saturación, demora, nivel de servicio y cola por carril |
+| Alternativas | Hasta cinco secuencias, ordenadas por demora, y el plan existente |
+
+El selector **Plan** cambia el plan que muestran todas las pestañas y el que se exporta.
+
+![Fases](img/fases.png)
+
+Los movimientos que comparten un carril forman un solo grupo semafórico, por ejemplo `1-9(1)`. En
+el diagrama de fases, la línea discontinua marca un giro que cede el paso.
+
+El verde peatonal termina antes que el vehicular y sus últimos 2 segundos son intermitentes. Lo que
+sigue, en rojo claro, es el despeje: el semáforo peatonal ya está en rojo y quien venía cruzando
+termina.
+
+## 6. Diagnosticar el plan que opera hoy
+
+En **Plan existente**, agregue una fila por fase con sus movimientos separados por comas y sus
+tiempos. HASIC revisa si hay movimientos en conflicto con verde simultáneo, entretiempos cortos,
+verdes insuficientes y carriles saturados, y lo compara con las alternativas.
+
+Incluya siempre juntos los movimientos que comparten carril.
+
+## 7. Validar el cumplimiento normativo
+
+1. Abra **Diagnóstico**. Lo que no cumple aparece primero.
+2. Corrija el dato en **Acceso** o en el dibujo y vuelva a mirar.
+3. Cada requisito cita su numeral del Manual 2024. Si dice «el Manual 2024 no fija este valor»,
+   viene de RILSA.
+4. Revise en **Entretiempos** que las distancias So y Se correspondan a la intersección real.
+5. Una vez instalado el plan, compruebe los entretiempos en campo, como pide RILSA 2.5.4.
+
+## 8. Guardar y exportar
+
+Los archivos guardados con la primera versión se abren, pero conservan los parámetros de entonces. El
+diagnóstico señala los que son menos exigentes que el Manual.
+
+**Archivo** permite guardar la intersección en un archivo `.json` y exportar el plan elegido a PDF o
+Excel. El Excel incluye el cálculo de entretiempos de todos los puntos de conflicto.
+
+## 9. Mensajes frecuentes
+
+| Mensaje | Qué hacer |
+|---|---|
+| La demanda supera la capacidad | Agregue carriles o revise los movimientos por carril |
+| El ciclo teórico se limitó | El plan funciona cerca de la capacidad; revise la saturación por carril |
+| No hay carril de salida por… | Agregue un carril de salida o quite ese movimiento |
+| Ninguna secuencia cumple los mínimos | Aumente el máximo de fases en Parámetros |

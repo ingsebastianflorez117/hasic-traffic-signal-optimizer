@@ -1,0 +1,107 @@
+"""Exportación a Excel: una hoja por tema."""
+
+from __future__ import annotations
+
+import io
+
+from openpyxl import Workbook
+from openpyxl.drawing.image import Image
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+from ..core.motor import PlanEvaluado, Resultado
+from . import graficos, tablas
+
+_TITULO = PatternFill("solid", fgColor="1F4E5F")
+_FONDO = {
+    "X": "F4C7C3", "P": "FCE8B2", "—": "E6E8EB",
+    "No cumple": "F4C7C3", "Advertencia": "FCE8B2", "Cumple": "CFE8D5",
+}
+_BORDE = Border(*(Side(style="thin", color="D9DDE2"),) * 4)
+
+
+def exportar_excel(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
+    ev = ev or res.optimo
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = "Resumen"
+    _resumen(hoja, res, ev)
+
+    _hoja(libro, "Volúmenes", tablas.volumenes(res))
+    _hoja(libro, "Peatones", tablas.peatones(res))
+    _hoja(libro, "Conflictos", tablas.matriz_conflictos(res), indice="Grupo",
+          nota="X: exige fases separadas. P: permitido cediendo el paso.")
+    _hoja(libro, "Entretiempos", tablas.matriz_entretiempos(res), indice="Despeja \\ Entra",
+          nota="Segundos entre el fin del verde de la fila y el inicio del verde de la columna.")
+    _hoja(libro, "Cálculo entretiempos", tablas.detalle_entretiempos(res, todos=True))
+    _hoja(libro, "Carriles", tablas.carriles(res))
+    if ev:
+        _hoja(libro, "Planeamiento", tablas.planeamiento(res, ev),
+              nota=f"Ciclo total: {ev.plan.ciclo:.0f} s")
+        _hoja(libro, "Grupos", tablas.grupos(res, ev))
+        _hoja(libro, "Desempeño", tablas.desempeno(res, ev))
+    _hoja(libro, "Alternativas", tablas.alternativas(res))
+    _hoja(libro, "Diagnóstico", tablas.hallazgos(res.geometria + (ev.hallazgos if ev else [])))
+
+    figuras = libro.create_sheet("Figuras")
+    fila = 1
+    lista = [graficos.figura_planta(res.geo, res.puntos)]
+    if ev:
+        lista += [graficos.figura_fases(res, ev), graficos.figura_tiempos(res, ev)]
+    for fig in lista:
+        memoria = io.BytesIO()
+        fig.savefig(memoria, format="png", dpi=110)
+        imagen = Image(memoria)
+        figuras.add_image(imagen, f"A{fila}")
+        fila += int(imagen.height / 20) + 2
+    libro.save(ruta)
+
+
+def _resumen(hoja, res: Resultado, ev) -> None:
+    i = res.inter
+    filas = [
+        ("Intersección", i.nombre), ("Ciudad", i.ciudad), ("Analista", i.analista),
+        ("Fecha", i.fecha), ("Periodo", i.periodo), ("Notas", i.notas),
+    ]
+    if ev:
+        filas += [
+            ("Ciclo (s)", ev.plan.ciclo), ("Número de fases", len(ev.plan.fases)),
+            ("Factor de carga Y", round(ev.plan.carga_total, 3)),
+            ("Tiempo perdido L (s)", ev.plan.tiempo_perdido),
+            ("Saturación crítica", round(ev.saturacion, 2)),
+            ("Demora media (s/veh)", round(ev.demora, 1)), ("Nivel de servicio", ev.nivel),
+        ]
+    else:
+        filas.append(("Plan", "No se encontró un plan que cumpla los mínimos."))
+    for f, (k, v) in enumerate(filas, 1):
+        hoja.cell(f, 1, k).font = Font(bold=True)
+        hoja.cell(f, 2, _seguro(v)).alignment = Alignment(wrap_text=True, horizontal="left")
+    hoja.column_dimensions["A"].width = 26
+    hoja.column_dimensions["B"].width = 70
+
+
+def _hoja(libro, nombre, tabla, indice=None, nota=None) -> None:
+    hoja = libro.create_sheet(nombre)
+    if indice:
+        tabla = tabla.reset_index(names=indice)
+    for c, col in enumerate(tabla.columns, 1):
+        celda = hoja.cell(1, c, str(col))
+        celda.font, celda.fill = Font(bold=True, color="FFFFFF"), _TITULO
+        celda.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
+        largo = max([len(str(col)) * 0.7] + [len(str(v)) for v in tabla[col]])
+        hoja.column_dimensions[get_column_letter(c)].width = min(60, max(9, largo + 2))
+    for f, fila in enumerate(tabla.itertuples(index=False), 2):
+        for c, v in enumerate(fila, 1):
+            celda = hoja.cell(f, c, _seguro(v))
+            celda.border = _BORDE
+            celda.alignment = Alignment(wrap_text=True, vertical="top")
+            if v in _FONDO:
+                celda.fill = PatternFill("solid", fgColor=_FONDO[v])
+    hoja.freeze_panes = "B2"
+    if nota:
+        hoja.cell(len(tabla) + 3, 1, nota).font = Font(italic=True)
+
+
+def _seguro(v):
+    """Evita que un texto del usuario que empiece por '=' se lea como fórmula."""
+    return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "@") else v
