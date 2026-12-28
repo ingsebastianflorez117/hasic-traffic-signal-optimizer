@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>HASIC web</title>
+<meta name="claude:search" content="Herramienta de ingeniería de tránsito para planear intersecciones semaforizadas en Colombia. Se dibuja la intersección, se ingresan volúmenes y parámetros, y calcula conflictos, entretiempos RILSA, fases, ciclo y verdes, con diagnóstico según el Manual de Señalización Vial 2024. Exporta a PDF y Excel. Encabezado azul de señal vial, plano de la vía a la derecha y formularios a la izquierda. Parecida a SIDRA.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-vista="resultados">
+<header>
+  <h1>HASIC</h1>
+  <div class="menu"><button id="b-archivo" aria-haspopup="true" aria-expanded="false">Archivo</button>
+    <div id="m-archivo" class="flotante" hidden>
+      <button id="b-nueva">Nueva intersección</button>
+      <button id="b-abrir">Abrir archivo…</button>
+      <button id="b-guardar" class="descarga">Guardar archivo</button>
+      <hr>
+      <button data-ejemplo="interseccion_tipo">Ejemplo: intersección tipo</button>
+      <button data-ejemplo="valencia_cra30_calle5">Ejemplo: Carrera 30 con Calle 5</button>
+    </div></div>
+  <button id="b-deshacer" disabled>Deshacer</button>
+  <button id="b-rehacer" disabled>Rehacer</button>
+  <span class="aire"></span>
+  <button id="b-pdf" class="descarga fuerte" disabled>Informe PDF</button>
+  <button id="b-xlsx" class="descarga fuerte" disabled>Excel</button>
+  <claude-comment></claude-comment><claude-share></claude-share>
+  <input id="archivo" type="file" accept=".json,application/json" hidden>
+</header>
+<nav id="vistas" aria-label="Vista"><button data-vista="datos">Datos</button><button data-vista="resultados">Dibujo y resultados</button></nav>
+<main>
+  <section id="datos" aria-label="Datos de entrada">
+    <div class="pestanas" id="p-datos" role="tablist"></div>
+    <div id="panel"></div>
+  </section>
+  <section id="resultados" aria-label="Dibujo y resultados">
+    <div id="resumen"><p class="suave">Preparando el cálculo…</p></div>
+    <div class="pestanas" id="p-resultados" role="tablist"></div>
+    <div id="dibujo">
+      <div class="barra">
+        <label><input type="checkbox" id="ver-conflictos"> Trayectorias y puntos de conflicto</label>
+        <span class="aire"></span>
+        <button id="b-menos" aria-label="Alejar">−</button><button id="b-mas" aria-label="Acercar">+</button><button id="b-ajustar">Ajustar vista</button>
+      </div>
+      <svg id="plano" role="img" aria-label="Planta de la intersección"></svg>
+      <p class="suave ayuda">Clic en una vía para elegirla. Arrastre los cuadros azules para cambiar medidas y el círculo para girar. Clic derecho, o toque sostenido, para carriles, accesos e islas.</p>
+    </div>
+    <div id="pagina" hidden></div>
+  </section>
+</main>
+<div id="carga"><div>
+  <h2>Abriendo HASIC</h2>
+  <p id="carga-texto">Descargando el motor de cálculo. La primera vez tarda más.</p>
+  <progress id="carga-barra" max="1" value="0"></progress>
+</div></div>
+<div id="contexto" class="flotante" role="menu" hidden></div>
+<div id="nota" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
