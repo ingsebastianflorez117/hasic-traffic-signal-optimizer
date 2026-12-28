@@ -230,7 +230,7 @@ Notas de interpretación:
 
 La página de `web/` corre este mismo código Python dentro del navegador con
 [Pyodide](https://pyodide.org). No hay un servidor de cálculo ni fórmulas en JavaScript: los datos
-no salen del navegador.
+no salen del navegador. Después de cargar, la página no pide nada a otros sitios.
 
 | Archivo | Contenido |
 |---|---|
@@ -239,7 +239,9 @@ no salen del navegador.
 | `src/hasic/web/tabla.py` | Sustituto mínimo de `pandas.DataFrame`, para no descargar pandas |
 | `web/trabajador.js` | Carga Python en un hilo aparte y atiende los pedidos de la página |
 | `web/app.js`, `app.css`, `index.html` | Interfaz |
-| `web/construir.py` | Arma `web/dist`, que se puede servir desde cualquier sitio estático |
+| `web/construir.py` | Arma `web/dist`, para cualquier sitio estático, y `web/hasic.html` |
+| `web/arranque.js`, `web/local.js` | Solo en `hasic.html`: leen lo que en `web/dist` son archivos |
+| `web/hasic.html` | La aplicación en un solo archivo. Se genera; no se edita a mano |
 
 ```bash
 python web/construir.py                  # la primera vez descarga unos 350 MB

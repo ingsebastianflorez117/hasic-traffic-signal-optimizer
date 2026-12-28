@@ -10,14 +10,14 @@ explica qué dato impide calcular.
 
 ### Versión web
 
-Abre en el navegador, sin instalar nada, y calcula lo mismo que la de escritorio. Cambia esto:
+Descargue `web/hasic.html` y ábralo con doble clic. No hay que instalar nada, funciona sin internet y
+calcula lo mismo que la versión de escritorio. Cambia esto:
 
 - Los movimientos de cada carril se marcan también en la pestaña **Acceso**. En pantallas táctiles, el
   toque sostenido reemplaza al clic derecho.
 - Lo que edita queda guardado en ese navegador y reaparece al volver. Para conservar una copia o
   llevarla a otro equipo use **Archivo > Guardar archivo**.
 - Abrir un archivo o empezar una intersección nueva se puede deshacer.
-- La primera vez tarda más, porque descarga el motor de cálculo.
 
 ## 2. Dibujar la intersección
 

@@ -14,7 +14,15 @@ let descargas = null;
 let tab = {datos: 'Acceso', resultados: 'Dibujo'};
 
 // --- comunicación con Python ----------------------------------------------------------
-const trabajador = new Worker('trabajador.js');
+let trabajador;
+try {
+  trabajador = typeof crearTrabajador === 'function' ? crearTrabajador() : new Worker('trabajador.js');
+} catch (e) {
+  $('carga-texto').textContent = location.protocol === 'file:'
+    ? 'Este archivo necesita un servidor web. Para abrir HASIC con doble clic use el archivo hasic.html.'
+    : 'Este navegador no permite iniciar el motor de cálculo.';
+  throw e;
+}
 const espera = new Map();
 let numero = 0;
 function pedir(metodo, ...args) {
@@ -27,7 +35,7 @@ trabajador.onmessage = ({data}) => {
   if (data.avance !== undefined) {
     $('carga-barra').value = data.avance;
     $('carga-texto').textContent = data.avance < 1
-      ? `Descargando el motor de cálculo: ${Math.round(data.avance * data.mb)} de ${Math.round(data.mb)} MB. La primera vez tarda más.`
+      ? `${typeof crearTrabajador === 'function' ? 'Cargando' : 'Descargando'} el motor de cálculo: ${Math.round(data.avance * data.mb)} de ${Math.round(data.mb)} MB. La primera vez tarda más.`
       : 'Iniciando el motor de cálculo…';
     return;
   }

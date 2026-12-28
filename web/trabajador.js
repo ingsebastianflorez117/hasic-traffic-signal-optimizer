@@ -1,7 +1,7 @@
 // Corre HASIC (Python) fuera del hilo de la página, para que el dibujo no se congele.
 importScripts('python/pyodide.js');
 
-const BASE = new URL('python/', self.location).href;
+const BASE = self.HASIC_BASE ?? new URL('python/', self.location).href;
 const SITIO = '/lib/python3.13/site-packages/';
 let py, sesion, tamanos;
 const cargados = {};  // grupo -> promesa

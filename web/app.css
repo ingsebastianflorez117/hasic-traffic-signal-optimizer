@@ -1,3 +1,6 @@
+@font-face{font-family:Overpass;font-weight:400;font-display:swap;src:url(fuentes/overpass-400.woff2) format("woff2")}
+@font-face{font-family:Overpass;font-weight:600;font-display:swap;src:url(fuentes/overpass-600.woff2) format("woff2")}
+@font-face{font-family:Overpass;font-weight:800;font-display:swap;src:url(fuentes/overpass-800.woff2) format("woff2")}
 :root{color-scheme:light dark;
   --bg:light-dark(#fff,#16181b);--alza:light-dark(#fff,#1f2226);--ink:light-dark(#16181b,#eceef0);
   --suave:light-dark(#565d66,#a7aeb7);--linea:light-dark(#d4d7db,#383d44);

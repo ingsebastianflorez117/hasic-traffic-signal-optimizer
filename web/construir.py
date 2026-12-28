@@ -3,12 +3,18 @@
 La página no descarga nada de otros sitios. Este programa toma Python para navegador (Pyodide) y
 las bibliotecas, y los deja como archivos corrientes: el código como texto dentro de JSON y los
 módulos compilados como .wasm. La primera vez baja unos 350 MB a web/.cache.
+
+También arma web/hasic.html: la aplicación completa en un solo archivo, que abre con doble clic y sin
+conexión.
 """
 
 from __future__ import annotations
 
+import base64
+import gzip
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -70,6 +76,7 @@ def licencias(ruedas: list[Path]) -> str:
                 if ".dist-info/" in n and nombre.startswith(("LICENSE", "LICENCE", "COPYING")):
                     texto = z.read(n).decode("utf-8", "replace").strip()
                     partes.append(f"{rueda.name.split('-')[0]}: {Path(n).name}\n\n{texto}")
+    partes.append("Overpass (letra)\n\n" + (WEB / "fuentes/OFL.txt").read_text(encoding="utf-8"))
     return f"\n\n{'=' * 80}\n\n".join(partes) + "\n"
 
 
@@ -103,11 +110,47 @@ def escribir_json(ruta: Path, datos) -> None:
     escribir(ruta, json.dumps(datos, ensure_ascii=False).encode("utf-8"))
 
 
+def archivo_unico() -> None:
+    """Junta web/dist en web/hasic.html."""
+    indice, cuerpo = {}, bytearray()
+    for p in [DIST / "trabajador.js", *sorted((DIST / "python").rglob("*"))]:
+        if p.is_file():
+            datos = p.read_bytes()
+            indice[p.relative_to(DIST).as_posix()] = [len(cuerpo), len(datos)]
+            cuerpo += datos
+    cabeza = json.dumps(indice).encode()
+    paquete = gzip.compress(len(cabeza).to_bytes(4, "little") + cabeza + cuerpo, 9, mtime=0)
+
+    def leer(nombre):
+        texto = (WEB / nombre).read_text(encoding="utf-8")
+        if "</script" in texto:
+            raise SystemExit(f"{nombre}: no puede contener el cierre de una etiqueta script.")
+        return texto
+
+    def letra(m):
+        datos = base64.b64encode((WEB / m[1]).read_bytes()).decode()
+        return f"url(data:font/woff2;base64,{datos})"
+
+    estilo = re.sub(r"url\((fuentes/[^)]+)\)", letra, (WEB / "app.css").read_text(encoding="utf-8"))
+    guiones = (f'<script type="text/plain" id="arranque">\n{leer("arranque.js")}</script>\n'
+               f'<script type="text/plain" id="paquete">{base64.b64encode(paquete).decode()}</script>\n'
+               f'<script>\n{leer("local.js")}</script>\n<script>\n{leer("app.js")}</script>')
+    pagina = (WEB / "index.html").read_text(encoding="utf-8")
+    for marca, nuevo in (('<link rel="stylesheet" href="app.css">', f"<style>\n{estilo}</style>"),
+                         ('<script src="app.js"></script>', guiones)):
+        if marca not in pagina:
+            raise SystemExit(f"index.html ya no contiene {marca}")
+        pagina = pagina.replace(marca, nuevo)
+    escribir(WEB / "hasic.html", pagina.encode("utf-8"))
+    print(f"{WEB / 'hasic.html'}: {len(pagina) / 1e6:.0f} MB")
+
+
 def main() -> None:
     pyodide, pypi = descargar()
     shutil.rmtree(DIST, ignore_errors=True)
     python = DIST / "python"
-    for n in ("index.html", "app.css", "app.js", "trabajador.js"):
+    letras = [f"fuentes/{p.name}" for p in sorted((WEB / "fuentes").iterdir())]
+    for n in ("index.html", "app.css", "app.js", "trabajador.js", *letras):
         escribir(DIST / n, (WEB / n).read_bytes())
     for n in NUCLEO[:4]:
         escribir(python / n, (pyodide / n).read_bytes())
@@ -138,7 +181,8 @@ def main() -> None:
     tamanos = {str(p.relative_to(python).as_posix()): p.stat().st_size
                for p in sorted(python.rglob("*")) if p.is_file()}
     escribir_json(python / "tamanos.json", tamanos)
-    print(f"{DIST}: {len(tamanos) + 4} archivos, {sum(tamanos.values()) / 1e6:.0f} MB")
+    print(f"{DIST}: {sum(tamanos.values()) / 1e6:.0f} MB")
+    archivo_unico()
 
 
 if __name__ == "__main__":
