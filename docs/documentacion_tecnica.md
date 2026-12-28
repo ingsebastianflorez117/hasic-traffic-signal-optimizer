@@ -15,6 +15,7 @@
 | `core/normativa.py` | Diagnóstico, con umbrales en `core/normativa.json` |
 | `core/motor.py` | `calcular(interseccion)` une todo lo anterior |
 | `utils/`, `gui/` | Figuras, Excel, PDF y ventana |
+| `web/` | Sesión, dibujo y tablas para la versión del navegador (sección 13) |
 
 El núcleo no depende de la interfaz:
 
@@ -54,7 +55,7 @@ Se comparan todas las trayectorias de accesos distintos y se registran cuatro ti
 
 | Tipo | Criterio |
 |---|---|
-| Cruce | Las líneas medias se cortan |
+| Cruce | Las líneas medias se cortan, o una llega justo a tocar la otra |
 | Convergencia | Llegan a la misma salida. Se exceptúa la derecha con carril de salida propio |
 | Proximidad | Izquierdas enfrentadas cuyas líneas medias pasan a menos de 2,3 m |
 | Vehículo y peatón | La trayectoria corta una cebra |
@@ -224,3 +225,28 @@ Notas de interpretación:
 - El volumen peatonal se informa, pero no limita la capacidad de los giros.
 - No adelanta el verde peatonal frente a los giros permitidos (RILSA 2.7.5).
 - Los códigos 21 a 24 para peatones son una convención de esta herramienta.
+
+## 13. Versión web
+
+La página de `web/` corre este mismo código Python dentro del navegador con
+[Pyodide](https://pyodide.org). No hay un servidor de cálculo ni fórmulas en JavaScript: los datos
+no salen del navegador. Después de cargar, la página no pide nada a otros sitios.
+
+| Archivo | Contenido |
+|---|---|
+| `src/hasic/web/sesion.py` | Documento abierto, historial, cálculo y exportación, como JSON |
+| `src/hasic/web/escena.py` | El dibujo como lista de formas |
+| `src/hasic/web/tabla.py` | Sustituto mínimo de `pandas.DataFrame`, para no descargar pandas |
+| `web/trabajador.js` | Carga Python en un hilo aparte y atiende los pedidos de la página |
+| `web/app.js`, `app.css`, `index.html` | Interfaz |
+| `web/construir.py` | Arma `web/dist`, para cualquier sitio estático, y `web/hasic.html` |
+| `web/arranque.js`, `web/local.js` | Solo en `hasic.html`: leen lo que en `web/dist` son archivos |
+| `web/hasic.html` | La aplicación en un solo archivo. Se genera; no se edita a mano |
+
+```bash
+python web/construir.py                  # la primera vez descarga unos 350 MB
+python -m http.server -d web/dist 8000   # http://localhost:8000
+```
+
+Los archivos `.json` son los mismos de la versión de escritorio. `tests/test_web.py` comprueba que
+las tablas de la web son iguales a las que se obtienen con pandas.

@@ -8,6 +8,17 @@ explica qué dato impide calcular.
 
 ![Ventana principal](img/dibujo.png)
 
+### Versión web
+
+Descargue `web/hasic.html` y ábralo con doble clic. No hay que instalar nada, funciona sin internet y
+calcula lo mismo que la versión de escritorio. Cambia esto:
+
+- Los movimientos de cada carril se marcan también en la pestaña **Acceso**. En pantallas táctiles, el
+  toque sostenido reemplaza al clic derecho.
+- Lo que edita queda guardado en ese navegador y reaparece al volver. Para conservar una copia o
+  llevarla a otro equipo use **Archivo > Guardar archivo**.
+- Abrir un archivo o empezar una intersección nueva se puede deshacer.
+
 ## 2. Dibujar la intersección
 
 El programa abre con un cruce de cuatro accesos. Cada acceso lleva el nombre del lado **desde el que

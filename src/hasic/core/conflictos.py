@@ -22,6 +22,7 @@ from .geometria import Geometria, Trayectoria
 
 COMPATIBLE, PERMITIDO, INCOMPATIBLE = 0, 1, 2
 SEPARACION_CONVERGENCIA = 0.3  # m entre líneas medias para considerarlas unidas
+TOLERANCIA = 1e-6  # fracción de un tramo, para contar los toques en un vértice
 SEPARACION_CARROCERIAS = 2.3  # m entre líneas medias: dos vehículos se tocarían
 
 _OPUESTO = {"N": "S", "S": "N", "E": "O", "O": "E"}
@@ -109,7 +110,12 @@ def _entre_vehiculos(ta: Trayectoria, tb: Trayectoria) -> list[PuntoConflicto]:
 
 
 def _intersecciones(ta: Trayectoria, tb: Trayectoria) -> list[tuple[float, float]]:
-    """Cortes entre dos polilíneas, como distancias recorridas sobre cada una."""
+    """Cortes entre dos polilíneas, como distancias recorridas sobre cada una.
+
+    Incluye el punto donde una curva llega justo a tocar la otra línea. Sin la tolerancia, que
+    ese punto contara dependía del redondeo de cada computador, y podía cambiar en 1 s el
+    entretiempo.
+    """
     p, q = ta.puntos[:-1, None], tb.puntos[None, :-1]
     r, s = np.diff(ta.puntos, axis=0)[:, None], np.diff(tb.puntos, axis=0)[None]
     den = r[..., 0] * s[..., 1] - r[..., 1] * s[..., 0]
@@ -117,11 +123,15 @@ def _intersecciones(ta: Trayectoria, tb: Trayectoria) -> list[tuple[float, float
     with np.errstate(divide="ignore", invalid="ignore"):
         t = (d[..., 0] * s[..., 1] - d[..., 1] * s[..., 0]) / den
         u = (d[..., 0] * r[..., 1] - d[..., 1] * r[..., 0]) / den
-        ok = (np.abs(den) > 1e-6) & (t >= 0) & (t < 1) & (u >= 0) & (u < 1)
+        e = TOLERANCIA
+        ok = (np.abs(den) > 1e-6) & (t > -e) & (t < 1 + e) & (u > -e) & (u < 1 + e)
     la, lb = np.diff(ta.s), np.diff(tb.s)
-    return [
-        (ta.s[i] + t[i, j] * la[i], tb.s[j] + u[i, j] * lb[j]) for i, j in np.argwhere(ok)
-    ]
+    cortes = []
+    for i, j in np.argwhere(ok):
+        sa, sb = ta.s[i] + t[i, j] * la[i], tb.s[j] + u[i, j] * lb[j]
+        if all(abs(sa - x) + abs(sb - y) > 0.01 for x, y in cortes):  # vértice compartido
+            cortes.append((sa, sb))
+    return cortes
 
 
 def _con_peatones(geo: Geometria, tr: Trayectoria) -> list[PuntoConflicto]:
