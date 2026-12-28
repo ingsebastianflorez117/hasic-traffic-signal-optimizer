@@ -140,3 +140,29 @@ Excel. El Excel incluye el cálculo de entretiempos de todos los puntos de confl
 | El ciclo teórico se limitó | El plan funciona cerca de la capacidad; revise la saturación por carril |
 | No hay carril de salida por… | Agregue un carril de salida o quite ese movimiento |
 | Ninguna secuencia cumple los mínimos | Aumente el máximo de fases en Parámetros |
+
+## 10. Intersección compleja (editor geométrico)
+
+Solo en la versión web. Se abre con el botón **Intersección compleja** de la barra superior. Cada modo
+guarda su propio proyecto, así que puede pasar de uno a otro sin perder nada. Al abrir un archivo, HASIC
+elige el modo que le corresponde.
+
+Lo que dibuja cambia el proyecto, y el proyecto cambia los conflictos, las fases y el ciclo.
+
+| Para | Haga esto |
+|---|---|
+| Cambiar el ángulo de un acceso | Arrastre el círculo azul de la vía, o escríbalo en **Acceso**. Se ajusta a 15°; quite la marca **Ajustar ángulos a 15°** para ir de grado en grado |
+| Agregar o quitar un acceso | Clic derecho en el terreno o en la vía. Máximo cuatro |
+| Agregar un carril mixto, BRT o bici | Clic derecho en la vía, o los botones **+** de **Acceso** |
+| Cambiar tipo, sentido o movimientos de un carril | Clic derecho en el carril, o su ficha en **Acceso** |
+| Cambiar anchos, longitud o cebra | Arrastre los cuadros azules, o escriba el número |
+| Agregar islas, separadores y refugios | Clic derecho en el terreno, o la pestaña **Islas** |
+| Dar forma a una isla | Clic en ella y arrastre sus vértices |
+| Ver las X y las M | Marque **Trayectorias y puntos de conflicto** |
+
+- **Volúmenes** tiene una tabla por usuario. Si quita el carril BRT o bici de un movimiento, su volumen pasa a
+  los carriles mixtos y el diagnóstico lo avisa.
+- **Conflictos** lista cada X y M con sus movimientos y usuarios. El PDF y el Excel incluyen esa tabla.
+- **JSON** muestra el proyecto completo y permite editarlo. Está descrito en el
+  [esquema JSON 2.0](esquema_json_v2.md).
+- Este modo no diagnostica el plan que opera hoy.

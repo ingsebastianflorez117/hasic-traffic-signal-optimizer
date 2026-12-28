@@ -5,6 +5,7 @@
 | Módulo | Contenido |
 |---|---|
 | `core/modelo.py` | Datos de entrada, validación y JSON |
+| `core/esquema.py` | JSON 2.0 del editor geométrico ([esquema](esquema_json_v2.md)) y su conversión al modelo |
 | `core/codificacion.py` | Códigos de movimientos |
 | `core/geometria.py` | Carriles, cebras y trayectorias |
 | `core/conflictos.py` | Puntos de conflicto, grupos y matriz |
@@ -214,13 +215,17 @@ Notas de interpretación:
   23-23-26-21, amarillos y saturación de giro.
 - Se generan 60 intersecciones al azar y se comprueba cada plan segundo a segundo, con código
   independiente del que lo creó.
+- `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`
+  hace la [prueba de aceptación](prueba_aceptacion_1a.md) en el navegador.
 
 ## 12. Límites
 
 - Hasta cuatro accesos, con cualquier ángulo que deje 30° entre vecinos.
-- Las bicicletas se cuentan dentro del flujo vehicular y se verifica su despeje, pero no hay grupo
-  semafórico ciclista.
-- No modela transporte público con semáforo propio, coordinación entre intersecciones ni control
+- En la intersección sencilla las bicicletas se cuentan dentro del flujo vehicular y se verifica su
+  despeje, sin grupo semafórico propio. Los carriles BRT y bici con señal propia están en la
+  intersección compleja ([reglas](reglas_conflictos_v2.md)).
+- La intersección compleja no evalúa un plan existente y solo está en la versión web.
+- No modela prioridad del transporte público, coordinación entre intersecciones ni control
   accionado.
 - El volumen peatonal se informa, pero no limita la capacidad de los giros.
 - No adelanta el verde peatonal frente a los giros permitidos (RILSA 2.7.5).
@@ -235,10 +240,13 @@ no salen del navegador. Después de cargar, la página no pide nada a otros siti
 | Archivo | Contenido |
 |---|---|
 | `src/hasic/web/sesion.py` | Documento abierto, historial, cálculo y exportación, como JSON |
+| `src/hasic/web/sesion_compleja.py` | Lo mismo para el editor geométrico, sobre el JSON 2.0 |
 | `src/hasic/web/escena.py` | El dibujo como lista de formas |
 | `src/hasic/web/tabla.py` | Sustituto mínimo de `pandas.DataFrame`, para no descargar pandas |
 | `web/trabajador.js` | Carga Python en un hilo aparte y atiende los pedidos de la página |
 | `web/app.js`, `app.css`, `index.html` | Interfaz |
+| `web/editor/` | Paneles, dibujo y menús del editor geométrico |
+| `web/v1/` | Respaldo de la versión 0.3.0 |
 | `web/construir.py` | Arma `web/dist`, para cualquier sitio estático, y `web/hasic.html` |
 | `web/arranque.js`, `web/local.js` | Solo en `hasic.html`: leen lo que en `web/dist` son archivos |
 | `web/hasic.html` | La aplicación en un solo archivo. Se genera; no se edita a mano |

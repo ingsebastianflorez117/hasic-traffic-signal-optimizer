@@ -1,0 +1,137 @@
+# Esquema JSON 2.0 del editor geométrico
+
+Es el archivo que guarda el modo **Intersección compleja (editor geométrico)**. Es la única fuente de
+verdad: el editor lo modifica, y de él salen el dibujo y todos los cálculos. El lector y validador es
+[`src/hasic/core/esquema.py`](../src/hasic/core/esquema.py) y hay un caso completo en
+[`data/v2/cruce_brt_bici.json`](../data/v2/cruce_brt_bici.json).
+
+Convenciones:
+
+- Las longitudes van en metros. Las coordenadas parten del centro del cruce, con x al este e y al norte.
+- `angle_deg` es el ángulo cartesiano: 0 al este, 90 al norte, en sentido antihorario.
+- Todo campo con valor por omisión se puede dejar por fuera. Un campo desconocido o fuera de rango se
+  rechaza con un mensaje que dice cuál es.
+
+## Ejemplo mínimo
+
+```json
+{
+  "project": {"name": "Mi cruce", "version": "2.0"},
+  "intersections": [{
+    "id": "I1", "type": "orthogonal", "level": 0,
+    "accesses": [{
+      "id": "N", "angle_deg": 90, "length_m": 45,
+      "lanes": [
+        {"index": 0, "direction": "in", "width_m": 3.5, "type": "brt", "movements": ["1"]},
+        {"index": 1, "direction": "in", "width_m": 3.3, "type": "mixed", "movements": ["1", "5", "9(1)"]},
+        {"index": 2, "direction": "in", "width_m": 1.5, "type": "bici", "movements": ["1"]}
+      ],
+      "crosswalk": {"width_m": 4.0, "length_m": 19.5},
+      "splitter_island": {"enabled": true, "length_m": 8.0, "width_m": 2.0}
+    }],
+    "islands": [], "conflicts": []
+  }],
+  "connections": []
+}
+```
+
+Si ningún acceso define carriles `out`, se suponen los mismos tipos de los de entrada. El ejemplo
+abre, pero necesita más accesos para calcular.
+
+## Documento
+
+| Campo | Contenido |
+|---|---|
+| `project` | `name`, `version` (debe ser `"2.0"`), `city`, `analyst`, `date`, `period`, `notes` |
+| `intersections` | Lista. La Fase 1A interpreta la primera; las demás se conservan intactas |
+| `connections` | Reservado para la Fase 2. Se conserva intacto |
+
+## Intersección
+
+| Campo | Por omisión | Contenido |
+|---|---|---|
+| `id` | `"I1"` | Identificador |
+| `type` | `"orthogonal"` | Texto informativo; no interviene en el cálculo |
+| `level` | 0 | Nivel, de -10 a 10. Se guarda para la Fase 2; no interviene en el cálculo |
+| `accesses` | | De 1 a 4 accesos |
+| `islands` | `[]` | Islas, separadores y refugios de forma libre |
+| `conflicts` | `[]` | **Resultado.** Se escribe al guardar y se ignora al abrir |
+| `signs` | | `keep_clear`: demarcación No Bloquear Cruce. `sr47`: señal SR-47 |
+| `parameters` | `{}` | Solo los parámetros distintos de los usuales, con los nombres de `Parametros` en `core/modelo.py` |
+
+## Acceso
+
+| Campo | Por omisión | Contenido |
+|---|---|---|
+| `id` | obligatorio | `N`, `S`, `E` u `O`. De él dependen los códigos de los movimientos |
+| `angle_deg` | obligatorio | Los accesos deben conservar el orden N, E, S, O en sentido horario. El editor exige 30° entre vecinos |
+| `length_m` | 45 | Desde la línea de detención, de 15 a 500. Si la cola es más larga, el diagnóstico avisa |
+| `speed_kmh` | 50 | Velocidad |
+| `grade_pct` | 0 | Pendiente, positiva si el vehículo sube al llegar |
+| `corner_radius_m` | 6 | Radio de la esquina a la derecha de quien entra |
+| `lanes` | | Carriles, ver abajo |
+| `crosswalk` | | `enabled` (true), `width_m` (4), `length_m` (`null`: se mide en el dibujo), `offset_m` (2), `pedestrians_per_hour` (0), `signal_faces` (2) |
+| `splitter_island` | | `enabled` (false), `length_m` (8), `width_m` (2), `refuge` (true) |
+| `stop_line` | | `offset_m` (1,2) hasta la cebra y `width_m` (0,5) |
+| `signals` | | `faces` (2) y `sp23_m` (80; `null` si no hay señal SP-23) |
+| `volumes` | | Volúmenes por hora, ver abajo |
+
+### Carril (`lanes`)
+
+| Campo | Por omisión | Contenido |
+|---|---|---|
+| `index` | 0 | Posición dentro de su sentido, desde el separador (0) hacia el andén |
+| `direction` | `"in"` | `in` entra al cruce, `out` sale |
+| `width_m` | 3,3 | De 0,8 a 8 |
+| `type` | `"mixed"` | `mixed`, `brt` (rojo) o `bici` (azul) |
+| `movements` | `[]` | Códigos permitidos. Solo en carriles de entrada |
+
+| Acceso | Directo | Izquierda | Derecha | Giro en U |
+|---|---|---|---|---|
+| N | `1` | `5` | `9(1)` | `10(1)` |
+| S | `2` | `6` | `9(2)` | `10(2)` |
+| O | `3` | `7` | `9(3)` | `10(3)` |
+| E | `4` | `8` | `9(4)` | `10(4)` |
+
+### Volúmenes (`volumes`)
+
+Un objeto por usuario y, dentro, uno por código de movimiento:
+
+```json
+"volumes": {
+  "vehicle": {"1": {"cars": 150, "buses": 0, "trucks": 0, "motorcycles": 75, "bicycles": 0, "phf": 0.95}},
+  "brt": {"1": {"buses": 30, "phf": 1}},
+  "bici": {"1": {"bicycles": 120, "phf": 0.9}}
+}
+```
+
+El volumen es la demanda, no depende del carril. Si un movimiento BRT o de bicicleta se queda sin
+carril propio, circula por los carriles mixtos y el diagnóstico lo informa.
+
+## Isla (`islands`)
+
+| Campo | Contenido |
+|---|---|
+| `id` | Identificador; si falta se asigna `IS1`, `IS2`… |
+| `kind` | `island`, `separator` o `refuge` |
+| `vertices` | De 3 a 40 puntos `[x, y]` |
+
+Una isla o un refugio que ocupa 1,80 m o más de una cebra la divide, y cambian el verde peatonal y los
+entretiempos. Un separador no la divide: si la obstruye, el diagnóstico lo marca como incumplimiento.
+
+## Conflictos (`conflicts`)
+
+```json
+{"type": "X",
+ "a": {"movement": "5", "user": "vehicle", "access": "N", "lane": 1},
+ "b": {"movement": "1", "user": "brt", "access": "N", "lane": 0},
+ "x_m": -1.75, "y_m": 1.02, "treatment": "separate_phases"}
+```
+
+- `type`: `X` cruce, `M` convergencia, `proximity` izquierdas enfrentadas que se rozan, `ped` vehículo
+  y peatón.
+- `user`: `vehicle`, `brt`, `bici` o `ped`.
+- `lane`: `index` del carril de entrada.
+- `treatment`: `separate_phases` o `yield` (se permite cediendo el paso).
+
+Las reglas están en [reglas_conflictos_v2.md](reglas_conflictos_v2.md).
