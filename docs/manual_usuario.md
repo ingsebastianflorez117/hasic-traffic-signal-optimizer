@@ -58,7 +58,12 @@ Los valores iniciales son los de las fuentes citadas en la
 [documentación técnica](documentacion_tecnica.md). Los que más cambian el resultado son:
 
 - **Izquierda permisiva.** Desactivada, cada izquierda queda protegida del directo opuesto.
-  Activada, puede avanzar junto con él y ceder el paso.
+  Activada, puede avanzar junto con él y ceder el paso. El Manual 2024 no lo permite en vías de
+  doble sentido, y el diagnóstico lo marca como incumplimiento.
+- **Velocidad de entrada.** 25,2 km/h, la del Manual. Con 40 km/h, la de RILSA, los entretiempos
+  son más largos.
+- **Calcular el despeje de las bicicletas.** Alarga los entretiempos de los movimientos que tienen
+  bicicletas. Desactívelo solo si los ciclistas tienen semáforo propio.
 - **Giros junto con peatones paralelos.** Permite que quien gira ceda el paso a los peatones.
 - **Fase peatonal exclusiva.** Reserva una fase con todos los vehículos en rojo.
 - **Método de ciclo.** Webster, RILSA con saturación objetivo, o un ciclo fijo.
@@ -84,8 +89,9 @@ El selector **Plan** cambia el plan que muestran todas las pestañas y el que se
 Los movimientos que comparten un carril forman un solo grupo semafórico, por ejemplo `1-9(1)`. En
 el diagrama de fases, la línea discontinua marca un giro que cede el paso.
 
-El verde peatonal termina antes que el vehicular. Lo que sigue es el tiempo de despeje, durante el
-cual el peatón termina de cruzar pero no debe iniciar.
+El verde peatonal termina antes que el vehicular y sus últimos 2 segundos son intermitentes. Lo que
+sigue, en rojo claro, es el despeje: el semáforo peatonal ya está en rojo y quien venía cruzando
+termina.
 
 ## 6. Diagnosticar el plan que opera hoy
 
@@ -99,12 +105,15 @@ Incluya siempre juntos los movimientos que comparten carril.
 
 1. Abra **Diagnóstico**. Lo que no cumple aparece primero.
 2. Corrija el dato en **Acceso** o en el dibujo y vuelva a mirar.
-3. Los requisitos marcados «por contrastar con el Manual 2024» tienen una fuente secundaria.
-   Confírmelos en el Manual antes de firmar un diseño.
+3. Cada requisito cita su numeral del Manual 2024. Si dice «el Manual 2024 no fija este valor»,
+   viene de RILSA.
 4. Revise en **Entretiempos** que las distancias So y Se correspondan a la intersección real.
 5. Una vez instalado el plan, compruebe los entretiempos en campo, como pide RILSA 2.5.4.
 
 ## 8. Guardar y exportar
+
+Los archivos guardados con la primera versión se abren, pero conservan los parámetros de entonces. El
+diagnóstico señala los que son menos exigentes que el Manual.
 
 **Archivo** permite guardar la intersección en un archivo `.json` y exportar el plan elegido a PDF o
 Excel. El Excel incluye el cálculo de entretiempos de todos los puntos de conflicto.
@@ -113,7 +122,7 @@ Excel. El Excel incluye el cálculo de entretiempos de todos los puntos de confl
 
 | Mensaje | Qué hacer |
 |---|---|
-| La demanda supera la capacidad | Agregue carriles, revise los movimientos por carril o la izquierda permisiva |
+| La demanda supera la capacidad | Agregue carriles o revise los movimientos por carril |
 | El ciclo teórico se limitó | El plan funciona cerca de la capacidad; revise la saturación por carril |
 | No hay carril de salida por… | Agregue un carril de salida o quite ese movimiento |
 | Ninguna secuencia cumple los mínimos | Aumente el máximo de fases en Parámetros |

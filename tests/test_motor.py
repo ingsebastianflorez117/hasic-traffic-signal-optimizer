@@ -21,7 +21,9 @@ from hasic.core.modelo import (
     interseccion_nueva,
 )
 from hasic.core.motor import calcular
+from hasic.core.normativa import Normativa, ancho_minimo_cebra, ubicacion_sp23
 
+codigos_a_acceso = {"21": "N", "22": "S", "23": "O", "24": "E"}
 EJEMPLOS = sorted((Path(__file__).parent.parent / "data").glob("*.json"))
 
 
@@ -74,13 +76,37 @@ def test_entretiempo_a_mano():
     """1 despeja y 3 entra: So y Se salen de las secciones transversales."""
     res = calcular(con_volumen())
     det = [d for d in res.detalles if (d.despeja, d.entra) == ("1", "3") and d.tipo == "cruce"]
-    # Media calzada = 1 + 2·3.25 = 7.5; línea de detención = 7.5 + 1 + 4 + 1.2 = 13.7
+    # Media calzada = 1 + 2·3.25 = 7.5; línea de detención = 7.5 + 2 + 4 + 1.2 = 14.7
     # Ambos usan el carril exterior de entrada, a 1 + 3.25·1.5 = 5.875 del eje.
     assert len(det) == 1
-    assert det[0].s0 == pytest.approx(13.7 + 5.875, abs=0.01)
-    assert det[0].se == pytest.approx(13.7 - 5.875, abs=0.01)
-    esperado = 3 + (det[0].s0 + 6) / 10 - det[0].se / (40 / 3.6)
+    assert det[0].s0 == pytest.approx(14.7 + 5.875, abs=0.01)
+    assert det[0].se == pytest.approx(14.7 - 5.875, abs=0.01)
+    esperado = 3 + (det[0].s0 + 6) / 10 - det[0].se / 7
     assert det[0].tz == pytest.approx(esperado)
+
+
+def test_entretiempo_de_bicicletas():
+    """Manual 4.4.4: la bicicleta despeja a 4 m/s con 1 s de paso y se calcula aparte."""
+    inter = con_volumen()
+    inter.accesos["N"].volumenes["directo"].bicicletas = 10
+    det = [d for d in calcular(inter).detalles
+           if (d.despeja, d.entra, d.usuario) == ("1", "3", "bicicleta")]
+    assert len(det) == 1
+    assert det[0].tz == pytest.approx(1 + det[0].s0 / 4 - det[0].se / 7)
+    inter.parametros.despeje_bicicletas = False
+    assert all(d.usuario != "bicicleta" for d in calcular(inter).detalles)
+
+
+def test_entretiempo_con_peatones():
+    """Manual 4.4.4: el peatón cruza toda la calzada con 1 s de paso; al entrar, De = 0."""
+    res = calcular(con_volumen())
+    for d in res.detalles:
+        if d.usuario == "peatón":
+            acceso = codigos_a_acceso[d.despeja]
+            assert d.s0 == pytest.approx(res.geo.accesos[acceso].longitud_cebra)
+            assert d.tz == pytest.approx(max(0, 1 + d.s0 / 1.2 - d.se / 7))
+        elif d.tipo == "peatonal":
+            assert d.te == 0
 
 
 def test_plan_en_fase_unica_no_mezcla_incompatibles():
@@ -117,7 +143,7 @@ def _aleatoria(rng):
             ultimo = acc.carriles.pop()
             acc.carriles[-1].giros += ultimo.giros
         acc.volumenes = {g: Volumen(livianos=rng.uniform(0, 350), motos=rng.uniform(0, 200),
-                                    fhp=rng.uniform(0.8, 1)) for g in validos}
+                                    bicicletas=rng.choice([0, 20]), fhp=rng.uniform(0.8, 1)) for g in validos}
     return inter
 
 
@@ -240,3 +266,70 @@ def test_diagnostico_detecta_incumplimientos():
         ("Acceso Sur", "Caras de semáforo"),
         ("Acceso Este", "Ancho de cebra"),
     }
+
+
+def _hallazgos(inter, tema):
+    res = calcular(inter)
+    return [h for h in res.geometria + res.optimo.hallazgos if h.tema == tema]
+
+
+def test_umbrales_que_dependen_de_los_datos():
+    norma = Normativa()
+    assert [ancho_minimo_cebra(norma, q) for q in (0, 500, 501, 750, 751, 1500, 9000)] == [
+        2, 2, 2.5, 2.5, 3, 4, 10]
+    assert [ubicacion_sp23(norma, v) for v in (30, 50, 60, 80, 120)] == [30, 30, 35, 75, 170]
+    inter = con_volumen()
+    inter.accesos["N"].carriles.insert(1, Carril(3.25, ["directo"]))
+    inter.accesos["S"].velocidad = 60
+    inter.accesos["S"].ancho_linea_detencion = 0.4
+    inter.accesos["E"].cebra.retranqueo = 12
+    malos = {(h.lugar, h.tema) for h in calcular(inter).geometria if h.estado == "No cumple"}
+    assert malos == {
+        ("Acceso Norte", "Caras de semáforo"), ("Acceso Sur", "Línea de detención"),
+        ("Acceso Este", "Línea de detención a borde de la vía que cruza"),
+    }
+
+
+def test_no_bloquear_exige_demarcacion_y_senal():
+    inter = con_volumen()
+    assert _hallazgos(inter, "No bloquear intersección") == []
+    inter.demarcacion_no_bloquear = True
+    assert _hallazgos(inter, "No bloquear intersección")[0].estado == "No cumple"
+    inter.senal_sr47 = True
+    assert _hallazgos(inter, "No bloquear intersección")[0].estado == "Cumple"
+
+
+def test_izquierda_permisiva_incumple_el_manual():
+    inter = con_volumen()
+    assert _hallazgos(inter, "Izquierda sin flecha propia") == []
+    inter.parametros.izquierda_permisiva = True
+    assert _hallazgos(inter, "Izquierda sin flecha propia")[0].estado == "No cumple"
+
+
+def test_parametros_menos_exigentes_que_el_manual():
+    inter = con_volumen()
+    assert not [h for h in calcular(inter).geometria if h.lugar == "Parámetros"]
+    inter.parametros.verde_minimo_peatonal = 5
+    inter.parametros.v_entrada_vehiculo = 40  # más exigente: no se reporta
+    malos = [h.tema for h in calcular(inter).geometria if h.lugar == "Parámetros"]
+    assert malos == ["Verde mínimo peatonal"]
+
+
+def test_abre_archivos_de_la_version_1():
+    datos = con_volumen().a_dict()
+    datos["version"] = 1
+    datos["parametros"]["v_entrada_peaton"] = 1.5
+    assert Interseccion.de_dict(datos) == con_volumen()
+
+
+@pytest.mark.parametrize("ciclo, estado", [(50, "Advertencia"), (90, "Cumple"),
+                                           (130, "Advertencia"), (160, "No cumple")])
+def test_duracion_del_ciclo(ciclo, estado):
+    inter = con_volumen(0.3)
+    inter.parametros.metodo_ciclo, inter.parametros.ciclo_fijo = "fijo", ciclo
+    res = calcular(inter)
+    if res.optimo.plan.ciclo == ciclo:
+        tema = [h for h in res.optimo.hallazgos if h.tema == "Duración del ciclo"]
+        assert tema[0].estado == estado
+    else:
+        assert ciclo == 50 and res.optimo.plan.ciclo > ciclo

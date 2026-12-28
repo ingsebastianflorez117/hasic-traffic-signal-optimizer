@@ -45,11 +45,11 @@ hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xls
 - [Documentación técnica](docs/documentacion_tecnica.md): fórmulas, fuentes y límites
 - [Caso de estudio](docs/caso_estudio.md)
 
-## Estado de la verificación normativa
+## Base normativa
 
-Los umbrales del diagnóstico salen de guías colombianas que citan el Manual de Señalización Vial y
-de los textos de referencia. Cada uno indica su fuente, y los que aún no se han leído en el texto
-del Manual 2024 aparecen marcados como «por contrastar». Están en
+El diagnóstico y los tiempos de seguridad se contrastaron con el texto del Manual de Señalización
+Vial de Colombia 2024. Cada resultado cita su numeral, y los valores que el Manual no fija indican
+su otra fuente. Los umbrales están en
 [`src/hasic/core/normativa.json`](src/hasic/core/normativa.json).
 
 HASIC apoya el diseño, pero no reemplaza el criterio del ingeniero responsable ni la verificación

@@ -71,7 +71,7 @@ def test_arrastrar_cebra_y_deshacer(ventana):
     ("separador", 0, -0.5, 0, lambda a: a.separador - 4),
     ("salida", 0, 1, 0, lambda a: a.ancho_carril_salida - 3.8),
     ("detencion", 0, 0, 2, lambda a: a.distancia_detencion - 3.2),
-    ("retranqueo", 0, 0, 1, lambda a: a.cebra.retranqueo - 2),
+    ("retranqueo", 0, 0, 1, lambda a: a.cebra.retranqueo - 3),
 ])
 def test_controles(ventana, tipo, i, dx, dy, leer):
     c = control(ventana, tipo, i)

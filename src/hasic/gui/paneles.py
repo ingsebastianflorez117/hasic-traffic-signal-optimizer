@@ -339,7 +339,8 @@ class PanelParametros(Panel):
 
         f = self.grupo("Organización de fases")
         self.casilla(f, "Izquierda permisiva (cede ante el directo opuesto)", par,
-                     "izquierda_permisiva")
+                     "izquierda_permisiva",
+                     "El Manual 2024 (4.4.1) exige flecha verde en vías de doble sentido")
         self.casilla(f, "Giros junto con peatones paralelos", par, "giro_con_peatones",
                      "Los vehículos que giran ceden el paso a los peatones de la cebra de salida")
         self.casilla(f, "Fase peatonal exclusiva (todo rojo vehicular)", par,
@@ -360,7 +361,7 @@ class PanelParametros(Panel):
         self.numero(f, "Pérdida al arranque", par, "perdida_arranque", 0, 6, 0, "s")
         self.numero(f, "Ganancia en amarillo", par, "ganancia_amarillo", 0, 6, 0, "s")
 
-        f = self.grupo("Entretiempos (RILSA 2.5)")
+        f = self.grupo("Entretiempos (Manual 2024, 4.4.4, y RILSA 2.5)")
         self.lista(f, "Amarillo", par, "metodo_amarillo", {
             "rilsa": "RILSA, por velocidad", "cinematico": "Reacción y frenado"})
         self.numero(f, "Tiempo de reacción", par, "tiempo_reaccion", 0.5, 3, 1, "s")
@@ -369,13 +370,18 @@ class PanelParametros(Panel):
                     ayuda="Aviso antes del verde. Se muestra dentro del entretiempo.")
         self.numero(f, "Sobrepaso, directo", par, "sobrepaso_directo", 0, 6, 1, "s")
         self.numero(f, "Sobrepaso, giros", par, "sobrepaso_giro", 0, 6, 1, "s")
+        self.numero(f, "Sobrepaso, bicicletas", par, "sobrepaso_bicicleta", 0, 6, 1, "s")
+        self.numero(f, "Sobrepaso, peatones", par, "sobrepaso_peaton", 0, 6, 1, "s")
         self.numero(f, "Despeje, directo", par, "v_despeje_directo", 3, 20, 1, "m/s")
         self.numero(f, "Despeje, giros", par, "v_despeje_giro", 2, 15, 1, "m/s")
         self.numero(f, "Despeje, giros cerrados", par, "v_despeje_giro_cerrado", 2, 15, 1, "m/s")
         self.numero(f, "Longitud del vehículo", par, "longitud_vehiculo", 0, 25, 1, "m")
-        self.numero(f, "Velocidad de entrada", par, "v_entrada_vehiculo", 10, 80, 0, "km/h", 5)
+        self.numero(f, "Velocidad de entrada", par, "v_entrada_vehiculo", 10, 80, 1, "km/h", 1,
+                    "25,2 km/h (7 m/s) en el Manual 2024; 40 km/h en RILSA")
         self.numero(f, "Velocidad del peatón", par, "v_peaton", 0.6, 1.5, 2, "m/s", 0.05)
-        self.numero(f, "Entrada del peatón", par, "v_entrada_peaton", 0.6, 2, 2, "m/s", 0.05)
+        self.casilla(f, "Calcular el despeje de las bicicletas", par, "despeje_bicicletas",
+                     "Desactívela solo si los ciclistas tienen semáforo propio")
+        self.numero(f, "Despeje, bicicletas", par, "v_despeje_bicicleta", 1, 10, 1, "m/s")
 
         f = self.grupo("Demanda y capacidad")
         for t in TIPOS_VEHICULO:

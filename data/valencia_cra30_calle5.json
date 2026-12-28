@@ -73,14 +73,14 @@
         "existe": true,
         "ancho": 3,
         "longitud": null,
-        "retranqueo": 1.0,
+        "retranqueo": 3.0,
         "volumen": 0,
         "refugio": false,
         "caras_peatonales": 2
       },
       "distancia_detencion": 1.2,
       "ancho_linea_detencion": 0.5,
-      "caras_semaforo": 2,
+      "caras_semaforo": 4,
       "distancia_sp23": 80.0
     },
     "N": {
@@ -148,14 +148,14 @@
         "existe": true,
         "ancho": 3,
         "longitud": null,
-        "retranqueo": 1.0,
+        "retranqueo": 3.0,
         "volumen": 0,
         "refugio": false,
         "caras_peatonales": 2
       },
       "distancia_detencion": 1.2,
       "ancho_linea_detencion": 0.5,
-      "caras_semaforo": 2,
+      "caras_semaforo": 4,
       "distancia_sp23": 80.0
     },
     "O": {
@@ -212,7 +212,7 @@
         "existe": true,
         "ancho": 3,
         "longitud": null,
-        "retranqueo": 1.0,
+        "retranqueo": 3.0,
         "volumen": 0,
         "refugio": false,
         "caras_peatonales": 2
@@ -270,7 +270,7 @@
         "existe": true,
         "ancho": 3,
         "longitud": null,
-        "retranqueo": 1.0,
+        "retranqueo": 3.0,
         "volumen": 0,
         "refugio": false,
         "caras_peatonales": 2
@@ -294,23 +294,26 @@
     "longitud_vehiculo": 6.0,
     "sobrepaso_directo": 3.0,
     "sobrepaso_giro": 2.0,
+    "sobrepaso_bicicleta": 1.0,
+    "sobrepaso_peaton": 1.0,
     "v_despeje_directo": 10.0,
     "v_despeje_giro": 7.0,
     "v_despeje_giro_cerrado": 5.0,
-    "v_entrada_vehiculo": 40.0,
+    "v_despeje_bicicleta": 4.0,
+    "v_entrada_vehiculo": 25.2,
     "v_peaton": 1.2,
-    "v_entrada_peaton": 1.5,
+    "despeje_bicicletas": true,
     "metodo_amarillo": "rilsa",
     "tiempo_reaccion": 1.0,
     "desaceleracion": 2.5,
     "rojo_amarillo": 0.0,
     "verde_minimo_vehicular": 6.0,
-    "verde_minimo_peatonal": 5.0,
+    "verde_minimo_peatonal": 7.0,
     "perdida_arranque": 2.0,
     "ganancia_amarillo": 2.0,
     "metodo_ciclo": "webster",
     "ciclo_fijo": 90.0,
-    "ciclo_minimo": 30.0,
+    "ciclo_minimo": 60.0,
     "ciclo_maximo": 120.0,
     "multiplo_ciclo": 5,
     "saturacion_objetivo": 0.9,
@@ -320,5 +323,5 @@
     "max_fases": 5
   },
   "plan_existente": [],
-  "version": 1
+  "version": 2
 }

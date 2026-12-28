@@ -7,7 +7,7 @@ import pytest
 from hasic.core.codificacion import CODIGOS_VEHICULARES, codigo, destino, nombre_grupo
 from hasic.core.demanda import flujo_equivalente, saturacion_carril
 from hasic.core.desempeno import demora_hcm, nivel_de_servicio
-from hasic.core.entretiempos import _con_pisos, amarillo, amarillo_cinematico, redondear_arriba
+from hasic.core.entretiempos import _con_piso, amarillo, amarillo_cinematico, redondear_arriba
 from hasic.core.fases import ciclo_rilsa, ciclo_webster, repartir_verde
 from hasic.core.modelo import Acceso, Parametros, Volumen
 
@@ -72,13 +72,11 @@ def test_amarillo_rilsa():
     assert [amarillo(Acceso(velocidad=v), par) for v in (40, 50, 60, 70)] == [3, 3, 4, 5]
 
 
-def test_pisos_del_entretiempo():
+def test_piso_del_entretiempo():
     # 3 + (14 + 6)/10 - 1 = 4
-    assert _con_pisos(3, 2.0, 1.0, 3) == (4.0, False)
-    # RILSA: tü + tr no baja de amarillo + 1
-    assert _con_pisos(2, 1.0, 0.0, 3) == (4, True)
-    # HASIC: nunca menos que el amarillo
-    assert _con_pisos(2, 1.0, 3.0, 3) == (3, True)
+    assert _con_piso(3, 2.0, 1.0, 3) == (4.0, False)
+    # Nunca menos que el amarillo más 1 s de todo rojo
+    assert _con_piso(2, 1.0, 3.0, 3) == (4, True)
     assert [redondear_arriba(x) for x in (4.0, 4.01, -1)] == [4, 5, 0]
 
 

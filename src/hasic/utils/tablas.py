@@ -66,11 +66,12 @@ def detalle_entretiempos(res: Resultado, todos: bool = False) -> pd.DataFrame:
     lista = res.detalles if todos else [d for _, _, d in res.detalle_que_rige()]
     return pd.DataFrame([{
         "Despeja": d.despeja, "Entra": d.entra, "Conflicto": d.tipo.capitalize(),
+        "Usuario": d.usuario.capitalize(),
         "Carril que despeja": d.carril_despeja, "Carril que entra": d.carril_entra,
         "So (m)": _num(d.s0, 2), "Lveh (m)": d.longitud, "Vr (m/s)": _num(d.v_despeje, 2),
         "tü (s)": d.tu, "tr (s)": _num(d.tr, 2), "Se (m)": _num(d.se, 2),
-        "Ve (m/s)": _num(d.v_entrada, 2), "te (s)": _num(d.te, 2), "tz (s)": _num(d.tz, 2),
-        "tz adoptado (s)": d.tz_redondeado, "Rige el amarillo": "Sí" if d.ajustado else "",
+        "Ve (m/s)": _num(d.v_entrada, 2) if d.v_entrada else "", "te (s)": _num(d.te, 2), "tz (s)": _num(d.tz, 2),
+        "tz adoptado (s)": d.tz_redondeado, "Rige el piso": "Sí" if d.ajustado else "",
     } for d in lista])
 
 

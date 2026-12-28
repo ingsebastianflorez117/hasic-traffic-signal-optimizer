@@ -1,10 +1,11 @@
-"""Tiempos intermedios (entreverdes) según RILSA, numeral 2.5.
+"""Tiempos de seguridad: Manual de Señalización Vial 2024, 4.4.4, y RILSA, 2.5.
 
-    tz = tü + tr - te
+    tz = tü + tr - te        (en el Manual, Ti = Tp + (Dd + Lv) / Vd - De / Ve)
 
-con tü el tiempo de sobrepaso, tr el de despeje y te el de entrada del que arranca.
-Se aplican dos pisos: tü + tr >= amarillo + 1 (RILSA 2.5.2) y tz >= amarillo, para que
-nadie reciba verde mientras el vehículo que termina todavía ve amarillo (criterio HASIC).
+con tü el tiempo de paso, tr el de despeje y te el de entrada del que arranca.
+El Manual define el tiempo de seguridad como el amarillo más un periodo de todo rojo. Por eso,
+cuando despeja un vehículo, tz no baja de amarillo + 1 s (criterio HASIC). Ese piso cubre
+también el de RILSA 2.5.2, tü + tr >= amarillo + 1.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ from .geometria import Geometria
 from .modelo import Acceso, Parametros
 
 GRAVEDAD = 9.8
+VEHICULO, BICICLETA, PEATON = "vehículo", "bicicleta", "peatón"
+TODO_ROJO_MINIMO = 1  # s
 
 
 @dataclass
@@ -29,6 +32,7 @@ class DetalleEntretiempo:
     despeja: str
     entra: str
     tipo: str
+    usuario: str  # quién despeja: vehículo, bicicleta o peatón
     carril_despeja: str
     carril_entra: str
     s0: float  # distancia básica de despeje
@@ -40,7 +44,7 @@ class DetalleEntretiempo:
     v_entrada: float
     te: float
     tz: float
-    ajustado: bool  # rige alguno de los dos pisos ligados al amarillo
+    ajustado: bool  # rige el piso de amarillo más todo rojo
 
     @property
     def tz_redondeado(self) -> int:
@@ -82,7 +86,7 @@ def longitud_cruce(geo: Geometria, a: str) -> float:
 
 
 def verde_minimo_peatonal(geo: Geometria, a: str) -> int:
-    """RILSA 2.7.4: 5 s y al menos la mitad del cruce.
+    """Manual 4.6.8.4: 7 s. RILSA 2.7.4: al menos la mitad del cruce.
 
     Con refugio: el tramo más largo, el refugio y la mitad del otro tramo.
     """
@@ -97,10 +101,11 @@ def verde_minimo_peatonal(geo: Geometria, a: str) -> int:
 
 
 def despeje_peatonal(geo: Geometria, a: str) -> int:
-    """Tiempo para terminar el tramo más largo a la velocidad de despeje."""
+    """Tiempo de paso más el de cruzar el tramo más largo a la velocidad de despeje."""
     escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
     largo = max(f - i for i, f in tramos_cebra(geo, a)) * escala
-    return redondear_arriba(largo / geo.inter.parametros.v_peaton)
+    par = geo.inter.parametros
+    return redondear_arriba(par.sobrepaso_peaton + largo / par.v_peaton)
 
 
 def detalles(geo: Geometria, puntos: list[PuntoConflicto]) -> list[DetalleEntretiempo]:
@@ -108,81 +113,88 @@ def detalles(geo: Geometria, puntos: list[PuntoConflicto]) -> list[DetalleEntret
     salida = []
     for p in puntos:
         if p.tipo == "peatonal":
-            salida += [_despeja_vehiculo_entra_peaton(geo, p), _despeja_peaton(geo, p)]
+            for usuario in _usuarios(geo, p.tray_a):
+                salida.append(_despeja_vehiculo_entra_peaton(geo, p, usuario))
+            salida.append(_despeja_peaton(geo, p))
         else:
-            salida.append(_vehiculos(geo, p.tray_a, p.tray_b, p.sa, p.sb, p.tipo))
-            salida.append(_vehiculos(geo, p.tray_b, p.tray_a, p.sb, p.sa, p.tipo))
+            for sale, entra, s0, se in (
+                (p.tray_a, p.tray_b, p.sa, p.sb), (p.tray_b, p.tray_a, p.sb, p.sa)
+            ):
+                for usuario in _usuarios(geo, sale):
+                    salida.append(_vehiculos(geo, sale, entra, s0, se, p.tipo, usuario))
     return salida
 
 
-def _despeje_vehicular(geo, tr, s0):
-    """Devuelve (tü, velocidad, tr, amarillo) del vehículo que despeja."""
+def _usuarios(geo, tr) -> list[str]:
+    """Usuarios que despejan por separado: el Manual pide un cálculo para cada uno."""
+    vol = geo.inter.accesos[tr.acceso].volumenes.get(tr.giro)
+    con_bicicletas = geo.inter.parametros.despeje_bicicletas and vol and vol.bicicletas > 0
+    return [VEHICULO, BICICLETA] if con_bicicletas else [VEHICULO]
+
+
+def _despeje(geo, tr, s0, usuario):
+    """Devuelve (tü, velocidad, longitud, tr) de quien despeja, vehículo o bicicleta."""
     par = geo.inter.parametros
-    if tr.giro == DIRECTO:
-        tu, v = par.sobrepaso_directo, par.v_despeje_directo
+    if usuario == BICICLETA:
+        tu, v, largo = par.sobrepaso_bicicleta, par.v_despeje_bicicleta, 0.0
+    elif tr.giro == DIRECTO:
+        tu, v, largo = par.sobrepaso_directo, par.v_despeje_directo, par.longitud_vehiculo
     else:
-        tu = par.sobrepaso_giro
-        v = par.v_despeje_giro_cerrado if tr.radio_interior < 10 else par.v_despeje_giro
-    t_despeje = (s0 + par.longitud_vehiculo) / v
-    return tu, v, t_despeje, amarillo(geo.inter.accesos[tr.acceso], par)
+        cerrado = tr.radio_interior < 10
+        v = par.v_despeje_giro_cerrado if cerrado else par.v_despeje_giro
+        tu, largo = par.sobrepaso_giro, par.longitud_vehiculo
+    return tu, v, largo, (s0 + largo) / v
 
 
-def _con_pisos(tu, tr, te, am) -> tuple[float, bool]:
-    """Entretiempo con los dos pisos y si alguno de ellos fue el que rigió."""
-    tz = max(max(tu + tr, am + 1) - te, am)
-    return tz, tz > tu + tr - te + 1e-9
+def _con_piso(tu, tr, te, am) -> tuple[float, bool]:
+    """Entretiempo de quien ve amarillo, y si rige el piso de amarillo más todo rojo."""
+    tz, piso = tu + tr - te, am + TODO_ROJO_MINIMO
+    return max(tz, piso), piso > tz + 1e-9
 
 
 def _carril(tr) -> str:
     return f"{tr.acceso}{tr.carril + 1}"
 
 
-def _vehiculos(geo, sale, entra, s0, se, tipo) -> DetalleEntretiempo:
+def _vehiculos(geo, sale, entra, s0, se, tipo, usuario) -> DetalleEntretiempo:
     par = geo.inter.parametros
-    tu, v, tr, am = _despeje_vehicular(geo, sale, s0)
+    tu, v, largo, tr = _despeje(geo, sale, s0, usuario)
     ve = par.v_entrada_vehiculo / 3.6
     te = se / ve
-    tz, ajustado = _con_pisos(tu, tr, te, am)
+    tz, ajustado = _con_piso(tu, tr, te, amarillo(geo.inter.accesos[sale.acceso], par))
     return DetalleEntretiempo(
-        sale.codigo, entra.codigo, tipo, _carril(sale), _carril(entra), s0,
-        par.longitud_vehiculo, v, tu, tr, se, ve, te, tz, ajustado,
+        sale.codigo, entra.codigo, tipo, usuario, _carril(sale), _carril(entra), s0,
+        largo, v, tu, tr, se, ve, te, tz, ajustado,
     )
 
 
-def _despeja_vehiculo_entra_peaton(geo, p) -> DetalleEntretiempo:
+def _despeja_vehiculo_entra_peaton(geo, p, usuario) -> DetalleEntretiempo:
+    """El peatón puede estar ya en el borde, así que su tiempo de entrada es cero."""
     par, t = geo.inter.parametros, p.tray_a
     ancho = geo.inter.accesos[_acceso_cebra(p)].cebra.ancho
     # El punto de conflicto es el centro de la cebra; si mide más de 4 m, 2 m antes del final.
     s0 = p.sa + max(0.0, ancho / 2 - 2.0)
-    tu, v, tr, am = _despeje_vehicular(geo, t, s0)
-    se = min(
-        min(abs(p.franja[0] - i), abs(f - p.franja[1]))
-        if i <= sum(p.franja) / 2 <= f
-        else math.inf
-        for i, f in _tramos_con_franja(geo, p)
-    )
-    te = 0.0 if se < 1.0 else se / par.v_entrada_peaton
-    tz, ajustado = _con_pisos(tu, tr, te, am)
+    tu, v, largo, tr = _despeje(geo, t, s0, usuario)
+    tz, ajustado = _con_piso(tu, tr, 0.0, amarillo(geo.inter.accesos[t.acceso], par))
     return DetalleEntretiempo(
-        p.a, p.b, "peatonal", _carril(t), "cebra", s0, par.longitud_vehiculo, v, tu, tr,
-        se, par.v_entrada_peaton, te, tz, ajustado,
+        p.a, p.b, "peatonal", usuario, _carril(t), "cebra", s0, largo, v, tu, tr,
+        0.0, 0.0, 0.0, tz, ajustado,
     )
 
 
 def _despeja_peaton(geo, p) -> DetalleEntretiempo:
+    """El peatón recorre toda la calzada o, con refugio, el tramo donde está el conflicto."""
     par, a = geo.inter.parametros, _acceso_cebra(p)
     escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
     s0 = escala * max(
-        max(p.franja[1] - i, f - p.franja[0])
-        for i, f in _tramos_con_franja(geo, p)
-        if i <= sum(p.franja) / 2 <= f
+        f - i for i, f in _tramos_con_franja(geo, p) if i <= sum(p.franja) / 2 <= f
     )
     se = max(0.0, p.sa - geo.inter.accesos[a].cebra.ancho / 2)
     ve = par.v_entrada_vehiculo / 3.6
-    tr, te = s0 / par.v_peaton, se / ve
+    tu, tr, te = par.sobrepaso_peaton, s0 / par.v_peaton, se / ve
     return DetalleEntretiempo(
-        p.b, p.a, "peatonal", "cebra", _carril(p.tray_a), s0, 0.0, par.v_peaton, 0.0, tr,
-        se, ve, te, max(0.0, tr - te), False,
+        p.b, p.a, "peatonal", PEATON, "cebra", _carril(p.tray_a), s0, 0.0, par.v_peaton, tu, tr,
+        se, ve, te, max(0.0, tu + tr - te), False,
     )
 
 

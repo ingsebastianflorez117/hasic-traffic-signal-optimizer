@@ -16,7 +16,9 @@ from ..core.motor import PlanEvaluado, Resultado
 
 TINTA, TINTA_SUAVE, GUIA = "#1f2328", "#59636e", "#d9dde2"
 CALZADA, ANDEN, SEPARADOR = "#6b7178", "#eef0ea", "#b9c6a7"
-VERDE, AMARILLO, ROJO, DESPEJE = "#2e9e5b", "#f2b705", "#cf4040", "#a9d9bc"
+VERDE, AMARILLO, ROJO, DESPEJE = "#2e9e5b", "#f2b705", "#cf4040", "#e9a3a3"
+VERDE_CLARO = "#a9d9bc"
+INTERMITENTE = 2  # s al final del verde peatonal; máximo del Manual 2024, 4.6.5
 COLOR_PUNTO = {
     "cruce": "#cf4040",
     "convergencia": "#eb8a1c",
@@ -240,6 +242,7 @@ def dibujar_tiempos(ax, res: Resultado, ev: PlanEvaluado) -> None:
             if res.grupos[g].peatonal:
                 extra = min(despeje_peatonal(res.geo, res.grupos[g].acceso), c - dur)
                 barra(fila, ini + dur, extra, DESPEJE)
+                barra(fila, ini + dur - INTERMITENTE, INTERMITENTE, VERDE_CLARO)
             else:
                 barra(fila, ini + dur, _amarillo_de(plan, res, g), AMARILLO)
             if res.inter.parametros.rojo_amarillo and not res.grupos[g].peatonal:
@@ -261,7 +264,8 @@ def dibujar_tiempos(ax, res: Resultado, ev: PlanEvaluado) -> None:
     leyenda = [Patch(color=VERDE, label="Verde"), Patch(color=AMARILLO, label="Amarillo"),
                Patch(color=ROJO, label="Rojo")]
     if any(res.grupos[g].peatonal for g in grupos):
-        leyenda.insert(1, Patch(color=DESPEJE, label="Despeje peatonal (verde intermitente)"))
+        leyenda.insert(1, Patch(color=DESPEJE, label="Rojo, despeje peatonal"))
+        leyenda.insert(1, Patch(color=VERDE_CLARO, label="Verde intermitente peatonal"))
     if res.inter.parametros.rojo_amarillo:
         leyenda.append(Patch(color="#eb8a1c", label="Rojo y amarillo"))
     ax.legend(handles=leyenda, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=5,

@@ -13,7 +13,8 @@ from pathlib import Path
 
 from .codificacion import ACCESOS, GIROS, NOMBRE_GIRO, RUMBO_ESTANDAR, codigo, destino
 
-VERSION_FORMATO = 1
+VERSION_FORMATO = 2
+PARAMETROS_RETIRADOS = ("v_entrada_peaton",)  # existían en la versión 1
 TIPOS_VEHICULO = ("livianos", "buses", "camiones", "motos", "bicicletas")
 
 
@@ -50,7 +51,7 @@ class Cebra:
     existe: bool = True
     ancho: float = 4.0
     longitud: float | None = None  # None: se mide sobre el dibujo
-    retranqueo: float = 1.0  # del borde de la intersección al inicio de la cebra
+    retranqueo: float = 2.0  # del borde de la intersección al inicio de la cebra
     volumen: float = 0  # peatones/h, ambos sentidos
     refugio: bool = False  # el separador sirve de refugio peatonal
     caras_peatonales: int = 2
@@ -103,16 +104,19 @@ class Parametros:
     # Flujo de saturación por carril (Cañas y Carmona 1993, en Valencia 2000)
     saturacion_base: float = 1650.0
     factor_sitio: float = 1.0
-    # Entretiempos, RILSA 2.5
+    # Entretiempos, Manual 2024 (4.4.4) y RILSA 2.5
     longitud_vehiculo: float = 6.0
     sobrepaso_directo: float = 3.0
     sobrepaso_giro: float = 2.0
+    sobrepaso_bicicleta: float = 1.0
+    sobrepaso_peaton: float = 1.0
     v_despeje_directo: float = 10.0  # m/s
     v_despeje_giro: float = 7.0
     v_despeje_giro_cerrado: float = 5.0  # radio interior < 10 m
-    v_entrada_vehiculo: float = 40.0  # km/h
+    v_despeje_bicicleta: float = 4.0
+    v_entrada_vehiculo: float = 25.2  # km/h (7 m/s)
     v_peaton: float = 1.2  # m/s
-    v_entrada_peaton: float = 1.5
+    despeje_bicicletas: bool = True  # False si los ciclistas tienen semáforo propio
     # Amarillo: "rilsa" (por velocidad) o "cinematico" (reacción y frenado)
     metodo_amarillo: str = "rilsa"
     tiempo_reaccion: float = 1.0
@@ -120,12 +124,12 @@ class Parametros:
     rojo_amarillo: float = 0.0
     # Verdes y ciclo
     verde_minimo_vehicular: float = 6.0
-    verde_minimo_peatonal: float = 5.0
+    verde_minimo_peatonal: float = 7.0
     perdida_arranque: float = 2.0
     ganancia_amarillo: float = 2.0
     metodo_ciclo: str = "webster"  # "webster", "rilsa" o "fijo"
     ciclo_fijo: float = 90.0
-    ciclo_minimo: float = 30.0
+    ciclo_minimo: float = 60.0
     ciclo_maximo: float = 120.0
     multiplo_ciclo: int = 5
     saturacion_objetivo: float = 0.90
@@ -229,6 +233,10 @@ class Interseccion:
         if datos.get("version", VERSION_FORMATO) > VERSION_FORMATO:
             raise ErrorDeDatos("El archivo fue creado con una versión más nueva de HASIC.")
         try:
+            if datos.get("version", 1) == 1:
+                quedan = {k: v for k, v in datos.get("parametros", {}).items()
+                          if k not in PARAMETROS_RETIRADOS}
+                datos = {**datos, "parametros": quedan, "version": VERSION_FORMATO}
             return _construir(cls, datos)
         except (TypeError, AttributeError) as e:
             raise ErrorDeDatos(f"El archivo no tiene el formato de HASIC: {e}") from e

@@ -28,6 +28,7 @@ print(resultado.optimo.plan.ciclo)
 
 ## 2. Fuentes
 
+- **Manual**: Manual de Señalización Vial de Colombia, ANSV, segunda edición, 2024.
 - **RILSA**: FGSV, *Guidelines for Traffic Signals*. Los numerales citados son de esa versión.
 - **Valencia**: Valencia Alaix, *Principios sobre semáforos*, Universidad Nacional de Colombia, 2000.
 - **Chugchilán y García**: trabajo de titulación, Universidad Central del Ecuador, 2026. Aplica la
@@ -67,28 +68,39 @@ grave de sus movimientos:
 
 ## 5. Entretiempos
 
-RILSA 2.5:
+El Manual (4.4.4) los llama tiempos de seguridad y usa la misma fórmula de RILSA 2.5:
 
 ```
-tz = tü + tr − te        tr = (So + Lveh) / Vr        te = Se / Ve
+Manual:  Ti = Tp + (Dd + Lv) / Vd − De / Ve
+RILSA:   tz = tü + tr − te        tr = (So + Lveh) / Vr        te = Se / Ve
 ```
 
-| Quien despeja | tü | Vr | Lveh | Numeral |
+| Quien despeja | tü | Vr | Lveh | Fuente |
 |---|---|---|---|---|
-| Directo | 3 s | 10 m/s | 6 m | 2.5.2, caso 1 |
-| Giro | 2 s | 7 m/s; 5 m/s si R < 10 m | 6 m | 2.5.2, caso 2 |
-| Peatón | 0 s | 1,2 m/s | 0 | 2.5.2, caso 6 |
+| Directo | 3 s | 10 m/s | 6 m | Manual 4.4.4 (admite 2 o 3 s); RILSA 2.5.2 |
+| Giro | 2 s | 7 m/s; 5 m/s si R < 10 m | 6 m | Manual 4.4.4; RILSA 2.5.2 |
+| Bicicleta | 1 s | 4 m/s | 0 | Manual 4.4.4 |
+| Peatón | 1 s | 1,2 m/s | 0 | Manual 4.4.4 |
 
-- Entrada (2.5.3): vehículos a 40 km/h; peatones a 1,5 m/s, o te = 0 si el conflicto empieza a menos
-  de 1 m del borde.
+La longitud de 6 m es de RILSA; el Manual pide la media de cada clase de vehículo.
+
+- Entrada de vehículos: 7 m/s (Manual 4.4.4). RILSA 2.5.3 usa 40 km/h, que da entretiempos más
+  largos. Conviene ese valor si los vehículos llegan rodando al cambio a verde.
+- Entrada de peatones: te = 0, como permite el Manual.
+- Bicicletas: se calculan aparte en los movimientos que tienen volumen de bicicletas, porque el
+  Manual pide tratar cada grupo de usuarios como un flujo separado. No se calcula su entrada.
 - Vehículo contra cebra: el punto está en el centro; si la cebra mide más de 4 m, 2 m antes de su final.
-- Peatón: So va del inicio del cruce al final de la franja que ocupa el vehículo, en el sentido más
-  desfavorable. Con refugio, se mide por tramo.
-- Piso de RILSA: tü + tr ≥ amarillo + 1.
-- Piso adicional: tz ≥ amarillo (criterio HASIC).
+- Peatón: So es el ancho completo de la calzada o, con refugio, el del tramo donde está el conflicto.
+- Piso: tz ≥ amarillo + 1 s cuando despeja un vehículo. El Manual define el tiempo de seguridad
+  como el amarillo más un todo rojo; que ese todo rojo sea de 1 s o más es criterio HASIC. Cubre el
+  piso de RILSA, tü + tr ≥ amarillo + 1.
 - Se toma el mayor valor entre todos los puntos del par y se redondea hacia arriba al segundo.
 
-**Amarillo.** Por defecto, RILSA 2.4: 3 s hasta 50 km/h, 4 s hasta 60 y 5 s por encima. La opción de
+El Manual advierte que pendientes fuertes, velocidades altas o muchos vehículos pesados requieren un
+tiempo mayor. HASIC no lo aumenta solo: ajuste los parámetros.
+
+**Amarillo.** Por defecto, 3 s hasta 50 km/h (Manual, figura 4-9, y RILSA 2.4), 4 s hasta 60 y 5 s por
+encima (RILSA 2.4). La opción de
 reacción y frenado usa Valencia 5.5.4.1, `AM = TR + v / (2d + 2gi)`, redondeado hacia arriba y
 limitado entre 3 y 5 s.
 
@@ -132,12 +144,14 @@ L = Σ entretiempos + n · (pérdida al arranque − ganancia en amarillo)
 g = (y / Y) · (C − L)
 ```
 
-- C se limita entre 30 y 120 s (RILSA 2.6) y se redondea hacia arriba a múltiplos de 5 s.
+- C se limita entre 60 y 120 s (Manual 4.8.6) y se redondea hacia arriba a múltiplos de 5 s.
 - Si una fase queda por debajo de su verde mínimo, se fija en él y se reparte el resto.
 - Verde mínimo vehicular: 6 s por defecto. RILSA admite 5 s y Valencia indica de 6 a 10.
-- Verde mínimo peatonal: 5 s y al menos la mitad del cruce (RILSA 2.7.4). Con refugio: el tramo más
+- Verde mínimo peatonal: 7 s (Manual 4.6.8.4) y al menos la mitad del cruce (RILSA 2.7.4). Con refugio: el tramo más
   largo, el refugio y la mitad del otro.
 - El peatón tarda más en despejar que el vehículo. Su verde termina antes, para no alargar el todo rojo.
+- Los últimos 2 s del verde peatonal se muestran intermitentes, el máximo del Manual (4.6.5). El
+  despeje transcurre en rojo.
 
 Después se verifica cada par de grupos sobre la línea de tiempo: sin verdes simultáneos
 incompatibles y con el entretiempo completo.
@@ -156,8 +170,36 @@ no un percentil 95.
 
 ## 10. Diagnóstico
 
-Los umbrales, su fuente y si se contrastaron con el Manual 2024 están en `core/normativa.json`. La
-Resolución 20253040037925 de 2025 publicó una fe de erratas del Manual.
+Los umbrales y su fuente están en `core/normativa.json`. Estos son los del Manual 2024:
+
+| Tema | Requisito | Numeral |
+|---|---|---|
+| Caras vehiculares | 2, y una más por cada carril que pase de dos | 4.5.3 |
+| Caras peatonales | 2 enfrentadas por cruce | 4.5.3, 4.6.4 |
+| Línea de detención | 0,40 a 0,60 m de ancho; 0,50 m o más si la velocidad supera 50 km/h | 3.15.1.1, 3.18.3 |
+| Línea de detención a cebra | 1,20 m o más | 3.18.3 |
+| Línea de detención a borde de la vía que cruza | 7 a 12 m; nunca más de 15 m | 4.5.3 |
+| Ancho de cebra | 2 m, más 0,5 m por cada 250 peatones/h por encima de 500, hasta 10 m | 3.18.5.1, tabla 6-2 |
+| Refugio peatonal | 1,80 m o más | 4.5.3, 4.6.8.4 |
+| Señal SP-23 | Necesaria si no se ven dos semáforos desde 80 m (200 m a más de 60 km/h) | 2.3.8 |
+| Ubicación de la SP-23 | Según la velocidad, de 30 a 170 m | Tabla 2.11b |
+| No bloquear intersección | La demarcación va siempre con la señal SR-47 | 3.18.4 |
+| Izquierda en doble sentido | Solo con flecha verde | 4.4.1 |
+| Giros con peatones | La fase combinada se describe para la derecha | 4.6.8.1 |
+| Verde peatonal | 7 s o más | 4.6.8.4 |
+| Ciclo | 60 a 120 s; no se recomienda pasar de 150 s | 4.8.6 |
+
+Notas de interpretación:
+
+- El Manual pide el volumen peatonal como promedio de las cuatro horas de mayor demanda. HASIC usa el
+  volumen que se ingrese.
+- La distancia de 7 a 12 m se mide desde la línea hasta el borde de la calzada que se cruza. Es la
+  lectura de HASIC de «borde exterior del andén perpendicular al acceso». Por debajo de 7 m se
+  informa como advertencia.
+- La Resolución 20253040037925 de 2025 publicó una fe de erratas del Manual. Según su texto corrige
+  errores tipográficos y pictográficos sin cambiar el contenido. Su anexo no se revisó.
+- No se evalúan las condiciones que justifican instalar un semáforo (4.3.3), ni la altura y ubicación
+  de los postes (4.5.1 y 4.5.2).
 
 ## 11. Pruebas
 
@@ -169,7 +211,8 @@ Resolución 20253040037925 de 2025 publicó una fe de erratas del Manual.
 ## 12. Límites
 
 - Hasta cuatro accesos, con cualquier ángulo que deje 30° entre vecinos.
-- Las bicicletas se cuentan dentro del flujo vehicular; no hay grupo semafórico ciclista.
+- Las bicicletas se cuentan dentro del flujo vehicular y se verifica su despeje, pero no hay grupo
+  semafórico ciclista.
 - No modela transporte público con semáforo propio, coordinación entre intersecciones ni control
   accionado.
 - El volumen peatonal se informa, pero no limita la capacidad de los giros.
