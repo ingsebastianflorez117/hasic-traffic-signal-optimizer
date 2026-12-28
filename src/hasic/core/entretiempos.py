@@ -80,12 +80,19 @@ def tramos_cebra(geo: Geometria, a: str) -> list[tuple[float, float]]:
         tramos = [(0.0, ini), (ini + acc.separador, largo)]
     else:
         tramos = [(0.0, largo)]
-    for isla in geo.inter.islas:
-        if isla.vertices and isla.clase != "separator":
+    for isla in geo.islas:
+        if isla.vertices and isla.clase != "separator" and cubre_cebra(geo, a, isla):
             for i, f in isla_en_cebra(geo, a, isla):
-                if f - i >= REFUGIO_MINIMO:
+                if f - i >= REFUGIO_MINIMO - 1e-6:
                     tramos = [t for u in tramos for t in _restar(u, i, f)]
     return tramos or [(0.0, largo)]
+
+
+def cubre_cebra(geo: Geometria, a: str, isla: Isla) -> bool:
+    """La isla llega de un borde al otro de la cebra, así que protege todo su ancho."""
+    g = geo.accesos[a]
+    t = np.array(isla.vertices) @ g.u
+    return t.min() <= g.cebra_ini + 0.01 and t.max() >= g.cebra_fin - 0.01
 
 
 def _restar(tramo, i, f) -> list[tuple[float, float]]:
@@ -114,6 +121,12 @@ def isla_en_cebra(geo: Geometria, a: str, isla: Isla) -> list[tuple[float, float
 def longitud_cruce(geo: Geometria, a: str) -> float:
     """Longitud de la cebra: la que ingresó el usuario o la medida en el dibujo."""
     return geo.inter.accesos[a].cebra.longitud or geo.accesos[a].longitud_cebra
+
+
+def largos_de_tramos(geo: Geometria, a: str) -> list[float]:
+    """Longitud de cada tramo del cruce, a la escala de la longitud ingresada."""
+    escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
+    return [(f - i) * escala for i, f in tramos_cebra(geo, a)]
 
 
 def verde_minimo_peatonal(geo: Geometria, a: str) -> int:
@@ -179,7 +192,7 @@ def _despeje(geo, tr, s0, usuario):
     vehiculo = par.longitud_brt if usuario == BUS_BRT else par.longitud_vehiculo
     if usuario == BICICLETA:
         tu, v, largo = par.sobrepaso_bicicleta, par.v_despeje_bicicleta, 0.0
-    elif tr.giro == DIRECTO:
+    elif tr.clase == DIRECTO:
         tu, v, largo = par.sobrepaso_directo, par.v_despeje_directo, vehiculo
     else:
         cerrado = tr.radio_interior < 10

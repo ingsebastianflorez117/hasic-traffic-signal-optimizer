@@ -31,7 +31,8 @@ URL = f"https://github.com/pyodide/pyodide/releases/download/{PYODIDE}/pyodide-{
 NUCLEO = ["pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "pyodide-lock.json",
           "python_stdlib.zip"]
 # Paquetes de Pyodide y de PyPI que lleva cada grupo. La página carga los grupos en este orden.
-GUIONES = ("app.js", "editor/paneles.js", "editor/plano.js", "editor/modo.js", "inicio.js")
+GUIONES = ("app.js", "editor/inspector.js", "editor/paneles.js", "editor/plano.js", "editor/modo.js",
+           "inicio.js")
 GRUPOS = {
     "calculo": (["numpy"], []),
     "figuras": (["matplotlib", "contourpy", "cycler", "kiwisolver", "packaging", "pillow",

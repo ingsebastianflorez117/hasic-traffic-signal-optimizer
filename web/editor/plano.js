@@ -1,62 +1,60 @@
 'use strict';
 // Dibujo del editor geométrico: selección, menú contextual y barra de herramientas. El SVG lo rehace
 // app.js con las formas que Python obtiene del JSON; aquí nunca se modifica el SVG.
-function elegirEnPlano(donde) {
-  const isla = donde[0].startsWith('isla:');
-  if (tab.datos !== (isla ? 'Islas' : 'Acceso') && (isla || tab.datos === 'Islas')) irAPestana(isla ? 'Islas' : 'Acceso');
-  cambiar('seleccionar', ...donde).then(() => {
-    $('panel').querySelector('.elegido')?.scrollIntoView({block: 'nearest'});
-  });
-}
-function irAPestana(nombre) {
-  document.querySelector(`#p-datos [data-tab="${nombre}"]`).click();
-}
+const elegirEnPlano = sel => cambiar('seleccionar', ...sel);
 
 async function menuEditor(e, lista, boton) {
-  const [x, y] = mundo(e), donde = JSON.parse(await pedir('bajo', x, y));
-  const alternar = (t, ruta, activa) => lista.push(
-    `<button data-alternar='${JSON.stringify(ruta)}' role="menuitemcheckbox" aria-checked="${activa}">${esc(t)}</button>`);
-  if (donde?.[0].startsWith('isla:')) {
-    const i = +donde[0].slice(5);
-    lista.push(`<b>${esc(cruce().islands[i].id)}</b>`);
-    boton('Girar 15°', ['girar_isla', i, 15]);
-    boton('Eliminar', ['quitar_isla', i]);
-    await cambiar('seleccionar', donde[0]);
+  const [x, y] = mundo(e), sel = JSON.parse(await pedir('bajo', x, y));
+  const titulo = t => lista.push(`<b>${esc(t)}</b>`);
+  const islasAqui = () => {
+    for (const [k, n] of [['island', 'isla'], ['separator', 'separador'], ['refuge', 'refugio peatonal']]) boton(`Agregar ${n} aquí`, ['agregar_isla', x, y, k]);
+  };
+  if (!sel) {
+    if (est.accesos.length < cruce().max_accesses) {
+      const paso = est.pasos[0], angulo = (Math.round(Math.atan2(-y, x) * 180 / Math.PI / paso) * paso + 360) % 360;
+      boton(`Agregar acceso a ${angulo}°`, ['agregar_acceso', angulo]);
+    }
+    islasAqui();
     return;
   }
-  if (donde) {
-    const [a, s, i] = donde;
-    await cambiar('seleccionar', ...donde);
-    if (s) {
-      const c = accesoActual().lanes.find(l => l.direction === s && l.index === i);
-      lista.push(`<b>Carril de ${s === 'in' ? 'entrada' : 'salida'} ${a}${i + 1}</b>`);
-      for (const [t, n] of Object.entries(TIPO_CARRIL)) boton(n, ['tipo_carril', a, s, i, t], c.type === t);
-      if (s === 'in') {
-        lista.push('<hr>');
-        for (const [m, rotulo] of est.giros[a]) boton(rotulo, ['movimiento', a, i, m], c.movements.includes(m));
-      }
+  await cambiar('seleccionar', ...sel);
+  const [que, a, s, i] = sel;
+  if (que === 'isla') {
+    titulo(cruce().islands[a].id);
+    boton('Eliminar', ['quitar_isla', a]);
+    return;
+  }
+  const acc = accesoActual();
+  if (que === 'separador') {
+    titulo(`Separador ${a}`);
+    boton('Volver a la posición usual', ['separador_usual', a]);
+    boton('Eliminar separador', ['quitar_separador', a]);
+    return;
+  }
+  if (que === 'carril') {
+    const c = acc.lanes.find(l => l.direction === s && l.index === i);
+    titulo(`Carril de ${SENTIDO[s]} ${a}${i + 1}`);
+    for (const [t, n] of Object.entries(TIPO_CARRIL)) boton(n, ['tipo_carril', a, s, i, t], c.type === t);
+    if (s === 'in') {
       lista.push('<hr>');
-      boton('Invertir sentido', ['sentido_carril', a, s, i]);
-      boton('Quitar carril', ['quitar_carril', a, s, i]);
+      for (const [m, rotulo] of est.giros[a]) boton(rotulo, ['movimiento', a, i, m], c.movements.includes(m));
     }
+    lista.push('<hr>');
+    boton('Invertir sentido', ['sentido_carril', a, s, i]);
+    boton('Eliminar carril', ['quitar_carril', a, s, i]);
+  }
+  titulo(`Acceso ${nombreAcceso(a)}`);
+  if (que !== 'cebra') {
     const lado = s ?? 'in';
-    lista.push(`<b>Acceso ${a}</b>`);
-    for (const [t, n] of Object.entries({mixed: 'mixto', brt: 'BRT', bici: 'bici'})) {
-      boton(`Agregar carril ${n} de ${lado === 'in' ? 'entrada' : 'salida'}`, ['agregar_carril', a, lado, t]);
-    }
-    alternar('Cebra peatonal', rutaAcceso('crosswalk', 'enabled'), accesoActual().crosswalk.enabled);
-    alternar('Isla separadora', rutaAcceso('splitter_island', 'enabled'), accesoActual().splitter_island.enabled);
-    if (est.accesos.length > 1) boton('Quitar acceso', ['quitar_acceso', a]);
-    return;
+    for (const [t, n] of Object.entries({mixed: 'mixto', brt: 'BRT', bici: 'bici'})) boton(`Agregar carril ${n} de ${SENTIDO[lado]}`, ['agregar_carril', a, lado, t]);
   }
-  if (est.faltan.length) {
-    const paso = est.ajustar ? 15 : 1;
-    const angulo = (Math.round(Math.atan2(-y, x) * 180 / Math.PI / paso) * paso + 360) % 360;
-    boton(`Agregar acceso a ${angulo}°`, ['agregar_acceso', angulo]);
+  if (new Set(acc.lanes.map(c => c.direction)).size === 2) {
+    if (!acc.splitter_island.enabled) boton('Agregar separador central', ['agregar_separador', a, false]);
+    if (acc.crosswalk.enabled && !(acc.splitter_island.enabled && acc.splitter_island.refuge)) boton('Agregar refugio en la cebra', ['agregar_separador', a, true]);
   }
-  for (const [f, n] of [['rectangular', 'isla'], ['triangular', 'isla triangular'], ['refugio', 'refugio peatonal'], ['separador', 'separador']]) {
-    boton(`Agregar ${n}`, ['agregar_isla', x, y, f]);
-  }
+  boton('Cebra peatonal', ['cebra', a, !acc.crosswalk.enabled], acc.crosswalk.enabled);
+  islasAqui();
+  if (est.accesos.length > 1) boton('Eliminar acceso', ['quitar_acceso', a]);
 }
 
-$('ajustar-angulo').onchange = e => cambiar('ajuste', e.target.checked);
+$('paso-angulo').onchange = $('paso-metros').onchange = () => cambiar('ajuste', +$('paso-angulo').value, +$('paso-metros').value);

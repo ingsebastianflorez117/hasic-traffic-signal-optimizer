@@ -66,7 +66,7 @@ label.marca{display:block;padding:7px 0}
 .carril .giros{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:2px 10px;font-size:15px}
 .carril .giros label{padding:5px 0}
 
-.carril.elegido{outline:3px solid var(--amarillo);outline-offset:-1px}
+.elegido{outline:3px solid var(--amarillo);outline-offset:-1px}
 .carril.tipo-brt{border-left:8px solid #c62828}
 .carril.tipo-bici{border-left:8px solid #1565c0}
 .carril.tipo-mixed{border-left:8px solid #6b7178}
@@ -74,6 +74,13 @@ label.marca{display:block;padding:7px 0}
 .fila.chica button,#panel td button{min-height:30px;padding:2px 8px;font-size:14px}
 input.corto:not([type=checkbox]){width:80px}
 .fila label{align-self:center}
+#inspector{position:sticky;top:-4px;z-index:3;max-height:52vh;overflow-y:auto;margin:0 -16px;padding:10px 16px 12px;background:var(--bg);border-bottom:3px solid var(--amarillo)}
+#panel:has(#json) #inspector{max-height:24vh}
+#inspector .giros{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:2px 10px;font-size:15px}
+#inspector .giros label{padding:5px 0}
+.fila.chica span{align-self:center;font-size:14px}
+button.tipo-brt{border-left:8px solid #c62828}button.tipo-bici{border-left:8px solid #1565c0}button.tipo-mixed{border-left:8px solid #6b7178}
+.barra select{width:auto;min-height:32px}
 #json{height:60vh;font:13px/1.4 ui-monospace,Consolas,monospace;white-space:pre}
 body[data-modo=complejo] #resumen{gap:8px 20px}
 body[data-modo=complejo] #resumen dd{font-size:24px}

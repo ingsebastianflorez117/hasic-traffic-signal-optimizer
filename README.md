@@ -27,9 +27,9 @@ datos no salen del equipo. Lo que edite queda guardado en ese navegador; para co
 El botón **Intersección compleja** de la barra superior abre el editor geométrico. El modo anterior
 sigue igual en **Intersección sencilla**.
 
-![Editor geométrico](docs/img/aceptacion_1a/02_base_conflictos.png)
+![Editor geométrico](docs/img/aceptacion_1a1/04_refugio.png)
 
-- Accesos en cualquier ángulo, carriles mixtos, BRT (rojo) y bici (azul), cebras, islas, separadores y
+- De 2 a 8 accesos (6 por omisión) en cualquier ángulo, carriles mixtos, BRT (rojo) y bici (azul), cebras, islas, separadores y
   refugios, que se editan sobre el dibujo o con números.
 - El proyecto es un JSON y es la única fuente de verdad. El SVG, los conflictos X y M, el diagnóstico,
   las fases, el ciclo y los verdes se obtienen de él.
@@ -50,7 +50,8 @@ Forma general del archivo:
       "splitter_island": {"enabled": true, "length_m": 8.0, "width_m": 2.0},
       "volumes": {"brt": {"1": {"buses": 30, "phf": 1}}}
     }],
-    "islands": [{"id": "IS1", "kind": "refuge", "vertices": [[9, 9], [12, 9], [9, 12]]}],
+    "islands": [{"id": "IS1", "kind": "refuge", "shape": "ogive", "access": "N",
+                 "station_m": 5.0, "lateral_m": 0.0, "length_m": 8.0, "width_m": 2.0}],
     "conflicts": []
   }],
   "connections": []
@@ -59,7 +60,7 @@ Forma general del archivo:
 
 `conflicts` es un resultado: se escribe al guardar y se recalcula al abrir. El detalle está en el
 [esquema JSON 2.0](docs/esquema_json_v2.md), las [reglas de X y M](docs/reglas_conflictos_v2.md) y la
-[prueba de aceptación](docs/prueba_aceptacion_1a.md).
+[prueba de aceptación](docs/prueba_aceptacion_1a1.md).
 
 ### Respaldo
 
@@ -125,7 +126,7 @@ hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xls
 - [Documentación técnica](docs/documentacion_tecnica.md): fórmulas, fuentes y límites
 - [Esquema JSON 2.0](docs/esquema_json_v2.md)
 - [Reglas de los conflictos X y M](docs/reglas_conflictos_v2.md)
-- [Prueba de aceptación de la Fase 1A](docs/prueba_aceptacion_1a.md)
+- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md) y [Fase 1A.1](docs/prueba_aceptacion_1a1.md)
 - [Caso de estudio](docs/caso_estudio.md)
 
 ## Base normativa

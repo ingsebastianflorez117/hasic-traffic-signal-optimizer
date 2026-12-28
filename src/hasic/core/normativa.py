@@ -19,17 +19,27 @@ from .codificacion import (
     CODIGOS_PEATONALES,
     DERECHA,
     DIRECTO,
+    GIRO_U,
     IZQUIERDA,
     MIXTO,
     NOMBRE_ACCESO,
     NOMBRE_TIPO,
+    clase_giro,
     codigo_flujo,
     destino,
+    giros_de,
+    orden_giro,
 )
 from .conflictos import PERMITIDO
 from .demanda import asignar_demanda
-from .entretiempos import isla_en_cebra
-from .geometria import Geometria
+from .entretiempos import (
+    cubre_cebra,
+    despeje_peatonal,
+    isla_en_cebra,
+    largos_de_tramos,
+    verde_minimo_peatonal,
+)
+from .geometria import Geometria, recortar
 
 RUTA = Path(__file__).resolve().parent / "normativa.json"
 CUMPLE, ADVERTENCIA, INCUMPLE = "Cumple", "Advertencia", "No cumple"
@@ -133,7 +143,10 @@ def diagnosticar_geometria(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
         minimo = ancho_minimo_cebra(norma, cebra.volumen)
         revisar(
             cebra.ancho >= minimo, lugar, "Ancho de cebra",
-            f"{cebra.ancho:.2f} m; mínimo {minimo:.2f} m para {cebra.volumen:.0f} peatones/h.",
+            f"{cebra.ancho:.2f} m; mínimo {minimo:.2f} m para {cebra.volumen:.0f} peatones/h"
+            + (", como exige el Manual 2024 en 3.18.5.1 (pág. 336) y en la tabla 6-2 (pág. 527). El "
+               "1,20 m de la figura 3-45 es la distancia entre la línea de detención y la cebra."
+               if cebra.ancho < minimo else "."),
             "ancho_cebra",
         )
         if acc.carriles:
@@ -237,37 +250,87 @@ def _demanda_sin_carril(geo: Geometria) -> list[Hallazgo]:
 
 
 def _islas(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
-    """Islas pisadas por vehículos y su efecto sobre las cebras."""
+    """Carriles y trayectorias que invade cada isla, y su efecto sobre las cebras."""
     h = []
-    for k, isla in enumerate(geo.inter.islas, 1):
+    for k, isla in enumerate(geo.islas, 1):
         if not isla.vertices:
             continue
-        lugar = f"Isla {isla.nombre or k}"
-        pisan = dict.fromkeys(t.codigo for t in geo.trayectorias if _pisa(t, isla.vertices))
+        nombre = isla.nombre or f"{k}"
+        lugar = nombre if nombre.startswith("Separador") else f"Isla {nombre}"
+        invadidos, pisados = _carriles_invadidos(geo, isla), set()
+        for (a, sentido, i), ancho in invadidos.items():
+            pisados.add((a, sentido, i))
+            h.append(Hallazgo(
+                INCUMPLE, lugar, "Isla sobre un carril",
+                f"Invade {ancho:.2f} m del carril de {sentido} {a}{i + 1}. Muévala, angóstela o "
+                "amplíe el espacio entre calzadas.", norma.cita("isla_trayectoria"),
+            ))
+        pisan = dict.fromkeys(
+            t.codigo for t in geo.trayectorias
+            if (t.acceso, "entrada", t.carril) not in pisados
+            and (t.salida, "salida", t.carril_salida) not in pisados and _pisa(t, isla.vertices))
         if pisan:
             h.append(Hallazgo(
                 INCUMPLE, lugar, "Isla en la trayectoria",
                 f"La invaden los movimientos {', '.join(pisan)}, con medio ancho de carril a cada "
                 "lado de su línea media.", norma.cita("isla_trayectoria"),
             ))
-        for a in geo.accesos:
-            for i, f in isla_en_cebra(geo, a, isla):
-                donde = f"la cebra del acceso {NOMBRE_ACCESO[a]}"
-                if isla.clase == "separator":
-                    h.append(Hallazgo(
-                        INCUMPLE, lugar, "Separador sobre la cebra",
-                        f"El separador obstruye {donde}. Córtelo o conviértalo en refugio.",
-                        norma.cita("isla_trayectoria"),
-                    ))
-                    continue
-                ok = f - i >= norma.valor("refugio_ancho")
+        if isla.acceso in geo.accesos:
+            g = geo.accesos[isla.acceso]
+            t = np.array(isla.vertices) @ g.u
+            fuera = t.max() > g.lejos + 0.01
+            detalle = (f"Va de {t.min() - g.esquina:.1f} a {t.max() - g.esquina:.1f} m del borde del "
+                       f"cruce, a {isla.lateral:.2f} m del eje.")
+            if fuera:
+                detalle += f" Se sale del acceso, que termina a {g.lejos - g.esquina:.1f} m."
+            if fuera or not (invadidos or pisan):
                 h.append(Hallazgo(
-                    CUMPLE if ok else INCUMPLE, lugar, "Refugio peatonal",
-                    f"Ocupa {f - i:.2f} m de {donde}; mínimo {norma.valor('refugio_ancho'):.2f} m."
-                    + ("" if ok else " Se calcula el cruce como si no hubiera refugio."),
-                    norma.cita("refugio_ancho"),
+                    ADVERTENCIA if fuera else CUMPLE, lugar, "Ubicación en el acceso",
+                    detalle + ("" if invadidos or pisan else " No invade carriles."),
+                    norma.cita("isla_trayectoria"),
                 ))
+        for a in geo.accesos:
+            h += _isla_en_cebra(geo, norma, a, isla, lugar)
     return h
+
+
+def _isla_en_cebra(geo: Geometria, norma: Normativa, a: str, isla, lugar: str) -> list[Hallazgo]:
+    h, donde, minimo = [], f"la cebra del acceso {NOMBRE_ACCESO[a]}", norma.valor("refugio_ancho")
+    for i, f in isla_en_cebra(geo, a, isla):
+        if isla.clase == "separator":
+            h.append(Hallazgo(
+                INCUMPLE, lugar, "Separador sobre la cebra",
+                f"El separador obstruye {donde}. Córtelo o conviértalo en refugio.",
+                norma.cita("isla_trayectoria"),
+            ))
+            continue
+        ancho, completa = f - i >= minimo - 1e-6, cubre_cebra(geo, a, isla)
+        detalle = f"Ocupa {f - i:.2f} m de {donde}; mínimo {minimo:.2f} m."
+        if not completa:
+            detalle += " No llega de un borde al otro de la cebra."
+        if ancho and completa:
+            tramos = " y ".join(f"{x:.1f}" for x in largos_de_tramos(geo, a))
+            detalle += (f" El cruce queda en tramos de {tramos} m, con verde mínimo de "
+                        f"{verde_minimo_peatonal(geo, a)} s y despeje de {despeje_peatonal(geo, a)} s.")
+        else:
+            detalle += " Se calcula el cruce como si no hubiera refugio."
+        h.append(Hallazgo(CUMPLE if ancho and completa else INCUMPLE, lugar, "Refugio peatonal",
+                          detalle, norma.cita("refugio_ancho")))
+    return h
+
+
+def _carriles_invadidos(geo: Geometria, isla) -> dict[tuple[str, str, int], float]:
+    """Ancho invadido de cada carril, desde el borde del cruce hasta el final del acceso."""
+    invadidos = {}
+    vertices = np.array(isla.vertices, dtype=float)
+    for a, g in geo.accesos.items():
+        locales = np.stack([vertices @ g.u, vertices @ g.r], -1)
+        for sentido, carriles in (("entrada", g.carriles), ("salida", g.salidas)):
+            for i, (d, w) in enumerate(carriles):
+                parte = recortar(locales, g.esquina, g.lejos, d - w / 2, d + w / 2)
+                if len(parte) and np.ptp(parte[:, 1]) > 0.05 and np.ptp(parte[:, 0]) > 0.05:
+                    invadidos[a, sentido, i] = float(np.ptp(parte[:, 1]))
+    return invadidos
 
 
 def _pisa(t, vertices) -> bool:
@@ -321,10 +384,10 @@ def _parametros(par, norma: Normativa) -> list[Hallazgo]:
 def _carriles(geo: Geometria, a: str, lugar: str) -> list[Hallazgo]:
     """Coherencia de la asignación de carriles (criterio de ingeniería, no del Manual)."""
     h, acc = [], geo.inter.accesos[a]
-    puesto = {IZQUIERDA: 0, DIRECTO: 1, DERECHA: 2}
     cruzados = False
     for tipo in (MIXTO, BRT, BICI):
-        orden = [[puesto[g] for g in c.giros if g in puesto]
+        # El destino más a la izquierda debe salir del carril más cercano al separador.
+        orden = [[orden_giro(a, g) for g in c.giros if clase_giro(a, g) != GIRO_U]
                  for c in acc.carriles if c.tipo == tipo]
         orden = [o for o in orden if o]
         cruzados |= any(max(o1) > min(o2) for o1, o2 in zip(orden, orden[1:]))
@@ -333,7 +396,9 @@ def _carriles(geo: Geometria, a: str, lugar: str) -> list[Hallazgo]:
             INCUMPLE, lugar, "Asignación de carriles",
             "Hay trayectorias que se cruzan dentro del mismo acceso; revise los giros por carril.",
         ))
-    for giro, tipo in product((DIRECTO, IZQUIERDA, DERECHA), (MIXTO, BRT, BICI)):
+    giros = [g for clase in (DIRECTO, IZQUIERDA, DERECHA) for g in giros_de(a)
+             if clase_giro(a, g) == clase]
+    for giro, tipo in product(giros, (MIXTO, BRT, BICI)):
         usados = [t for t in geo.trayectorias
                   if (t.acceso, t.giro, t.tipo) == (a, giro, tipo)]
         salidas = geo.inter.accesos[usados[0].salida].salidas_para(tipo) if usados else []
@@ -371,9 +436,10 @@ def _izquierdas(plan, datos, norma: Normativa) -> list[Hallazgo]:
                     "vías de doble sentido solo se gira a la izquierda con flecha verde.",
                     norma.cita("flecha_izquierda"),
                 ))
-            elif (
-                codigo_flujo(a.acceso, IZQUIERDA, a.tipo) in a.codigos
-                and destino(a.acceso, IZQUIERDA) == CODIGOS_PEATONALES[b.codigos[0]]
+            elif any(
+                clase_giro(a.acceso, g) == IZQUIERDA
+                and destino(a.acceso, g) == CODIGOS_PEATONALES[b.codigos[0]]
+                for g in a.giros
             ):
                 h.append(Hallazgo(
                     ADVERTENCIA, f"Fase {k}", "Izquierda junto con peatones",

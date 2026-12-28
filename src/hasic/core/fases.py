@@ -13,6 +13,7 @@ from .modelo import Parametros
 
 MAX_CONJUNTOS = 4000  # conjuntos de fases que se generan
 MAX_EVALUADOS = 150  # conjuntos, los más prometedores, que se programan en detalle
+MAX_ORDENES = 18000  # órdenes de fases que se prueban; solo limita los planes de más de 6 fases
 
 
 @dataclass
@@ -391,8 +392,11 @@ def alternativas(datos: Datos, demora, cuantas: int = 5) -> list[Plan]:
             return (math.inf, math.inf)
         return (max(0.0, plan.carga_total - 0.95), min(plan.ciclo_teorico, 1e6))
 
-    planes = []
+    planes, ordenes = [], 0
     for conj in sorted(conjuntos, key=cota)[:MAX_EVALUADOS]:
+        if ordenes >= MAX_ORDENES:
+            break
+        ordenes += math.factorial(len(conj) - 1)
         candidatos = []
         for resto in permutations(conj[1:]):
             plan = programar(datos, (conj[0], *resto))

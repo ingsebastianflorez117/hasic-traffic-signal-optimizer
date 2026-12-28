@@ -88,7 +88,7 @@ def test_aceptacion(sesion):
 
 def test_seleccionar_no_cambia_el_json(sesion):
     antes = sesion.documento()
-    sesion.seleccionar("E", "in", 1)
+    sesion.seleccionar("carril", "E", "in", 1)
     sesion.fijar(json.dumps([[["intersections", 0, "accesses", 0, "length_m"], 45]]))
     assert sesion.documento() == antes
 
@@ -213,14 +213,15 @@ def test_volumen_brt_sin_carril_pasa_al_mixto(doc):
 
 # --- editor y exportación -------------------------------------------------------------------------
 def test_arrastres_escriben_en_el_json(sesion):
-    sesion.seleccionar("N")
+    sesion.seleccionar("acceso", "N")
     sesion.mover("rumbo", 0, 10, -40)
     assert acceso(sesion.doc)["angle_deg"] == 75
-    sesion.ajuste(False)
+    sesion.ajuste(1, 0.5)
     sesion.mover("rumbo", 0, 10, -40)
     assert acceso(sesion.doc)["angle_deg"] == 76
-    sesion.operar("agregar_isla", 40, -40, "triangular")
-    sesion.mover("vertice", 0, 35, -36)
+    sesion.operar("agregar_isla", 40, -40, "island")
+    sesion.operar("isla_forma", 0, "polygon")
+    sesion.mover("vertice", 0, 35.1, -36.2)
     assert sesion.doc["intersections"][0]["islands"][0]["vertices"][0] == [35, 36]
 
 
@@ -244,3 +245,137 @@ def test_exporta_conflictos_por_usuario(sesion):
     for esperado in ("vehicle", "brt", "bici", "X: cruce (84). M: convergencia (12)"):
         assert esperado in texto
     assert sesion.exportar("pdf", 0)[:4] == b"%PDF"
+
+
+# --- Fase 1A.1 -----------------------------------------------------------------
+
+
+def hallazgos(sesion):
+    planes = json.loads(sesion.calcular())["planes"]
+    return [" | ".join(map(str, f)) for f in planes[0]["hallazgos"]["filas"]]
+
+
+def test_seis_accesos_y_limite_configurable(sesion):
+    sesion.operar("agregar_acceso", 45)
+    sesion.operar("agregar_acceso", 225)
+    accesos = {x["id"]: x for x in sesion.doc["intersections"][0]["accesses"]}
+    assert set(accesos) == set("NSOE") | {"NE", "SO"}
+    # Los códigos RILSA no cambian y los de una diagonal nombran origen y destino.
+    assert set(accesos["N"]["lanes"][1]["movements"]) == {"1", "5", "9(1)", "N>NE", "N>SO"}
+    r = json.loads(sesion.calcular())
+    assert r["cruces"] > 84 and r["convergencias"] > 12 and r["planes"]
+    assert sesion.exportar("pdf", 0)[:4] == b"%PDF" and sesion.exportar("xlsx", 0)[:2] == b"PK"
+
+    antes = sesion.documento()
+    with pytest.raises(ErrorDeDatos, match="ya tiene 6 accesos"):
+        sesion.operar("agregar_acceso", 135)
+    assert sesion.documento() == antes
+    sesion.doc["intersections"][0]["max_accesses"] = 7
+    sesion.operar("agregar_acceso", 135)
+    assert len(sesion.doc["intersections"][0]["accesses"]) == 7
+
+
+@pytest.mark.parametrize("maximo", [1, 9])
+def test_maximo_de_accesos_entre_2_y_8(doc, maximo):
+    doc["intersections"][0]["max_accesses"] = maximo
+    with pytest.raises(ErrorDeDatos, match="max_accesses"):
+        esquema.normalizar(doc)
+
+
+def test_la_cebra_de_una_diagonal_no_se_monta_sobre_las_vecinas(sesion):
+    sesion.operar("agregar_acceso", 45)
+    g = Geometria(sesion.inter).accesos["NE"]
+    assert g.longitud_cebra <= g.borde_entrada - g.borde_salida + 2
+
+
+def test_quitar_un_acceso_no_deja_carriles_sin_movimiento(sesion):
+    sesion.operar("agregar_acceso", 45)
+    sesion.operar("agregar_acceso", 225)
+    sesion.operar("agregar_carril", "NE", "in", "bici")
+    sesion.operar("quitar_acceso", "SO")
+    for x in sesion.doc["intersections"][0]["accesses"]:
+        assert all(c["movements"] for c in x["lanes"] if c["direction"] == "in")
+    assert json.loads(sesion.calcular())["planes"]
+
+
+def test_mover_el_separador_cambia_json_dibujo_y_diagnostico(sesion):
+    sesion.operar("agregar_separador", "N", False)
+    antes = json.loads(sesion.estado())
+    usual = antes["estaciones"]["N"]
+    assert not any("Invade" in h for h in hallazgos(sesion))
+    s = acceso(sesion.doc)["splitter_island"]
+    s["station_m"], s["lateral_m"] = usual + 5, 0.5
+    despues = json.loads(sesion.estado())
+    assert despues["formas"] != antes["formas"]
+    assert any(h.startswith("No cumple") and "Invade 0.50 m" in h for h in hallazgos(sesion))
+    s["median_width_m"] = 3
+    assert not any("Invade" in h for h in hallazgos(sesion))
+
+
+def test_arrastrar_el_separador_usa_el_ajuste(sesion):
+    sesion.operar("agregar_separador", "N", False)
+    sesion.ajuste(15, 0.5)
+    c = next(c for c in json.loads(sesion.estado())["controles"] if c["tipo"] == "isla")
+    sesion.mover("isla", c["indice"], c["x"] - 0.6, c["y"] - 5.1)
+    s = acceso(sesion.doc)["splitter_island"]
+    assert s["lateral_m"] == 0.5 and s["station_m"] % 0.5 == 0
+
+
+def test_refugio_actualiza_la_cebra_y_el_diagnostico(sesion):
+    assert len(json.loads(sesion.estado())["tramos"]["N"]) == 1
+    sesion.operar("agregar_separador", "N", True)
+    tramos = json.loads(sesion.estado())["tramos"]["N"]
+    assert len(tramos) == 2 and tramos[0] == pytest.approx(tramos[1], abs=0.02)
+    assert any("Refugio peatonal" in h and "tramos de" in h for h in hallazgos(sesion))
+
+
+def test_giro_que_converge_cambia_m(sesion):
+    base = json.loads(sesion.calcular())["convergencias"]
+    sesion.operar("movimiento", "N", 1, "9(1)")
+    assert json.loads(sesion.calcular())["convergencias"] < base
+    sesion.operar("movimiento", "N", 1, "9(1)")
+    assert json.loads(sesion.calcular())["convergencias"] == base
+
+
+def test_la_isla_sigue_a_su_acceso_y_cambia_de_forma(sesion):
+    sesion.operar("agregar_isla", 0, -40, "separator")
+    sesion.operar("isla_acceso", 0, "N")
+
+    def centro():
+        return Geometria(sesion.inter).islas[0]
+
+    a = centro()
+    assert (a.x, a.y) == pytest.approx((0, 40), abs=0.02)
+    sesion.operar("girar", "N", 75)
+    b = centro()
+    assert (b.x, b.y) != pytest.approx((a.x, a.y), abs=1)
+    for forma in esquema.FORMAS_ISLA:
+        sesion.operar("isla_forma", 0, forma)
+        assert len(centro().vertices) >= 3
+        assert SesionCompleja(sesion.documento()).documento() == sesion.documento()
+
+
+def test_isla_antigua_con_solo_vertices(doc):
+    doc["intersections"][0]["islands"] = [
+        {"id": "I", "kind": "island", "vertices": [[20, 20], [24, 20], [22, 24]]}]
+    isla = esquema.normalizar(doc)["intersections"][0]["islands"][0]
+    assert isla["shape"] == "polygon" and isla["vertices"] == [[20, 20], [24, 20], [22, 24]]
+
+
+def test_validar_json_sin_aplicarlo(sesion):
+    antes = sesion.documento()
+    doc = json.loads(antes)
+    doc["intersections"].append({"id": "I2"})
+    doc["connections"].append({"from": "I1", "to": "I2"})
+    v = json.loads(sesion.validar(json.dumps(doc)))
+    assert (v["accesos"], v["intersecciones"], v["conexiones"]) == (4, 2, 1) and not v["problema"]
+    doc["intersections"][0]["accesses"][0]["lanes"][0]["width_m"] = 99
+    with pytest.raises(ErrorDeDatos, match="width_m"):
+        sesion.validar(json.dumps(doc))
+    assert sesion.documento() == antes
+
+
+def test_cebra_angosta_cita_el_numeral(sesion):
+    h = next(h for h in hallazgos(sesion) if "Ancho de cebra" in h)
+    assert h.startswith("No cumple") and "mínimo 2.00 m" in h
+    assert "3.18.5.1" in h and "tabla 6-2" in h

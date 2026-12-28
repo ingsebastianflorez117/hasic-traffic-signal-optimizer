@@ -84,11 +84,17 @@ recomendado, que está en `core/normativa.json`.
 | Tipo de un carril | Cambia el usuario, el grupo, los pares que se comparan y el carril de salida |
 | Agregar o quitar un carril o un movimiento | Agrega o quita trayectorias |
 | Ancho de carril, isla separadora o retranqueo | Desplaza puntos y cambia los entretiempos |
-| Isla o refugio dibujado | No agrega X ni M; cambia los tiempos peatonales si divide una cebra |
+| Agregar un acceso | Agrega sus trayectorias y los giros de los demás accesos hacia él |
+| Isla o refugio | No agrega X ni M. Cambia los tiempos peatonales si divide una cebra, y el diagnóstico si invade un carril o una trayectoria |
+| Abrir o ampliar un separador | Corre los carriles: desplaza puntos, distancias de despeje y longitud de la cebra |
 | Volumen | No cambia los puntos; cambia el ciclo, los verdes y a veces las fases |
 
 ## 9. Límites
 
-- Hasta cuatro accesos, porque los códigos 1 a 10 solo definen esos.
+- Hasta 8 accesos; el máximo usual es 6 y se cambia en Parámetros. Los movimientos de las diagonales se
+  nombran `origen>destino`, porque los códigos 1 a 10 solo definen N, S, O y E.
+- Con más de cuatro accesos se permiten hasta 8 fases. Si hay muchas, se evalúa una parte de los órdenes
+  posibles, no todos.
+- Una rotonda no se calcula como tal: las trayectorias cruzan el centro y no giran alrededor de una isla.
 - Se interpreta una intersección. `connections` y `level` se guardan, pero no intervienen.
 - La geometría de las trayectorias es de diseño, no la huella barrida de un bus articulado.

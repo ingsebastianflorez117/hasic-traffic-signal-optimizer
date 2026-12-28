@@ -149,20 +149,32 @@ elige el modo que le corresponde.
 
 Lo que dibuja cambia el proyecto, y el proyecto cambia los conflictos, las fases y el ciclo.
 
+Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Elemento** o en la lista de la pestaña
+**Elementos**. Sus números aparecen siempre arriba del panel, en cualquier pestaña.
+
 | Para | Haga esto |
 |---|---|
-| Cambiar el ángulo de un acceso | Arrastre el círculo azul de la vía, o escríbalo en **Acceso**. Se ajusta a 15°; quite la marca **Ajustar ángulos a 15°** para ir de grado en grado |
-| Agregar o quitar un acceso | Clic derecho en el terreno o en la vía. Máximo cuatro |
-| Agregar un carril mixto, BRT o bici | Clic derecho en la vía, o los botones **+** de **Acceso** |
-| Cambiar tipo, sentido o movimientos de un carril | Clic derecho en el carril, o su ficha en **Acceso** |
+| Cambiar el ángulo de un acceso | Arrastre el círculo azul de la vía, o escríbalo. El ajuste al arrastrar es de 1, 5 o 15° |
+| Agregar un acceso | Clic derecho en el terreno, o **+ Acceso** en Elementos. Máximo seis; se cambia en Parámetros, hasta ocho |
+| Quitar un acceso | Clic derecho en la vía, o **Eliminar acceso** |
+| Agregar un carril mixto, BRT o bici | Clic derecho en la vía, o los botones **+** del acceso |
+| Cambiar tipo, sentido o movimientos de un carril | Clic derecho en el carril, o elíjalo y use el panel |
 | Cambiar anchos, longitud o cebra | Arrastre los cuadros azules, o escriba el número |
-| Agregar islas, separadores y refugios | Clic derecho en el terreno, o la pestaña **Islas** |
-| Dar forma a una isla | Clic en ella y arrastre sus vértices |
+| Agregar un separador o un refugio a un acceso | Clic derecho en la vía, o **+ Separador** en el acceso y **+ Refugio** en la cebra |
+| Agregar una isla suelta | Clic derecho donde la quiere |
+| Mover una isla, un separador o un refugio | Arrástrelo, o escriba su posición longitudinal y lateral. El ajuste va de 0,05 a 1 m |
+| Cambiar su largo, ancho o ángulo | Arrastre sus cuadros y su círculo, o escriba los números |
+| Dar forma libre a una isla | Elija **Polígono libre** y arrastre sus vértices |
 | Ver las X y las M | Marque **Trayectorias y puntos de conflicto** |
 
+- Un refugio de 1,80 m o más que cubre la cebra de borde a borde la divide. La longitud pasa a leerse por
+  tramos, por ejemplo `4.0 × (9.4 + 9.4) m`, y cambian el verde mínimo y el despeje.
+- Una isla que invade un carril aparece en el diagnóstico como «No cumple». Para correr un separador sin
+  invadir, amplíe el **Espacio entre calzadas**.
 - **Volúmenes** tiene una tabla por usuario. Si quita el carril BRT o bici de un movimiento, su volumen pasa a
   los carriles mixtos y el diagnóstico lo avisa.
 - **Conflictos** lista cada X y M con sus movimientos y usuarios. El PDF y el Excel incluyen esa tabla.
-- **JSON** muestra el proyecto completo y permite editarlo. Está descrito en el
+- **Red / JSON** muestra las intersecciones y el proyecto completo, y permite editarlo, validarlo, importarlo y
+  exportarlo. Los cambios solo entran con **Aplicar cambios**, y si hay un error dice cuál es. Está descrito en el
   [esquema JSON 2.0](esquema_json_v2.md).
 - Este modo no diagnostica el plan que opera hoy.

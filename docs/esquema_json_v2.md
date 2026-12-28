@@ -43,7 +43,7 @@ abre, pero necesita más accesos para calcular.
 | Campo | Contenido |
 |---|---|
 | `project` | `name`, `version` (debe ser `"2.0"`), `city`, `analyst`, `date`, `period`, `notes` |
-| `intersections` | Lista. La Fase 1A interpreta la primera; las demás se conservan intactas |
+| `intersections` | Lista. Se calcula la primera; las demás se conservan intactas |
 | `connections` | Reservado para la Fase 2. Se conserva intacto |
 
 ## Intersección
@@ -53,8 +53,9 @@ abre, pero necesita más accesos para calcular.
 | `id` | `"I1"` | Identificador |
 | `type` | `"orthogonal"` | Texto informativo; no interviene en el cálculo |
 | `level` | 0 | Nivel, de -10 a 10. Se guarda para la Fase 2; no interviene en el cálculo |
-| `accesses` | | De 1 a 4 accesos |
-| `islands` | `[]` | Islas, separadores y refugios de forma libre |
+| `max_accesses` | 6 | Máximo de accesos, de 2 a 8 |
+| `accesses` | | De 1 a `max_accesses` accesos |
+| `islands` | `[]` | Islas, separadores y refugios, ver abajo |
 | `conflicts` | `[]` | **Resultado.** Se escribe al guardar y se ignora al abrir |
 | `signs` | | `keep_clear`: demarcación No Bloquear Cruce. `sr47`: señal SR-47 |
 | `parameters` | `{}` | Solo los parámetros distintos de los usuales, con los nombres de `Parametros` en `core/modelo.py` |
@@ -63,15 +64,15 @@ abre, pero necesita más accesos para calcular.
 
 | Campo | Por omisión | Contenido |
 |---|---|---|
-| `id` | obligatorio | `N`, `S`, `E` u `O`. De él dependen los códigos de los movimientos |
-| `angle_deg` | obligatorio | Los accesos deben conservar el orden N, E, S, O en sentido horario. El editor exige 30° entre vecinos |
+| `id` | obligatorio | `N`, `S`, `E`, `O`, `NE`, `SE`, `SO` o `NO`. De él dependen los códigos de los movimientos |
+| `angle_deg` | obligatorio | Los accesos deben conservar el orden N, NE, E, SE, S, SO, O, NO en sentido horario. El editor exige 30° entre vecinos |
 | `length_m` | 45 | Desde la línea de detención, de 15 a 500. Si la cola es más larga, el diagnóstico avisa |
 | `speed_kmh` | 50 | Velocidad |
 | `grade_pct` | 0 | Pendiente, positiva si el vehículo sube al llegar |
 | `corner_radius_m` | 6 | Radio de la esquina a la derecha de quien entra |
 | `lanes` | | Carriles, ver abajo |
 | `crosswalk` | | `enabled` (true), `width_m` (4), `length_m` (`null`: se mide en el dibujo), `offset_m` (2), `pedestrians_per_hour` (0), `signal_faces` (2) |
-| `splitter_island` | | `enabled` (false), `length_m` (8), `width_m` (2), `refuge` (true) |
+| `splitter_island` | | Separador central, ver abajo |
 | `stop_line` | | `offset_m` (1,2) hasta la cebra y `width_m` (0,5) |
 | `signals` | | `faces` (2) y `sp23_m` (80; `null` si no hay señal SP-23) |
 | `volumes` | | Volúmenes por hora, ver abajo |
@@ -92,6 +93,29 @@ abre, pero necesita más accesos para calcular.
 | S | `2` | `6` | `9(2)` | `10(2)` |
 | O | `3` | `7` | `9(3)` | `10(3)` |
 | E | `4` | `8` | `9(4)` | `10(4)` |
+
+Los códigos 1 a 10 solo existen entre N, S, O y E. Un movimiento que entra o sale por NE, SE, SO o NO se
+escribe `origen>destino`: `N>NE`, `NE>S`. Es una convención de HASIC. Las cebras de esos accesos son 25 (NE),
+26 (SE), 27 (SO) y 28 (NO); las de N, S, O y E siguen siendo 21 a 24.
+
+### Separador (`splitter_island`)
+
+Abre un espacio entre la entrada y la salida, y corre los carriles hacia los lados. Necesita carriles en los
+dos sentidos.
+
+| Campo | Por omisión | Contenido |
+|---|---|---|
+| `enabled` | false | Si existe |
+| `refuge` | true | Sirve de refugio peatonal |
+| `shape` | `"rectangle"` | `rectangle` u `ogive` |
+| `length_m`, `width_m` | 8 y 2 | Medidas |
+| `station_m` | `null` | Del borde del cruce al centro del separador. `null`: posición usual |
+| `lateral_m` | 0 | Del eje del acceso al centro, positivo hacia la entrada |
+| `angle_deg` | 0 | Respecto al eje del acceso, en sentido antihorario |
+| `radius_m` | 0 | Radio de las esquinas |
+| `median_width_m` | `null` | Espacio entre calzadas. `null`: el ancho del separador |
+
+Mover el separador no mueve los carriles: si los invade, el diagnóstico lo marca como incumplimiento.
 
 ### Volúmenes (`volumes`)
 
@@ -114,10 +138,23 @@ carril propio, circula por los carriles mixtos y el diagnóstico lo informa.
 |---|---|
 | `id` | Identificador; si falta se asigna `IS1`, `IS2`… |
 | `kind` | `island`, `separator` o `refuge` |
-| `vertices` | De 3 a 40 puntos `[x, y]` |
+| `shape` | `rectangle`, `ogive`, `triangle`, `circle` o `polygon` |
+| `access` | Acceso al que pertenece, o `null`. La isla se mueve y gira con él |
+| `station_m`, `lateral_m` | Posición del centro si tiene acceso, igual que en el separador |
+| `x_m`, `y_m` | Posición del centro si no tiene acceso |
+| `length_m`, `width_m` | Medidas, salvo en `circle` |
+| `angle_deg` | Respecto al eje del acceso o, sin acceso, al este. En sentido antihorario |
+| `radius_m` | Radio del círculo, o de las esquinas del rectángulo |
+| `vertices` | Solo en `polygon`: de 3 a 40 puntos `[x, y]`. Una isla con `vertices` y sin `shape`, como las de la versión 0.4.0, se abre como polígono |
 
-Una isla o un refugio que ocupa 1,80 m o más de una cebra la divide, y cambian el verde peatonal y los
-entretiempos. Un separador no la divide: si la obstruye, el diagnóstico lo marca como incumplimiento.
+```json
+{"id": "IS1", "kind": "refuge", "shape": "ogive", "access": "N",
+ "station_m": 5.0, "lateral_m": 0.0, "length_m": 8.0, "width_m": 2.0, "angle_deg": 0, "radius_m": 0}
+```
+
+Una isla o un refugio que ocupa 1,80 m o más de una cebra, de borde a borde, la divide en tramos: cambian el
+verde peatonal, el despeje y los entretiempos. Un separador no la divide: si la obstruye, el diagnóstico
+lo marca como incumplimiento.
 
 ## Conflictos (`conflicts`)
 

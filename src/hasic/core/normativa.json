@@ -17,7 +17,7 @@
     "detencion_anden_min": {"valor": 7, "unidad": "m", "fuente": "manual", "numeral": "4.5.3"},
     "detencion_anden_max": {"valor": 12, "unidad": "m", "fuente": "manual", "numeral": "4.5.3"},
     "detencion_anden_limite": {"valor": 15, "unidad": "m", "fuente": "manual", "numeral": "4.5.3"},
-    "ancho_cebra": {"valor": 2.0, "unidad": "m", "fuente": "manual", "numeral": "3.18.5.1 y tabla 6-2"},
+    "ancho_cebra": {"valor": 2.0, "unidad": "m", "fuente": "manual", "numeral": "3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2"},
     "ancho_cebra_flujo": {"valor": 500, "unidad": "peatones/h", "fuente": "manual", "numeral": "3.18.5.1"},
     "ancho_cebra_paso": {"valor": 250, "unidad": "peatones/h", "fuente": "manual", "numeral": "3.18.5.1"},
     "ancho_cebra_aumento": {"valor": 0.5, "unidad": "m", "fuente": "manual", "numeral": "3.18.5.1"},

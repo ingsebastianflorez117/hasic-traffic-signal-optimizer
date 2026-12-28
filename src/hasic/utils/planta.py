@@ -6,7 +6,8 @@ import math
 
 import numpy as np
 
-from ..core.codificacion import BICI, BRT
+from ..core.codificacion import BICI, BRT, clase_giro
+from ..core.entretiempos import largos_de_tramos, longitud_cruce
 from ..core.geometria import Geometria
 
 TINTA, TINTA_SUAVE, GUIA = "#1f2328", "#59636e", "#d9dde2"
@@ -49,6 +50,15 @@ def extremos_cebra(g, cebra) -> tuple[float, float]:
     return centro - cebra.longitud / 2, centro + cebra.longitud / 2
 
 
+def rotulo_cebra(geo: Geometria, a: str) -> str:
+    """Ancho por longitud, o por cada tramo si un refugio divide el cruce: 4.0 × (8.3 + 8.4) m."""
+    ancho = geo.inter.accesos[a].cebra.ancho
+    tramos = largos_de_tramos(geo, a)
+    if not geo.inter.complejo or len(tramos) == 1:
+        return f"{ancho:.1f} × {longitud_cruce(geo, a):.1f} m"
+    return f"{ancho:.1f} × ({' + '.join(f'{x:.1f}' for x in tramos)}) m"
+
+
 def franjas_cebra(g, extremos=None) -> list[np.ndarray]:
     """Franjas de 0,40 m separadas 0,40 m a lo ancho del cruce."""
     ini, fin = extremos or g.lado_cebra
@@ -66,7 +76,7 @@ def flechas_carril(g, desvio: float, giros, t: float) -> list[np.ndarray]:
     """Líneas de las flechas de un carril, como polilíneas que terminan en la punta."""
     lineas = []
     base = g.punto(t + 4.0, desvio)
-    for giro in giros:
+    for giro in dict.fromkeys(clase_giro(g.nombre, x) for x in giros):
         if giro == "directo":
             lineas.append(np.array([base, g.punto(t, desvio)]))
         elif giro == "giro_u":
@@ -111,13 +121,6 @@ def posiciones_semaforos(geo: Geometria, a: str) -> list[np.ndarray]:
 
 def tramos_separador(g, acc) -> list[tuple[float, float]]:
     lejos = g.lejos
-    if acc.largo_separador:  # editor geométrico: la isla mide lo que indica el JSON
-        cebra = g.cebra_ini is not None
-        ini = g.cebra_ini - 1.0 if cebra and acc.cebra.refugio else g.cebra_fin if cebra else g.detencion
-        fin = min(lejos, ini + acc.largo_separador)
-        if cebra and acc.cebra.refugio:
-            return [(max(0.0, ini), g.cebra_ini), (g.cebra_fin, max(fin, g.cebra_fin))]
-        return [(ini, fin)]
     if g.cebra_ini is None:
         return [(g.detencion, lejos)]
     if acc.cebra.refugio:  # nariz de protección antes de la cebra

@@ -216,11 +216,13 @@ Notas de interpretación:
 - Se generan 60 intersecciones al azar y se comprueba cada plan segundo a segundo, con código
   independiente del que lo creó.
 - `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`
-  hace la [prueba de aceptación](prueba_aceptacion_1a.md) en el navegador.
+  y `tests/aceptacion_1a1.js` hacen las pruebas de aceptación [1A](prueba_aceptacion_1a.md) y
+  [1A.1](prueba_aceptacion_1a1.md) en el navegador.
 
 ## 12. Límites
 
-- Hasta cuatro accesos, con cualquier ángulo que deje 30° entre vecinos.
+- Hasta cuatro accesos en la intersección sencilla y 8 en la compleja (6 si no se cambia el máximo), con
+  30° o más entre vecinos.
 - En la intersección sencilla las bicicletas se cuentan dentro del flujo vehicular y se verifica su
   despeje, sin grupo semafórico propio. Los carriles BRT y bici con señal propia están en la
   intersección compleja ([reglas](reglas_conflictos_v2.md)).
@@ -229,7 +231,7 @@ Notas de interpretación:
   accionado.
 - El volumen peatonal se informa, pero no limita la capacidad de los giros.
 - No adelanta el verde peatonal frente a los giros permitidos (RILSA 2.7.5).
-- Los códigos 21 a 24 para peatones son una convención de esta herramienta.
+- Los códigos 21 a 28 para peatones y los `origen>destino` de las diagonales son convenciones de esta herramienta.
 
 ## 13. Versión web
 

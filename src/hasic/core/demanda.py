@@ -13,6 +13,7 @@ from .codificacion import (
     IZQUIERDA,
     MIXTO,
     TIPOS_CARRIL,
+    clase_giro,
     codigo_flujo,
 )
 from .conflictos import PERMITIDO, Grupo, PuntoConflicto, clasificar
@@ -103,7 +104,7 @@ def cargar_carriles(
         for p in puntos
         if p.tipo != "peatonal" and clasificar(geo, p) == PERMITIDO
         for c, t in ((p.a, p.tray_a), (p.b, p.tray_b))
-        if t.giro in (IZQUIERDA, GIRO_U)
+        if t.clase in (IZQUIERDA, GIRO_U)
     }
 
     def saturacion(c: CarrilCargado) -> float:
@@ -116,7 +117,7 @@ def cargar_carriles(
                 radio.get((c.acceso, c.indice, g), math.inf),
             )
             for g in acc.carriles[c.indice].giros
-            if g != DIRECTO
+            if clase_giro(c.acceso, g) != DIRECTO
         ]
         return saturacion_carril(par, acc.pendiente, giros)
 

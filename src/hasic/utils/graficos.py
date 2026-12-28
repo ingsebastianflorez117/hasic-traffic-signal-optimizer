@@ -36,6 +36,7 @@ from .planta import (
     franjas_cebra,
     posiciones_semaforos,
     puntos_isla,
+    rotulo_cebra,
     tramos_separador,
 )
 
@@ -57,14 +58,14 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
             ax.add_patch(Polygon(zona, fc=color, ec="none"))
         if g.carriles and g.salidas:
             medio = acc.separador / 2
-            if medio > 0:
+            if acc.separador_dibujado:  # el espacio entre calzadas; el separador es una isla
+                for d in (-medio, medio):
+                    _linea(ax, g.punto(g.detencion, d), g.punto(lejos, d), AMARILLO, 0.9)
+            elif medio > 0:
                 for t0, t1 in tramos_separador(g, acc):
                     ax.add_patch(Polygon(
                         esquinas_rectangulo(g, t0, t1, -medio, medio), fc=SEPARADOR, ec=TINTA, lw=0.4
                     ))
-                if inter.complejo:  # el separador sigue como demarcación hasta el final
-                    for d in (-medio, medio):
-                        _linea(ax, g.punto(t1, d), g.punto(lejos, d), AMARILLO, 0.9)
             else:
                 _linea(ax, g.punto(g.detencion, 0), g.punto(lejos, 0), AMARILLO, 1.2)
         for lista, tipos in ((g.carriles, g.tipos), (g.salidas, g.tipos_salida)):
@@ -87,14 +88,13 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
             for f in franjas_cebra(g, extremos_cebra(g, acc.cebra) if inter.complejo else None):
                 ax.add_patch(Polygon(f, fc="white", ec="none"))
             if cotas:
-                largo = acc.cebra.longitud or g.longitud_cebra
                 _texto(ax, g.punto((g.cebra_ini + g.cebra_fin) / 2, g.lado_cebra[1] + (7.5 if inter.complejo else 5.5)),
-                       f"{acc.cebra.ancho:.1f} × {largo:.1f} m", 6.5)
+                       rotulo_cebra(geo, a), 6.5)
         for p in posiciones_semaforos(geo, a):
             ax.add_patch(Circle(p, 0.75, fc=TINTA, ec="white", lw=0.5, zorder=5))
             ax.add_patch(Circle(p, 0.35, fc=VERDE, ec="none", zorder=6))
         _texto(ax, g.punto(g.detencion + 27, g.borde_entrada + 5), f"{NOMBRE_ACCESO[a]}", 9, True)
-    for isla in inter.islas:
+    for isla in geo.islas:
         ax.add_patch(Polygon(puntos_isla(isla), fc=COLOR_ISLA[isla.clase], ec=TINTA, lw=0.5))
     if puntos is not None:
         for t in geo.trayectorias:
@@ -149,7 +149,7 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
         if t.codigo not in activos:
             continue
         corte = t.s <= t.s[-1] - 6
-        cede = t.codigo in ceden and t.giro != "directo"
+        cede = t.codigo in ceden and t.clase != "directo"
         color = {BRT: COLOR_CARRIL[BRT], BICI: COLOR_CARRIL[BICI]}.get(t.tipo, VERDE)
         _flecha(ax, t.puntos[corte], color, 1.6, 9, ls=(0, (3, 2)) if cede else "-")
         if geo.inter.complejo:  # un rótulo por carril, con todos sus movimientos
@@ -163,7 +163,7 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
         elif t.codigo not in vistos:
             vistos.add(t.codigo)
             g = geo.accesos[t.acceso]
-            _texto(ax, g.punto(g.detencion + 3 + (5 if t.giro == "derecha" else 0),
+            _texto(ax, g.punto(g.detencion + 3 + (5 if t.clase == "derecha" else 0),
                              g.carriles[t.carril][0]),
                    t.codigo, 6.5)
     for i in fase.grupos:

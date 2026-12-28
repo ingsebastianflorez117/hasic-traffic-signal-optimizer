@@ -12,7 +12,7 @@ let plan = 0;          // plan elegido
 let ejemplos = {};
 let descargas = null;
 let modo = 'simple';   // 'simple' o 'complejo' (editor geométrico)
-const tabs = {simple: {datos: 'Acceso', resultados: 'Dibujo'}, complejo: {datos: 'Acceso', resultados: 'Dibujo'}};
+const tabs = {simple: {datos: 'Acceso', resultados: 'Dibujo'}, complejo: {datos: 'Elementos', resultados: 'Dibujo'}};
 let tab = tabs.simple;
 
 // --- comunicación con Python ----------------------------------------------------------
@@ -102,7 +102,10 @@ async function calcular() {
     const r = JSON.parse(await pedir('calcular'));
     if (v !== version) return;
     res = r;
-  } catch (e) { res = {error: e.message, planes: []}; }
+  } catch (e) {
+    if (v !== version) return;
+    res = {error: e.message, planes: []};
+  }
   plan = Math.max(0, res.planes.findIndex(p => p.nombre === nombre));
   $('b-pdf').disabled = $('b-xlsx').disabled = !!res.error;
   $('resumen').classList.remove('viejo');
@@ -214,11 +217,11 @@ const lista = (titulo, ruta, opciones) => `<div class="campo"><label for="f-${ru
 const accion = (titulo, ...op) => `<button data-op='${JSON.stringify(op)}'>${titulo}</button>`;
 const leer = ruta => MODOS[modo].leer(ruta);
 
-const panelParametros = p => h2('Organización de fases') +
+const panelParametros = (p, fases = 6) => h2('Organización de fases') +
       marca('Izquierda permisiva (cede ante el directo opuesto)', p('izquierda_permisiva'), 'El Manual 2024 (4.4.1) exige flecha verde en vías de doble sentido.') +
       marca('Giros junto con peatones paralelos', p('giro_con_peatones'), 'Los vehículos que giran ceden el paso a los peatones de la cebra de salida.') +
       marca('Fase peatonal exclusiva (todo rojo vehicular)', p('fase_peatonal_exclusiva')) +
-      num('Máximo de fases', p('max_fases'), 2, 6, 0) +
+      num('Máximo de fases', p('max_fases'), 2, fases, 0) +
       h2('Ciclo y verdes') +
       lista('Método', p('metodo_ciclo'), {webster: 'Webster', rilsa: 'RILSA, saturación objetivo', fijo: 'Ciclo fijo'}) +
       num('Ciclo fijo', p('ciclo_fijo'), 20, 240, 0, 's') + num('Ciclo mínimo', p('ciclo_minimo'), 20, 120, 0, 's') +
@@ -449,7 +452,7 @@ const FORMA = {
 function pintarPlano() {
   encuadrar();
   const r = Math.max(0.65, 6 / escala());
-  plano.innerHTML = est.formas.map(f => FORMA[f[0]](f)).join('') + est.controles.map(c => {
+  plano.innerHTML = est.formas.map(f => FORMA[f[0]](f)).join('') + est.controles.filter(c => !c.zona).map(c => {
     const redondo = ['rumbo', 'isla', 'vertice'].includes(c.tipo);
     return `<rect class="control ${c.tipo}" x="${c.x - r}" y="${c.y - r}" width="${2 * r}" height="${2 * r}" rx="${redondo ? r : 0}" stroke-width="${r / 4}"><title>${esc(c.ayuda)}</title></rect>`;
   }).join('');
@@ -463,7 +466,19 @@ function mundo(e) {
 function controlEn(e) {
   const [x, y] = mundo(e), limite = (e.pointerType === 'touch' ? 24 : 12) / escala();
   const d = c => Math.hypot(c.x - x, c.y - y);
-  return est.controles.filter(c => d(c) <= limite).sort((a, b) => d(a) - d(b))[0];
+  const cerca = est.controles.filter(c => d(c) <= limite).sort((a, b) => d(a) - d(b))[0];
+  if (cerca) return cerca;
+  // La superficie de una isla también se arrastra, desde donde se tome.
+  const isla = est.controles.findLast(c => c.zona && dentro(x, y, c.zona));
+  return isla && {...isla, dx: x - isla.x, dy: y - isla.y};
+}
+function dentro(x, y, puntos) {
+  let si = false;
+  puntos.forEach(([x0, y0], i) => {
+    const [x1, y1] = puntos[(i + 1) % puntos.length];
+    if ((y0 > y) !== (y1 > y) && x < x0 + (y - y0) * (x1 - x0) / (y1 - y0)) si = !si;
+  });
+  return si;
 }
 function acercar(f, x = vista.x, y = vista.y) {
   const r = Math.min(200, Math.max(5, vista.r / f));
@@ -520,7 +535,10 @@ plano.addEventListener('pointermove', e => {
     if (!gesto.movido && Math.hypot(e.clientX - ini.clientX, e.clientY - ini.clientY) < 4) return;
     gesto.movido = true;
     clearTimeout(relojToque);
-    if (gesto.control) mover([gesto.control.tipo, gesto.control.indice, ...mundo(e)]);
+    if (gesto.control) {
+      const {tipo, indice, dx = 0, dy = 0} = gesto.control, [x, y] = mundo(e);
+      mover([tipo, indice, x - dx, y - dy]);
+    }
     else {
       const k = escala();
       vista = {...vista, x: vista.x - (e.clientX - gesto.pan.clientX) / k, y: vista.y - (e.clientY - gesto.pan.clientY) / k};
@@ -539,7 +557,7 @@ async function levantar(e) {
   if (g?.control && g.movido) {
     while (enviando) await new Promise(r => setTimeout(r, 10));
     cambiar('soltar');
-  } else if (g?.pan && !g.movido && e.type === 'pointerup') {
+  } else if ((g?.pan || g?.control?.zona) && !g.movido && e.type === 'pointerup') {
     const donde = JSON.parse(await pedir('bajo', ...mundo(e)));
     if (donde) MODOS[modo].elegir(donde);
   }

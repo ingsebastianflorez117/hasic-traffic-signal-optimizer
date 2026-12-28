@@ -41,7 +41,8 @@
     <div id="dibujo">
       <div class="barra">
         <label><input type="checkbox" id="ver-conflictos"> Trayectorias y puntos de conflicto</label>
-        <label class="solo-editor"><input type="checkbox" id="ajustar-angulo" checked> Ajustar ángulos a 15°</label>
+        <label class="solo-editor">Ajuste <select id="paso-angulo" aria-label="Ajuste del ángulo"><option value="1">1°</option><option value="5">5°</option><option value="15" selected>15°</option></select>
+          <select id="paso-metros" aria-label="Ajuste de la distancia"><option value="0.05">0,05 m</option><option value="0.1">0,10 m</option><option value="0.25" selected>0,25 m</option><option value="0.5">0,50 m</option><option value="1">1,00 m</option></select></label>
         <span class="aire"></span>
         <button id="b-menos" aria-label="Alejar">−</button><button id="b-mas" aria-label="Acercar">+</button><button id="b-ajustar">Ajustar vista</button>
       </div>
@@ -60,6 +61,7 @@
 <div id="contexto" class="flotante" role="menu" hidden></div>
 <div id="nota" role="status" hidden></div>
 <script src="app.js"></script>
+<script src="editor/inspector.js"></script>
 <script src="editor/paneles.js"></script>
 <script src="editor/plano.js"></script>
 <script src="editor/modo.js"></script>

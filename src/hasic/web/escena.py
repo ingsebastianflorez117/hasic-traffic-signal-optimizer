@@ -30,7 +30,7 @@ class Escena:
         self._poligono(geo.contorno(), gr.CALZADA, gr.TINTA)
         for a, g in geo.accesos.items():
             self._acceso(a, g, inter.accesos[a])
-        for isla in inter.islas:
+        for isla in geo.islas:
             self._poligono(gr.puntos_isla(isla), gr.COLOR_ISLA[isla.clase], gr.TINTA)
         if ver_conflictos:
             for t in geo.trayectorias:
@@ -54,13 +54,13 @@ class Escena:
         for zona, color in gr.carriles_exclusivos(g):
             self._poligono(zona, color)
         if g.carriles and g.salidas:
-            if acc.separador > 0:
+            if acc.separador_dibujado:  # el espacio entre calzadas; el separador es una isla
+                for d in (-acc.separador / 2, acc.separador / 2):
+                    self._linea([g.punto(g.detencion, d), g.punto(lejos, d)], gr.AMARILLO, 0.15)
+            elif acc.separador > 0:
                 m = acc.separador / 2
                 for t0, t1 in gr.tramos_separador(g, acc):
                     self._poligono(gr.esquinas_rectangulo(g, t0, t1, -m, m), gr.SEPARADOR, gr.TINTA)
-                if self.geo.inter.complejo:  # el separador sigue como demarcación hasta el final
-                    for d in (-m, m):
-                        self._linea([g.punto(t1, d), g.punto(lejos, d)], gr.AMARILLO, 0.15)
             else:
                 self._linea([g.punto(g.detencion, 0), g.punto(lejos, 0)], gr.AMARILLO, 0.15)
         for lista, tipos in ((g.carriles, g.tipos), (g.salidas, g.tipos_salida)):
@@ -83,9 +83,8 @@ class Escena:
         if g.cebra_ini is not None:
             for f in gr.franjas_cebra(g, gr.extremos_cebra(g, acc.cebra) if complejo else None):
                 self._poligono(f, BLANCO)
-            largo = acc.cebra.longitud or g.longitud_cebra
             self._texto(g.punto((g.cebra_ini + g.cebra_fin) / 2, g.lado_cebra[1] + (7 if complejo else 5)),
-                        f"{acc.cebra.ancho:.1f} × {largo:.1f} m", 1.5)
+                        gr.rotulo_cebra(self.geo, a), 1.5)
         for p in gr.posiciones_semaforos(self.geo, a):
             self._circulo(p, 0.8, gr.TINTA, BLANCO)
             self._circulo(p, 0.4, gr.VERDE)

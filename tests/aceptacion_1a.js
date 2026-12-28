@@ -5,49 +5,14 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const {pathToFileURL} = require('url');
-const {chromium} = require('playwright');
+const {RAIZ, iniciar} = require('./pagina');
 
-const RAIZ = path.join(__dirname, '..');
 const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
 const EJEMPLO = JSON.parse(fs.readFileSync(path.join(RAIZ, 'data/v2/cruce_brt_bici.json'), 'utf8'));
 const RUTA = 'intersections-0-accesses';
 
 (async () => {
-  fs.mkdirSync(SALIDA, {recursive: true});
-  const navegador = await chromium.launch();
-  const contexto = await navegador.newContext({
-    viewport: {width: 1500, height: 950}, deviceScaleFactor: 2, offline: true, acceptDownloads: true});
-  const errores = [], red = [];
-  const abrir = async archivo => {
-    const p = await contexto.newPage();
-    p.on('pageerror', e => errores.push(e.message));
-    p.on('request', r => { if (!/^(file|blob|data):/.test(r.url())) red.push(r.url()); });
-    await p.goto(pathToFileURL(path.join(RAIZ, archivo)).href);
-    await p.waitForFunction(() => document.getElementById('carga').hidden, null, {timeout: 90000});
-    return p;
-  };
-  const p = await abrir('web/hasic.html');
-  const calculado = async () => {
-    await p.waitForTimeout(700);
-    await p.waitForFunction(() => !document.querySelector('#resumen.viejo') && !!res, null, {timeout: 60000});
-  };
-  const escribir = async (selector, valor) => {
-    await p.fill(selector, String(valor));
-    await p.press(selector, 'Tab');
-    await p.waitForTimeout(60);
-  };
-  const datos = () => p.evaluate(() => {
-    const x = res.planes[plan];
-    return {X: res.cruces, M: res.convergencias, ciclo: x.ciclo, fases: x.fases, saturacion: x.saturacion,
-      incumplimientos: x.incumple, planeamiento: x.planeamiento, por_usuario: res.por_usuario,
-      hallazgos: x.hallazgos.filas.map(f => f.join(' | '))};
-  });
-  const foto = async nombre => {
-    await p.waitForFunction(() => document.getElementById('nota').hidden !== false, null, {timeout: 9000}).catch(() => {});
-    await p.screenshot({path: path.join(SALIDA, `${nombre}.png`)});
-  };
-  const ver = async pestana => { await p.click(`#p-resultados [data-tab="${pestana}"]`); await p.waitForTimeout(500); };
+  const {navegador, p, abrir, calculado, escribir, elegir, datos, foto, ver, arrastrar, errores, red} = await iniciar(SALIDA);
   const informe = {navegador: `Chromium ${navegador.version()}`};
 
   // Paso 2: intersección nueva, cuatro accesos con mixto, BRT y bici, y cebras de 1,2 m.
@@ -57,12 +22,14 @@ const RUTA = 'intersections-0-accesses';
   await calculado();
   const accesos = await p.evaluate(() => est.accesos.map(a => a[0]));
   for (const [i, a] of accesos.entries()) {
-    await p.selectOption('#elegir', a);
     for (const sentido of ['in', 'out']) for (const tipo of ['brt', 'bici']) {
+      await elegir('acceso', a);
       await p.click(`[data-op='${JSON.stringify(['agregar_carril', a, sentido, tipo])}']`);
       await p.waitForTimeout(80);
     }
+    await elegir('acceso', a);
     await escribir(`#f-${RUTA}-${i}-length_m`, 45);
+    await elegir('cebra', a);
     await escribir(`#f-${RUTA}-${i}-crosswalk-width_m`, 1.2);
     await escribir(`#f-${RUTA}-${i}-crosswalk-pedestrians_per_hour`, 300);
   }
@@ -75,8 +42,8 @@ const RUTA = 'intersections-0-accesses';
       }
     }
   }
-  await p.click('#p-datos [data-tab="Acceso"]');
-  await p.selectOption('#elegir', 'N');
+  await p.click('#p-datos [data-tab="Elementos"]');
+  await elegir('acceso', 'N');
   await calculado();
 
   // Paso 3: resultados de partida.
@@ -91,7 +58,8 @@ const RUTA = 'intersections-0-accesses';
   await ver('Dibujo');
 
   // Paso 4: el carril BRT del acceso Norte pasa a mixto.
-  await p.selectOption('[id="t-in-0"]', 'mixed');
+  await elegir('carril', 'N', 'in', 0);
+  await p.selectOption('#tipo-carril', 'mixed');
   await calculado();
   informe.brt_a_mixto = await datos();
   await foto('04_brt_a_mixto');
@@ -100,16 +68,11 @@ const RUTA = 'intersections-0-accesses';
   assert.deepStrictEqual(await datos(), informe.base, 'Deshacer debe devolver los resultados de partida');
 
   // Paso 5: se arrastra el acceso Norte de 90° a 75° sobre el dibujo.
-  const desde = await p.evaluate(() => {
-    const c = est.controles.find(x => x.tipo === 'rumbo'), r = plano.getBoundingClientRect(), k = escala();
-    const px = (x, y) => [r.left + r.width / 2 + (x - vista.x) * k, r.top + r.height / 2 + (y - vista.y) * k];
-    const radio = Math.hypot(c.x, c.y), g = 75 * Math.PI / 180;
-    return [px(c.x, c.y), px(radio * Math.cos(g), -radio * Math.sin(g))];
+  await elegir('acceso', 'N');
+  await arrastrar(c => c.tipo === 'rumbo', (x, y) => {
+    const radio = Math.hypot(x, y), g = 75 * Math.PI / 180;
+    return [radio * Math.cos(g), -radio * Math.sin(g)];
   });
-  await p.mouse.move(...desde[0]);
-  await p.mouse.down();
-  await p.mouse.move(...desde[1], {steps: 8});
-  await p.mouse.up();
   await calculado();
   assert.strictEqual(await p.evaluate(() => est.inter.intersections[0].accesses[0].angle_deg), 75);
   informe.angulo_75 = await datos();
@@ -156,4 +119,4 @@ const RUTA = 'intersections-0-accesses';
   for (const [n, d] of Object.entries({base, mixto, giro})) console.log(n, d.X, d.M, d.ciclo, d.fases, d.saturacion, JSON.stringify(d.planeamiento.filas));
   console.log('v1', informe.v1);
   await navegador.close();
-})().catch(e => { console.error('FALLA', e.message); process.exit(1); });
+})().catch(e => { console.error('FALLA', e.message.slice(0, 1500), e.stack.split('\n').filter(x => x.includes('aceptacion_')).join()); process.exit(1); });

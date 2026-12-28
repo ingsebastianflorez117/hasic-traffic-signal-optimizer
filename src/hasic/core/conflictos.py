@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .codificacion import (
-    ACCESOS,
     BICI,
     BRT,
     DERECHA,
@@ -16,14 +15,17 @@ from .codificacion import (
     IZQUIERDA,
     MIXTO,
     NOMBRE_ACCESO,
-    NOMBRE_GIRO,
     NOMBRE_TIPO,
     PEATON,
     TIPOS_CARRIL,
+    TODOS_LOS_ACCESOS,
     USUARIO,
+    clase_giro,
     codigo_flujo,
     codigo_peatonal,
+    nombre_giro,
     nombre_grupo,
+    son_opuestos,
 )
 from .geometria import Geometria, Trayectoria
 
@@ -31,8 +33,6 @@ COMPATIBLE, PERMITIDO, INCOMPATIBLE = 0, 1, 2
 SEPARACION_CONVERGENCIA = 0.3  # m entre líneas medias para considerarlas unidas
 TOLERANCIA = 1e-6  # fracción de un tramo, para contar los toques en un vértice
 SEPARACION_CARROCERIAS = 2.3  # m entre líneas medias: dos vehículos se tocarían
-
-_OPUESTO = {"N": "S", "S": "N", "E": "O", "O": "E"}
 
 
 @dataclass
@@ -78,7 +78,11 @@ class Grupo:
         if self.peatonal:
             return f"Peatones, cruce del acceso {lado}"
         clase = "" if self.tipo == MIXTO else f" ({NOMBRE_TIPO[self.tipo]})"
-        return f"{lado}{clase}: " + ", ".join(NOMBRE_GIRO[g].lower() for g in self.giros)
+        return f"{lado}{clase}: " + ", ".join(_minuscula(nombre_giro(self.acceso, g)) for g in self.giros)
+
+
+def _minuscula(s: str) -> str:
+    return s[:1].lower() + s[1:]
 
 
 def puntos_de_conflicto(geo: Geometria) -> list[PuntoConflicto]:
@@ -108,7 +112,7 @@ def _entre_vehiculos(ta: Trayectoria, tb: Trayectoria, complejo=False) -> list[P
     mismo_carril = ta.carril_salida == tb.carril_salida
     comparten = ta.acceso != tb.acceso and ta.tipo_salida == tb.tipo_salida
     if ta.salida == tb.salida and (
-        mismo_carril or (comparten and DERECHA not in (ta.giro, tb.giro))
+        mismo_carril or (comparten and DERECHA not in (ta.clase, tb.clase))
     ):
         # Dos corrientes hacia la misma salida convergen aunque el dibujo las lleve a
         # carriles distintos. Quedan libres la derecha con carril de salida propio y las que
@@ -126,9 +130,9 @@ def _entre_vehiculos(ta: Trayectoria, tb: Trayectoria, complejo=False) -> list[P
         puntos.append(punto("convergencia", sa[i], sb[j]))
     elif (
         not puntos
-        and ta.giro == tb.giro == IZQUIERDA
+        and ta.clase == tb.clase == IZQUIERDA
         and BICI not in (ta.tipo, tb.tipo)
-        and _OPUESTO[ta.acceso] == tb.acceso
+        and son_opuestos(ta.acceso, tb.acceso)
         and dist.min() < SEPARACION_CARROCERIAS
     ):
         # Izquierdas enfrentadas: no se cruzan, pero las carrocerías pueden tocarse.
@@ -197,7 +201,7 @@ def formar_grupos(geo: Geometria) -> list[Grupo]:
     Cada tipo de carril (mixto, BRT, bici) tiene su propia señal y por tanto su propio grupo.
     """
     grupos = []
-    for a in ACCESOS:
+    for a in TODOS_LOS_ACCESOS:
         if a not in geo.accesos:
             continue
         orden = (DIRECTO, IZQUIERDA, DERECHA, GIRO_U)
@@ -212,11 +216,11 @@ def formar_grupos(geo: Geometria) -> list[Grupo]:
                     conjuntos.remove(c)
                 conjuntos.append(nuevo)
             for c in conjuntos:
-                giros = [g for g in orden if g in c]
+                giros = sorted(c, key=lambda g: (orden.index(clase_giro(a, g)), g))
                 cods = [codigo_flujo(a, g, tipo) for g in giros]
                 grupos.append(Grupo(nombre_grupo(cods), cods, a, False, giros, tipo))
-    grupos.sort(key=lambda g: [ACCESOS.index(g.acceso), TIPOS_CARRIL.index(g.tipo), g.nombre])
-    for a in ACCESOS:
+    grupos.sort(key=lambda g: [TODOS_LOS_ACCESOS.index(g.acceso), TIPOS_CARRIL.index(g.tipo), g.nombre])
+    for a in TODOS_LOS_ACCESOS:
         if a in geo.accesos and geo.accesos[a].cebra_ini is not None:
             cod = codigo_peatonal(a)
             grupos.append(Grupo(cod, [cod], a, True))
@@ -228,25 +232,27 @@ def clasificar(geo: Geometria, p: PuntoConflicto) -> int:
     par = geo.inter.parametros
     ta, tb = p.tray_a, p.tray_b
     if p.tipo == "peatonal":
-        cruza_al_salir = p.b == codigo_peatonal(ta.salida) and ta.giro != GIRO_U
+        cruza_al_salir = p.b == codigo_peatonal(ta.salida) and ta.clase != GIRO_U
         if not par.giro_con_peatones or par.fase_peatonal_exclusiva or not cruza_al_salir:
             return INCOMPATIBLE
-        if ta.giro == DERECHA:
+        if ta.clase == DERECHA:
             return PERMITIDO
         # Una izquierda con carril y fase propios recibe flecha verde, que promete paso
         # libre: no puede coincidir con peatones. Sí cuando avanza junto con el directo.
-        con_directo = DIRECTO in geo.inter.accesos[ta.acceso].carriles[ta.carril].giros
-        if ta.giro == IZQUIERDA and (par.izquierda_permisiva or con_directo):
+        con_directo = any(
+            clase_giro(ta.acceso, g) == DIRECTO
+            for g in geo.inter.accesos[ta.acceso].carriles[ta.carril].giros)
+        if ta.clase == IZQUIERDA and (par.izquierda_permisiva or con_directo):
             return PERMITIDO
         return INCOMPATIBLE
     if cede_a_bicicleta(p):
         return PERMITIDO if par.giro_con_bicicletas else INCOMPATIBLE
-    if ta.acceso == tb.acceso and BICI in (ta.tipo, tb.tipo) and ta.giro == tb.giro == DIRECTO:
+    if ta.acceso == tb.acceso and BICI in (ta.tipo, tb.tipo) and ta.clase == tb.clase == DIRECTO:
         return PERMITIDO  # se incorpora al carril mixto al salir; lo informa el diagnóstico
     if BRT in (ta.tipo, tb.tipo):
         return INCOMPATIBLE
-    enfrentados = _OPUESTO[ta.acceso] == tb.acceso
-    if par.izquierda_permisiva and enfrentados and {ta.giro, tb.giro} & {IZQUIERDA, GIRO_U}:
+    enfrentados = son_opuestos(ta.acceso, tb.acceso)
+    if par.izquierda_permisiva and enfrentados and {ta.clase, tb.clase} & {IZQUIERDA, GIRO_U}:
         return PERMITIDO
     return INCOMPATIBLE
 
@@ -256,7 +262,7 @@ def cede_a_bicicleta(p: PuntoConflicto) -> bool:
     ta, tb = p.tray_a, p.tray_b
     if tb is None or ta.acceso != tb.acceso:
         return False
-    return any(x.tipo != BICI and x.giro == DERECHA and y.tipo == BICI and y.giro == DIRECTO
+    return any(x.tipo != BICI and x.clase == DERECHA and y.tipo == BICI and y.clase == DIRECTO
                for x, y in ((ta, tb), (tb, ta)))
 
 

@@ -11,19 +11,23 @@ const PAGINAS_EDITOR = {
   Desempeño: (r, p) => p && parrafo(esc(r.nota_bici)) + PAGINAS.Desempeño(r, p) + h2('Demanda por carril') + tabla(r.demanda),
 };
 
+const paraFirma = a => [a.id, a.crosswalk.enabled, a.splitter_island.enabled, a.splitter_island.refuge, a.splitter_island.shape,
+  a.lanes.map(c => [c.direction, c.type])];
+
 MODOS.complejo = {
   clave: 'hasic.v2.documento',
-  paneles: PANELES_EDITOR,
+  // El inspector queda fijo sobre cualquier pestaña.
+  paneles: Object.fromEntries(Object.entries(PANELES_EDITOR).map(([n, f]) => [n, () => inspector() + f()])),
   paginas: PAGINAS_EDITOR,
-  leer: ruta => ruta[2] === 'parameters' ? est.parametros[ruta[3]] : ruta.reduce((o, k) => o?.[k], est.inter),
-  firma: () => [est.acceso, est.accesos, est.faltan, est.giros[est.acceso], est.carril, est.isla,
-    est.demanda.map(f => f.slice(1)), accesoActual().lanes.map(c => [c.direction, c.type]),
-    cruce().islands.map(x => [x.id, x.vertices.length])],
+  leer: leerEditor,
+  firma: () => [est.sel, est.accesos, est.giros[est.acceso], est.demanda.map(f => f.slice(1)), cruce().max_accesses,
+    cruce().accesses.map(paraFirma), cruce().islands.map(x => [x.id, x.kind, x.shape, x.access, x.vertices?.length]),
+    est.inter.intersections.length, est.inter.connections.length],
   valores: valoresEditor,
   resumen: r => [['Cruces X', r.cruces], ['Convergencias M', r.convergencias]],
   nombre: () => est.inter.project.name,
   longitudCebra: () => rutaAcceso('crosswalk', 'length_m'),
-  ayuda: 'Clic en un carril o una isla para elegirlos. Arrastre los controles azules: cambian el JSON y el dibujo se rehace. Clic derecho, o toque sostenido, para carriles, accesos e islas.',
+  ayuda: 'Clic en un acceso, carril, cebra, separador o isla para ver sus datos en el inspector. Arrastre las islas y los controles azules: cambian el JSON y todo se recalcula. Clic derecho, o toque sostenido, para agregar y eliminar.',
   elegir: elegirEnPlano,
   menu: menuEditor,
   cambio: cambioEditor,

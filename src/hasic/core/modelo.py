@@ -19,8 +19,11 @@ from .codificacion import (
     MIXTO,
     NOMBRE_GIRO,
     RUMBO_ESTANDAR,
+    TODOS_LOS_ACCESOS,
+    clase_giro,
     codigo_flujo,
     destino,
+    giros_de,
 )
 
 VERSION_FORMATO = 2
@@ -30,9 +33,9 @@ LARGO_TRAMO = 45.0  # largo dibujado de cada acceso, desde la línea de detenci�
 # que las versiones anteriores los sigan abriendo.
 SOLO_COMPLEJO = {
     "interseccion": ("complejo",),
-    "acceso": ("salidas", "volumenes_brt", "volumenes_bici", "largo", "largo_separador"),
+    "acceso": ("salidas", "volumenes_brt", "volumenes_bici", "largo", "separador_dibujado"),
     "carril": ("tipo",),
-    "isla": ("vertices", "clase", "nombre"),
+    "isla": ("vertices", "clase", "nombre", "acceso", "estacion", "lateral", "radio"),
     "parametros": ("longitud_brt", "eq_brt", "saturacion_bici", "v_entrada_bicicleta",
                    "giro_con_bicicletas"),
 }
@@ -99,7 +102,7 @@ class Acceso:
     volumenes_brt: dict[str, Volumen] = field(default_factory=dict)
     volumenes_bici: dict[str, Volumen] = field(default_factory=dict)
     largo: float = LARGO_TRAMO
-    largo_separador: float = 0.0  # 0: hasta el final del acceso
+    separador_dibujado: bool = False  # el separador se dibuja aparte, como isla
 
     def giros_habilitados(self, tipo: str | None = None) -> set[str]:
         return {g for c in self.carriles if tipo in (None, c.tipo) for g in c.giros}
@@ -122,8 +125,8 @@ class Acceso:
 class Isla:
     """Isla o separador adicional. No altera las trayectorias.
 
-    Con `vertices` es un polígono del editor geométrico: divide el cruce peatonal que la atraviesa
-    y el diagnóstico revisa que ningún vehículo la pise.
+    En el editor geométrico divide el cruce peatonal que la atraviesa y el diagnóstico revisa que
+    ningún vehículo la pise. Geometria calcula ahí sus vértices, salvo los de forma libre.
     """
 
     x: float = 0.0
@@ -131,10 +134,14 @@ class Isla:
     largo: float = 4.0
     ancho: float = 2.0
     rotacion: float = 0.0
-    forma: str = "rectangular"  # o "triangular"
+    forma: str = "rectangular"  # o "triangular"; en el editor, las de esquema.FORMAS_ISLA
     vertices: list[list[float]] = field(default_factory=list)
     clase: str = "island"  # "island", "separator" o "refuge"
     nombre: str = ""
+    acceso: str = ""  # si está vacío, la posición es (x, y)
+    estacion: float | None = None  # m del centro al borde del cruce; None: la usual
+    lateral: float = 0.0  # m al eje del acceso, positivo hacia la entrada
+    radio: float = 0.0  # del círculo o de las esquinas
 
 
 @dataclass
@@ -224,9 +231,9 @@ class Interseccion:
         """Pares (acceso, giro) que tienen al menos un carril."""
         return [
             (a, g)
-            for a in ACCESOS
+            for a in TODOS_LOS_ACCESOS
             if a in self.accesos
-            for g in GIROS
+            for g in giros_de(a)
             if g in self.accesos[a].giros_habilitados()
         ]
 
@@ -236,7 +243,7 @@ class Interseccion:
         if len(self.accesos) < 2:
             errores.append("Se necesitan al menos dos accesos.")
         for a, acc in self.accesos.items():
-            if a not in ACCESOS:
+            if a not in (TODOS_LOS_ACCESOS if self.complejo else ACCESOS):
                 errores.append(f"Acceso desconocido: {a}.")
                 continue
             if not acc.carriles and acc.carriles_salida < 1:
@@ -251,14 +258,14 @@ class Interseccion:
                 if not c.giros:
                     errores.append(f"Acceso {a}, carril {i}: no tiene ningún movimiento.")
             for g in acc.giros_habilitados():
-                if g not in GIROS:
+                if g not in (giros_de(a) if self.complejo else GIROS):
                     errores.append(f"Acceso {a}: movimiento desconocido '{g}'.")
                     continue
                 d = destino(a, g)
                 for t in dict.fromkeys(c.tipo for c in acc.carriles if g in c.giros):
                     if d not in self.accesos or not self.accesos[d].salidas_para(t):
                         errores.append(
-                            f"Movimiento {codigo_flujo(a, g, t)} ({NOMBRE_GIRO[g].lower()} "
+                            f"Movimiento {codigo_flujo(a, g, t)} ({NOMBRE_GIRO[clase_giro(a, g)].lower()} "
                             f"desde {a}): no hay carril de salida por {d}."
                         )
             todos = [(g, t, v) for t in (MIXTO, BRT, BICI) for g, v in acc.volumenes_de(t).items()]

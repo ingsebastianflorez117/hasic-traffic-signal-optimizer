@@ -13,10 +13,11 @@ from ..core.codificacion import (
     NOMBRE_TIPO,
     codigo,
     codigo_flujo,
+    nombre_giro,
 )
 from ..core.conflictos import INCOMPATIBLE, PERMITIDO, clasificar
 from ..core.demanda import asignar_demanda, flujo_de_demanda, flujo_equivalente
-from ..core.entretiempos import longitud_cruce
+from ..core.entretiempos import despeje_peatonal, largos_de_tramos, longitud_cruce
 from ..core.modelo import TIPOS_VEHICULO, Volumen
 from ..core.motor import PlanEvaluado, Resultado
 
@@ -45,7 +46,7 @@ def volumenes(res: Resultado) -> pd.DataFrame:
 def _demanda(res: Resultado) -> pd.DataFrame:
     return pd.DataFrame([{
         "Movimiento": codigo_flujo(d.acceso, d.giro, d.origen), "Acceso": NOMBRE_ACCESO[d.acceso],
-        "Giro": NOMBRE_GIRO[d.giro],
+        "Giro": nombre_giro(d.acceso, d.giro),
         "Circula por": f"Carril {NOMBRE_TIPO[d.carril].lower()}" if d.carril else "Ningún carril",
         **{t.capitalize(): float(getattr(d.volumen, t)) for t in TIPOS_VEHICULO},
         "Total por hora": float(d.volumen.total), "FHP": float(d.volumen.fhp),
@@ -112,6 +113,8 @@ def peatones(res: Resultado) -> pd.DataFrame:
             filas.append({
                 "Movimiento": g.nombre, "Acceso": NOMBRE_ACCESO[g.acceso], "Ancho (m)": c.ancho,
                 "Longitud (m)": _num(longitud_cruce(res.geo, g.acceso)),
+                **({"Tramos (m)": " + ".join(f"{x:.1f}" for x in largos_de_tramos(res.geo, g.acceso)),
+                    "Despeje (s)": despeje_peatonal(res.geo, g.acceso)} if res.inter.complejo else {}),
                 "Volumen (peat/h)": c.volumen, "Verde mínimo (s)": _num(res.datos.verde_min[i], 0),
             })
     return pd.DataFrame(filas)

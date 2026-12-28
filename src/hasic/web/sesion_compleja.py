@@ -19,20 +19,24 @@ from ..core.codificacion import (
     ACCESOS,
     DERECHA,
     DIRECTO,
-    GIROS,
+    GIRO_U,
     IZQUIERDA,
     MIXTO,
     NOMBRE_ACCESO,
-    NOMBRE_GIRO,
     NOMBRE_TIPO,
     RUMBO_ESTANDAR,
     TIPOS_CARRIL,
+    TODOS_LOS_ACCESOS,
+    clase_giro,
     codigo,
     codigo_flujo,
     destino,
+    giros_de,
+    nombre_giro,
 )
 from ..core.conflictos import puntos_de_conflicto
 from ..core.demanda import asignar_demanda
+from ..core.entretiempos import largos_de_tramos
 from ..core.geometria import Geometria
 from ..core.modelo import ErrorDeDatos, Interseccion
 from ..gui.controles import Control, acceso_en, controles_de_acceso, mover_control
@@ -41,21 +45,21 @@ from .escena import Escena
 from .sesion import MAX_HISTORIA, Sesion, _json, _tabla
 
 SEPARACION_MINIMA = 30  # grados entre accesos vecinos
-PASO_ANGULO = 15
+MAX_FASES = 8
+REFUGIO_USUAL = 2.0  # m de ancho al crear un refugio; el mínimo del Manual es 1,80 m
 _DESTINO_JSON = {  # controlador del dibujo -> campo del JSON que escribe
-    "separador": ("splitter_island", "width_m"), "retranqueo": ("crosswalk", "offset_m"),
-    "cebra": ("crosswalk", "width_m"), "detencion": ("stop_line", "offset_m"),
+    "retranqueo": ("crosswalk", "offset_m"), "cebra": ("crosswalk", "width_m"),
+    "detencion": ("stop_line", "offset_m"),
 }
-
+SEPARADOR = 900  # los controladores del separador usan 900 más la posición de su acceso
+_MEDIDAS_ISLA = ("largo_isla", "ancho_isla", "giro_isla")
 
 class SesionCompleja(Sesion):
     def __init__(self, texto: str | None = None):
         self.doc = esquema.leer(texto) if texto else esquema.documento_nuevo()
-        self.acceso = self._cruce["accesses"][0]["id"]
-        self.isla: int | None = None
-        self.carril: list | None = None  # [sentido, índice] resaltado en el dibujo
+        self._reiniciar_seleccion()
         self.ver_conflictos = False
-        self.ajustar = True  # ángulos a múltiplos de 15°
+        self.paso_angulo, self.paso = 15, 0.25  # ajuste al arrastrar, en grados y en metros
         self.resultado = None
         self._historia = [self._texto()]
         self._pos = 0
@@ -92,24 +96,27 @@ class SesionCompleja(Sesion):
 
     def estado(self) -> str:
         cruce, inter = self._cruce, self.inter
-        if self.acceso not in inter.accesos:
-            self.acceso, self.carril = next(iter(inter.accesos)), None
-        if self.isla is not None and self.isla >= len(cruce["islands"]):
-            self.isla = None
+        self._revisar_seleccion()
         geo = Geometria(inter)
-        escena = EscenaCompleja(geo, self.acceso, self.ver_conflictos, self.isla, self.carril)
+        escena = EscenaCompleja(geo, self.acceso, self.ver_conflictos, self.sel, self._pieza(),
+                                len(cruce["islands"]))
+        n = len(cruce["islands"])
         return _json({
-            "version": __version__, "inter": self.doc, "acceso": self.acceso, "isla": self.isla,
-            "carril": self.carril, "indice": self._cruce["accesses"].index(self._datos(self.acceso)),
+            "version": __version__, "inter": self.doc, "acceso": self.acceso, "sel": self.sel,
+            "indice": cruce["accesses"].index(self._datos(self.acceso)),
             "accesos": [[a, f"{NOMBRE_ACCESO[a]} ({a})"] for a in inter.accesos],
-            "faltan": [[a, NOMBRE_ACCESO[a]] for a in ACCESOS if a not in inter.accesos],
-            "giros": {a: [[codigo(a, g), f"{codigo(a, g)}  {NOMBRE_GIRO[g]} hacia {destino(a, g)}"]
-                          for g in GIROS if self._tiene_salida(a, g)] for a in inter.accesos},
+            "giros": {a: [[codigo(a, g), f"{codigo(a, g)}  {nombre_giro(a, g)}"
+                           + ("" if g.startswith("hacia") else f" hacia {destino(a, g)}")]
+                          for g in giros_de(a) if self._tiene_salida(a, g)] for a in inter.accesos},
             "demanda": self._filas_demanda(),
             "cebras": {a: round(g.longitud_cebra, 2) for a, g in geo.accesos.items()},
+            "tramos": {a: [round(x, 2) for x in largos_de_tramos(geo, a)]
+                       for a, g in geo.accesos.items() if g.cebra_ini is not None},
+            "estaciones": {k if k < n else i.acceso: round(i.estacion, 2)
+                           for k, i in enumerate(geo.islas) if i.estacion is not None},
             "anchos": {a: {s: round(sum(c["width_m"] for c in self._carriles(a, s)), 3)
                            for s in ("in", "out")} for a in inter.accesos},
-            "parametros": asdict(inter.parametros), "ajustar": self.ajustar,
+            "parametros": asdict(inter.parametros), "pasos": [self.paso_angulo, self.paso],
             "formas": escena.formas, "controles": escena.controles, "radio": escena.radio,
             "deshacer": self._pos > 0, "rehacer": self._pos < len(self._historia) - 1,
         })
@@ -126,7 +133,7 @@ class SesionCompleja(Sesion):
         for i, x in enumerate(self._cruce["accesses"]):
             for tipo, usuario in zip(TIPOS_CARRIL, ("vehicle", "brt", "bici")):
                 con_carril = {m for c in x["lanes"] if c["type"] == tipo for m in c["movements"]}
-                for g in GIROS:
+                for g in giros_de(x["id"]):
                     m = codigo(x["id"], g)
                     if m not in con_carril and not any(
                             v for k, v in x["volumes"][usuario].get(m, {}).items() if k != "phf"):
@@ -171,39 +178,80 @@ class SesionCompleja(Sesion):
         return self._confirmar()
 
     def _reiniciar_seleccion(self) -> None:
-        self.acceso, self.isla, self.carril = self._cruce["accesses"][0]["id"], None, None
+        self.acceso = self._cruce["accesses"][0]["id"]
+        self.sel: list = ["acceso", self.acceso]
+
+    def validar(self, texto: str) -> str:
+        """Revisa un JSON sin aplicarlo y resume lo que contiene."""
+        doc = esquema.leer(texto)
+        cruce = doc["intersections"][0]
+        problema = ""
+        try:
+            esquema.a_interseccion(doc).validar()
+        except ErrorDeDatos as e:
+            problema = str(e)
+        return _json({
+            "accesos": len(cruce["accesses"]), "islas": len(cruce["islands"]),
+            "carriles": sum(len(a["lanes"]) for a in cruce["accesses"]),
+            "intersecciones": len(doc["intersections"]), "conexiones": len(doc["connections"]),
+            "problema": problema,
+        })
 
     # --- selección ------------------------------------------------------------------------
-    def seleccionar(self, que: str, sentido: str | None = None, indice: int | None = None) -> str:
-        """`que` es el id de un acceso o "isla:<índice>"."""
-        if que.startswith("isla:"):
-            self.isla, self.carril = int(que[5:]), None
-        else:
-            self.acceso, self.isla = que, None
-            self.carril = [sentido, indice] if sentido else None
+    # Una selección es ["acceso", "N"], ["carril", "N", "in", 0], ["cebra", "N"],
+    # ["separador", "N"] o ["isla", 0].
+    def seleccionar(self, *sel) -> str:
+        self.sel = list(sel)
+        if sel[0] != "isla":
+            self.acceso = sel[1]
         return self.estado()
 
-    def ajuste(self, activo: bool) -> str:
-        self.ajustar = activo
+    def _revisar_seleccion(self) -> None:
+        """Vuelve al acceso si el elemento elegido ya no existe."""
+        ids = [x["id"] for x in self._cruce["accesses"]]
+        if self.acceso not in ids:
+            self.acceso = ids[0]
+        que, *resto = self.sel
+        existe = {
+            "acceso": lambda: resto[0] in ids, "cebra": lambda: resto[0] in ids,
+            "separador": lambda: resto[0] in ids,
+            "carril": lambda: resto[0] in ids and resto[2] < len(self._carriles(*resto[:2])),
+            "isla": lambda: resto[0] < len(self._cruce["islands"]),
+        }[que]()
+        if not existe:
+            self.sel = ["acceso", self.acceso]
+        if self.sel[0] == "isla":  # el resto de la página sigue al acceso de la isla
+            self.acceso = self._cruce["islands"][self.sel[1]].get("access") or self.acceso
+
+    def ajuste(self, angulo: float, paso: float) -> str:
+        """Pasos del arrastre, en grados y en metros."""
+        self.paso_angulo, self.paso = max(1, angulo), max(0.05, paso)
         return self.estado()
 
     def bajo(self, x: float, y: float) -> str:
-        """Lo que hay bajo un punto: ["isla:0"], ["N", "in", 1], ["N"] o null."""
-        inter, p = self.inter, np.array([x, -y])
-        for i in reversed(range(len(inter.islas))):
-            if _dentro(p, inter.islas[i].vertices):
-                return _json([f"isla:{i}"])
-        geo = Geometria(inter)
+        """Selección que corresponde a un punto del dibujo, o null."""
+        geo, p = Geometria(self.inter), np.array([x, -y])
+        for i in reversed(range(len(geo.islas))):
+            if _dentro(p, geo.islas[i].vertices):
+                n = len(self._cruce["islands"])
+                return _json(["isla", i] if i < n else ["separador", geo.islas[i].acceso])
+        for a, g in geo.accesos.items():
+            t, d = float(p @ g.u), float(p @ g.r)
+            if (g.cebra_ini is not None and g.cebra_ini - 0.2 <= t <= g.cebra_fin + 0.2
+                    and g.lado_cebra[0] <= d <= g.lado_cebra[1]):
+                return _json(["cebra", a])
         donde = acceso_en(geo, p)
         if donde is None:
             return _json(None)
-        g = geo.accesos[donde[0]]
-        d = float(p @ g.r)
+        a = donde[0]
+        g, d = geo.accesos[a], float(p @ geo.accesos[a].r)
+        if float(p @ g.u) > g.lejos + 1:
+            return _json(None)
         for sentido, carriles in (("in", g.carriles), ("out", g.salidas)):
             for i, (desvio, ancho) in enumerate(carriles):
                 if abs(d - desvio) <= ancho / 2:
-                    return _json([donde[0], sentido, i])
-        return _json([donde[0]])
+                    return _json(["carril", a, sentido, i])
+        return _json(["acceso", a])
 
     # --- edición -----------------------------------------------------------------------------
     def _fijar(self, ruta, valor) -> None:
@@ -236,52 +284,76 @@ class SesionCompleja(Sesion):
                                "cambiarían los códigos de los giros.")
 
     def _op_agregar_acceso(self, angulo):
-        """Agrega el acceso que falta y que mejor corresponde al ángulo."""
+        """Agrega el acceso que falta y que mejor corresponde al ángulo.
+
+        Prefiere N, S, E u O, que conservan los códigos de movimiento 1 a 10, si están a menos de 45°.
+        """
         presentes = {x["id"] for x in self._cruce["accesses"]}
-        faltan = [a for a in ACCESOS if a not in presentes]
-        if not faltan:
-            raise ErrorDeDatos("La intersección ya tiene cuatro accesos, el máximo de los códigos "
-                               "de movimiento 1 a 10.")
+        if len(presentes) >= self._cruce["max_accesses"]:
+            raise ErrorDeDatos(f"La intersección ya tiene {len(presentes)} accesos, el máximo "
+                               "configurado. Amplíelo en Parámetros, hasta 8.")
 
         def lejania(a):
-            return abs((esquema.angulo_de(RUMBO_ESTANDAR[a]) - angulo + 180) % 360 - 180)
+            d = abs((esquema.angulo_de(RUMBO_ESTANDAR[a]) - angulo + 180) % 360 - 180)
+            return (0 if a in ACCESOS and d < 45 else 1, d)
 
         error = None
-        for a in sorted(faltan, key=lejania):
+        for a in sorted((a for a in TODOS_LOS_ACCESOS if a not in presentes), key=lejania):
             try:
                 self._validar_angulo(a, angulo)
             except ErrorDeDatos as e:
                 error = error or e
                 continue
             self._cruce["accesses"].append(esquema.acceso_nuevo(a, angulo % 360))
-            self._cruce["accesses"].sort(key=lambda x: ACCESOS.index(x["id"]))
+            self._cruce["accesses"].sort(key=lambda x: TODOS_LOS_ACCESOS.index(x["id"]))
             self._conectar(a)
-            self.acceso, self.isla, self.carril = a, None, None
+            self._despejar_cebra(a)
+            self.acceso, self.sel = a, ["acceso", a]
+            # Cada acceso adicional suele necesitar su propia fase.
+            par, n = self._cruce["parameters"], len(self._cruce["accesses"])
+            if n > len(ACCESOS):
+                usual = esquema.USUALES.max_fases
+                par["max_fases"] = max(par.get("max_fases", usual), min(MAX_FASES, usual + n - 4))
             return
         raise error
+
+    def _despejar_cebra(self, a: str) -> None:
+        """Retira la cebra de un acceso nuevo hasta donde la esquina ya casi no ensancha la calzada.
+
+        Con ángulos cerrados la curva de la esquina es larga y la cebra se montaría sobre las vecinas.
+        """
+        cebra = self._datos(a)["crosswalk"]
+        while cebra["offset_m"] < 20:
+            g = Geometria(esquema.a_interseccion(self.doc)).accesos[a]
+            if g.longitud_cebra <= g.borde_entrada - g.borde_salida + 2:
+                break
+            cebra["offset_m"] += 1
 
     def _conectar(self, nuevo: str) -> None:
         """Ajusta los movimientos de los carriles mixtos al acceso que se acaba de agregar."""
         propios = self._carriles(nuevo, "in")[0]
-        propios["movements"] = [m for m in propios["movements"]
-                                if any(codigo(nuevo, g) == m and self._tiene_salida(nuevo, g)
-                                       for g in GIROS)]
+        propios["movements"] = [codigo(nuevo, g) for g in giros_de(nuevo)
+                                if clase_giro(nuevo, g) != GIRO_U and self._tiene_salida(nuevo, g)]
         for x in self._cruce["accesses"]:
-            giro = esquema.movimiento_hacia(x["id"], nuevo)
             mixtos = [c for c in self._carriles(x["id"], "in") if c["type"] == MIXTO]
             if x["id"] == nuevo or not mixtos:
                 continue
-            for c in {IZQUIERDA: mixtos[:1], DERECHA: mixtos[-1:]}.get(giro, mixtos):
+            giro = esquema.movimiento_hacia(x["id"], nuevo)
+            clase = clase_giro(x["id"], giro)
+            for c in {IZQUIERDA: mixtos[:1], DERECHA: mixtos[-1:]}.get(clase, mixtos):
                 c["movements"].append(codigo(x["id"], giro))
 
     def _op_quitar_acceso(self, a):
         if len(self._cruce["accesses"]) <= 1:
             raise ErrorDeDatos("Debe quedar al menos un acceso.")
         self._cruce["accesses"].remove(self._datos(a))
+        self._cruce["islands"] = [i for i in self._cruce["islands"] if i.get("access") != a]
         for x in self._cruce["accesses"]:
             sobra = codigo(x["id"], esquema.movimiento_hacia(x["id"], a))
             for c in x["lanes"]:
-                c["movements"] = [m for m in c["movements"] if m != sobra]
+                if sobra in c["movements"]:
+                    c["movements"].remove(sobra)
+                    c["movements"] = c["movements"] or self._movimiento_usual(x["id"])
 
     def _op_agregar_carril(self, a, sentido, tipo):
         """El BRT entra junto al separador, la bicicleta junto al andén y el mixto entre los dos."""
@@ -290,11 +362,16 @@ class SesionCompleja(Sesion):
         pos = sum(orden[c["type"]] <= orden[tipo] for c in carriles)
         movimientos = []
         if sentido == "in":
-            posibles = [g for g in (DIRECTO, IZQUIERDA, DERECHA) if self._tiene_salida(a, g)]
-            movimientos = [codigo(a, g) for g in posibles[:1]]
+            movimientos = self._movimiento_usual(a)
         carriles.insert(pos, esquema.carril(tipo, sentido, movimientos=movimientos))
         self._reemplazar_carriles(a, sentido, carriles)
-        self.isla, self.acceso, self.carril = None, a, [sentido, pos]
+        self.acceso, self.sel = a, ["carril", a, sentido, pos]
+
+    def _movimiento_usual(self, a) -> list[str]:
+        """El directo o, si no hay salida por el frente, el primer giro que la tenga."""
+        orden = (DIRECTO, IZQUIERDA, DERECHA)
+        posibles = [g for g in giros_de(a) if clase_giro(a, g) != GIRO_U and self._tiene_salida(a, g)]
+        return [codigo(a, g) for g in sorted(posibles, key=lambda g: orden.index(clase_giro(a, g)))[:1]]
 
     def _reemplazar_carriles(self, a, sentido, carriles):
         for i, c in enumerate(carriles):
@@ -309,7 +386,7 @@ class SesionCompleja(Sesion):
             raise ErrorDeDatos("El acceso debe tener al menos un carril.")
         carriles.pop(i)
         self._reemplazar_carriles(a, sentido, carriles)
-        self.carril = None
+        self.sel = ["acceso", a]
 
     def _op_mover_carril(self, a, sentido, i, paso):
         carriles = self._carriles(a, sentido)
@@ -317,7 +394,7 @@ class SesionCompleja(Sesion):
         if 0 <= j < len(carriles):
             carriles[i], carriles[j] = carriles[j], carriles[i]
             self._reemplazar_carriles(a, sentido, carriles)
-            self.carril = [sentido, j]
+            self.sel = ["carril", a, sentido, j]
 
     def _op_tipo_carril(self, a, sentido, i, tipo):
         """Cambia el tipo. El ancho solo cambia si aún era el usual del tipo anterior."""
@@ -332,11 +409,9 @@ class SesionCompleja(Sesion):
         carriles = self._carriles(a, sentido)
         c = carriles.pop(i)
         self._reemplazar_carriles(a, sentido, carriles)
-        posibles = [g for g in (DIRECTO, IZQUIERDA, DERECHA) if self._tiene_salida(a, g)]
-        c |= {"direction": nuevo,
-              "movements": [codigo(a, g) for g in posibles[:1]] if nuevo == "in" else []}
+        c |= {"direction": nuevo, "movements": self._movimiento_usual(a) if nuevo == "in" else []}
         self._reemplazar_carriles(a, nuevo, [c, *self._carriles(a, nuevo)])
-        self.carril = [nuevo, 0]
+        self.sel = ["carril", a, nuevo, 0]
 
     def _op_movimiento(self, a, i, m):
         movimientos = self._carriles(a, "in")[i]["movements"]
@@ -352,24 +427,95 @@ class SesionCompleja(Sesion):
         for c in carriles:
             c["width_m"] = round(c["width_m"] * factor, 3)
 
-    def _op_agregar_isla(self, x, y, forma):
-        x, y = round(x, 1), round(-y, 1)
-        clase, puntos = {
-            "rectangular": ("island", [(-2.5, -1.5), (2.5, -1.5), (2.5, 1.5), (-2.5, 1.5)]),
-            "triangular": ("island", [(-2, -2), (2, -2), (-2, 2)]),
-            "refugio": ("refuge", [(-1.5, -1.5), (1.5, -1.5), (1.5, 1.5), (-1.5, 1.5)]),
-            "separador": ("separator", [(-5, -0.3), (5, -0.3), (5, 0.3), (-5, 0.3)]),
-        }[forma]
+    def _op_agregar_separador(self, a, refugio):
+        """Abre un espacio entre las dos calzadas y pone ahí el separador, o un refugio en la cebra."""
+        dato = self._datos(a)
+        if len({c["direction"] for c in dato["lanes"]}) < 2:
+            raise ErrorDeDatos("El separador necesita carriles de entrada y de salida. En una vía de "
+                               "un solo sentido agregue una isla.")
+        s, cebra = dato["splitter_island"], dato["crosswalk"]
+        s |= {"enabled": True, "refuge": refugio, "station_m": None, "lateral_m": 0, "angle_deg": 0,
+              "median_width_m": None}
+        if refugio:
+            cebra["enabled"] = True
+            s["width_m"] = max(s["width_m"], REFUGIO_USUAL)
+            s["length_m"] = max(s["length_m"], cebra["width_m"] + 2)
+        self.acceso, self.sel = a, ["separador", a]
+
+    def _op_quitar_separador(self, a):
+        self._datos(a)["splitter_island"]["enabled"] = False
+        self.sel = ["acceso", a]
+
+    def _op_separador_usual(self, a):
+        self._datos(a)["splitter_island"] |= {"station_m": None, "lateral_m": 0, "angle_deg": 0}
+
+    def _op_cebra(self, a, existe):
+        self._datos(a)["crosswalk"]["enabled"] = existe
+        self.acceso, self.sel = a, ["cebra" if existe else "acceso", a]
+
+    def _op_agregar_isla(self, x, y, clase, forma="rectangle", acceso=None):
+        """Isla en un punto del dibujo. Si cae en un acceso, queda asociada a él."""
+        geo, p = Geometria(self.inter), np.array([x, -y])
+        largo, ancho = {"separator": (8, 0.6), "refuge": (3, 2)}.get(clase, (5, 3))
         usados = {i["id"] for i in self._cruce["islands"]}
         n = next(k for k in range(1, 1000) if f"IS{k}" not in usados)
-        self._cruce["islands"].append({
-            "id": f"IS{n}", "kind": clase,
-            "vertices": [[round(x + a, 2), round(y + b, 2)] for a, b in puntos]})
-        self.isla = len(self._cruce["islands"]) - 1
+        isla = {"id": f"IS{n}", "kind": clase, "shape": forma, "length_m": largo, "width_m": ancho}
+        if forma == "circle":
+            isla["radius_m"] = ancho / 2
+        sobre = acceso_en(geo, p)
+        self._ubicar(isla, geo, acceso or (sobre and sobre[0]), p)
+        self._cruce["islands"].append(isla)
+        self.sel = ["isla", len(self._cruce["islands"]) - 1]
+
+    def _ubicar(self, isla: dict, geo: Geometria, a: str | None, p) -> None:
+        """Escribe la posición de la isla en los ejes del acceso `a` o, sin acceso, en el plano."""
+        for campo in ("x_m", "y_m", "station_m", "lateral_m"):
+            isla.pop(campo, None)
+        isla["access"] = a
+        if a:
+            g = geo.accesos[a]
+            isla |= {"station_m": round(float(p @ g.u) - g.esquina, 2),
+                     "lateral_m": round(float(p @ g.r), 2)}
+        else:
+            isla |= {"x_m": round(float(p[0]), 2), "y_m": round(float(p[1]), 2)}
+
+    def _op_isla_acceso(self, i, a):
+        """Cambia el acceso asociado sin mover la isla de donde está."""
+        geo, isla = Geometria(self.inter), self._cruce["islands"][i]
+        real, antes = geo.islas[i], isla.get("access")
+        giro = isla["angle_deg"] + (esquema.angulo_de(self.inter.accesos[antes].rumbo) if antes else 0)
+        self._ubicar(isla, geo, a or None, np.array([real.x, real.y]))
+        giro -= esquema.angulo_de(self.inter.accesos[a].rumbo) if a else 0
+        isla["angle_deg"] = round((giro + 180) % 360 - 180, 2)
+
+    def _op_isla_forma(self, i, forma):
+        """Cambia la forma. A polígono pasa con los vértices que tiene, para editarlos uno a uno."""
+        geo, isla = Geometria(self.inter), self._cruce["islands"][i]
+        real = geo.islas[i]
+        if forma == "polygon":
+            vertices = np.round(real.vertices, 2).tolist()
+            self._cruce["islands"][i] = {"id": isla["id"], "kind": isla["kind"], "shape": forma,
+                                         "vertices": vertices}
+            return
+        if isla["shape"] == "polygon":
+            v = np.array(isla.pop("vertices"))
+            centro = (v.min(axis=0) + v.max(axis=0)) / 2
+            sobre = acceso_en(geo, centro)
+            a = sobre and sobre[0]
+            ejes = (geo.accesos[a].u, geo.accesos[a].r) if a else (np.eye(2)[0], np.eye(2)[1])
+            isla |= {k: round(max(0.3, float(np.ptp(v @ e))), 2)
+                     for k, e in zip(("length_m", "width_m"), ejes)}
+            isla |= {"angle_deg": 0, "radius_m": 0}
+            self._ubicar(isla, geo, a, centro)
+        if forma == "circle":
+            isla["radius_m"] = round(max(0.3, min(isla["length_m"], isla["width_m"]) / 2), 2)
+        elif isla["shape"] == "circle":
+            isla |= {"length_m": 2 * isla["radius_m"], "width_m": 2 * isla["radius_m"], "radius_m": 0}
+        isla["shape"] = forma
 
     def _op_quitar_isla(self, i):
         self._cruce["islands"].pop(i)
-        self.isla = None
+        self.sel = ["acceso", self.acceso]
 
     def _op_agregar_vertice(self, i, k):
         """Parte en dos el lado que sigue al vértice k."""
@@ -383,25 +529,20 @@ class SesionCompleja(Sesion):
             raise ErrorDeDatos("Una isla necesita al menos tres vértices.")
         v.pop(k)
 
-    def _op_girar_isla(self, i, grados):
-        v = np.array(self._cruce["islands"][i]["vertices"], dtype=float)
-        c, r = v.mean(axis=0), math.radians(grados)
-        giro = np.array([[math.cos(r), math.sin(r)], [-math.sin(r), math.cos(r)]])
-        self._cruce["islands"][i]["vertices"] = np.round((v - c) @ giro + c, 2).tolist()
-
     # --- arrastre ---------------------------------------------------------------------------
     def mover(self, tipo: str, indice: int, x: float, y: float) -> str:
         """Paso de un arrastre: escribe la posición en el JSON. Entra al historial al soltar."""
         p = np.array([x, -y])
-        if tipo in ("isla", "vertice"):
-            self._mover_isla(tipo, indice, p)
+        inter = self.inter
+        geo = Geometria(inter)
+        if tipo in ("isla", "vertice", *_MEDIDAS_ISLA):
+            self._mover_isla(tipo, indice, p, geo)
             return self.estado()
-        a, inter = self.acceso, self.inter
-        dato, geo = self._datos(a), Geometria(inter)
-        g = geo.accesos[a]
+        a = self.acceso
+        dato, g = self._datos(a), geo.accesos[a]
         t, d = float(p @ g.u), float(p @ g.r)
         if tipo == "rumbo":
-            paso = PASO_ANGULO if self.ajustar else 1
+            paso = self.paso_angulo
             angulo = round(math.degrees(math.atan2(p[1], p[0])) / paso) * paso % 360
             try:
                 self._validar_angulo(a, angulo)
@@ -427,21 +568,61 @@ class SesionCompleja(Sesion):
             mover_control(inter, geo, a, Control(tipo, x, -y, indice), p)
             acc = inter.accesos[a]
             parte, campo = _DESTINO_JSON[tipo]
-            dato[parte][campo] = {
-                "separador": max(0.2, acc.separador), "retranqueo": acc.cebra.retranqueo,
-                "cebra": acc.cebra.ancho, "detencion": acc.distancia_detencion}[tipo]
+            dato[parte][campo] = {"retranqueo": acc.cebra.retranqueo, "cebra": acc.cebra.ancho,
+                                  "detencion": acc.distancia_detencion}[tipo]
         return self.estado()
 
-    def _mover_isla(self, tipo, indice, p) -> None:
-        x, y = (_medida(v, 0.25, -200, 200) for v in p)
+    def _pieza(self) -> int | None:
+        """Índice de la isla o el separador elegido, como lo usan sus controladores."""
+        if self.sel[0] == "isla":
+            return self.sel[1]
+        a = self.sel[1]
+        if self.sel[0] == "separador" and esquema.tiene_separador(self._datos(a)):
+            return SEPARADOR + TODOS_LOS_ACCESOS.index(a)
+        return None
+
+    def _mover_isla(self, tipo, indice, p, geo) -> None:
+        paso = self.paso
         if tipo == "vertice":
-            self._cruce["islands"][indice // 100]["vertices"][indice % 100] = [x, y]
+            i, k = divmod(indice, 100)
+            self.sel = ["isla", i]
+            self._cruce["islands"][i]["vertices"][k] = [_medida(v, paso, -500, 500) for v in p]
             return
-        vertices = self._cruce["islands"][indice]["vertices"]
-        cx, cy = np.mean(vertices, axis=0)
-        dx, dy = x - cx, y - cy
-        self._cruce["islands"][indice]["vertices"] = [
-            [round(a + dx, 2), round(b + dy, 2)] for a, b in vertices]
+        if indice >= SEPARADOR:
+            a = TODOS_LOS_ACCESOS[indice - SEPARADOR]
+            self.acceso, self.sel = a, ["separador", a]
+            dato = self._datos(a)["splitter_island"]
+            real = next(i for i in geo.islas[len(self._cruce["islands"]):] if i.acceso == a)
+        else:
+            self.sel = ["isla", indice]
+            dato, real = self._cruce["islands"][indice], geo.islas[indice]
+        if dato["shape"] == "polygon":
+            dx, dy = (_medida(p[k] - c, paso, -500, 500) for k, c in enumerate((real.x, real.y)))
+            dato["vertices"] = [[round(a + dx, 2), round(b + dy, 2)] for a, b in dato["vertices"]]
+            return
+        g = geo.accesos.get(real.acceso)
+        u, v = (g.u, g.r) if g else (np.eye(2)[0], np.eye(2)[1])
+        if tipo == "isla":
+            if g:
+                dato["station_m"] = _medida(p @ u - g.esquina, paso, -100, 500)
+                dato["lateral_m"] = _medida(p @ v, paso, -50, 50)
+            else:
+                dato["x_m"], dato["y_m"] = (_medida(x, paso, -500, 500) for x in p)
+            return
+        q = p - np.array([real.x, real.y])
+        x, y = float(q @ u), float(q @ v)
+        if tipo == "giro_isla":
+            grados = math.degrees(math.atan2(y, x))
+            dato["angle_deg"] = round(grados / self.paso_angulo) * self.paso_angulo
+            return
+        giro = math.radians(real.rotacion)
+        x, y = x * math.cos(giro) + y * math.sin(giro), y * math.cos(giro) - x * math.sin(giro)
+        if dato["shape"] == "circle":
+            dato["radius_m"] = _medida(math.hypot(x, y), paso, 0.25, 60)
+        elif tipo == "largo_isla":
+            dato["length_m"] = _medida(2 * abs(x), paso, 0.5, 500)
+        else:
+            dato["width_m"] = _medida(2 * abs(y), min(paso, 0.1), 0.2, 30)
 
     # --- resultados -----------------------------------------------------------------------------
     def calcular(self) -> str:
@@ -462,27 +643,57 @@ class SesionCompleja(Sesion):
 
 
 class EscenaCompleja(Escena):
-    """El dibujo del editor, con sus controladores. Se rehace completo en cada cambio del JSON."""
+    """El dibujo del editor, con sus controladores. Se rehace completo en cada cambio del JSON.
 
-    def __init__(self, geo, elegido, ver_conflictos, isla, carril):
-        super().__init__(geo, elegido if isla is None else "", ver_conflictos)
+    `pieza` es el índice de la isla o el separador elegido y `libres` el número de islas que no son
+    el separador de un acceso. Un controlador con "zona" es la superficie de
+    una isla, que también se puede arrastrar.
+    """
+
+    def __init__(self, geo, elegido, ver_conflictos, sel, pieza, libres):
+        que = sel[0]
+        super().__init__(geo, elegido if que != "isla" else "", ver_conflictos)
         g = geo.accesos[elegido]
-        if carril and isla is None:
-            lista = g.carriles if carril[0] == "in" else g.salidas
-            if carril[1] < len(lista):
-                d, w = lista[carril[1]]
-                zona = gr.esquinas_rectangulo(g, g.detencion, g.lejos, d - w / 2, d + w / 2)
-                self._linea([*zona, zona[0]], "#ffc20e", 0.35)
+        if que == "carril":
+            d, w = (g.carriles if sel[2] == "in" else g.salidas)[sel[3]]
+            self._resaltar(gr.esquinas_rectangulo(g, g.detencion, g.lejos, d - w / 2, d + w / 2))
+        elif que == "cebra" and g.cebra_ini is not None:
+            ini, fin = gr.extremos_cebra(g, geo.inter.accesos[elegido].cebra)
+            self._resaltar(gr.esquinas_rectangulo(g, g.cebra_ini, g.cebra_fin, ini, fin))
         self.controles = []
-        for i, x in enumerate(geo.inter.islas):
-            self._control("isla", (x.x, x.y), f"{x.nombre}: arrastre para mover", i)
-            if i == isla:
-                for k, v in enumerate(x.vertices):
-                    self._control("vertice", v, f"Vértice {k + 1}: {v[0]:.2f}, {v[1]:.2f}",
-                                  100 * i + k)
-        if isla is None:
+        for i, x in enumerate(geo.islas):
+            k = i if i < libres else SEPARADOR + TODOS_LOS_ACCESOS.index(x.acceso)
+            if k == pieza:
+                self._resaltar(x.vertices)
+            zona = [[round(a, 2), round(-b, 2)] for a, b in np.array(x.vertices).tolist()]
+            self._control("isla", (x.x, x.y), _donde(x), k)
+            self.controles[-1]["zona"] = zona
+            if k == pieza:
+                self._controles_de_isla(geo, x, k)
+        if que in ("acceso", "carril", "cebra"):
             self._controles_de_acceso(geo, elegido)
         self.radio = max(min(x.lejos + 6, x.detencion + 36) for x in geo.accesos.values())
+
+    def _resaltar(self, puntos) -> None:
+        puntos = list(puntos)
+        self._linea([*puntos, puntos[0]], "#ffc20e", 0.35)
+
+    def _controles_de_isla(self, geo, x, k) -> None:
+        if x.forma == "polygon":
+            for j, v in enumerate(x.vertices):
+                self._control("vertice", v, f"Vértice {j + 1}: {v[0]:.2f}, {v[1]:.2f}", 100 * k + j)
+            return
+        g = geo.accesos.get(x.acceso)
+        u, r = (g.u, g.r) if g else np.eye(2)
+        a = math.radians(x.rotacion)
+        u, r = u * math.cos(a) + r * math.sin(a), r * math.cos(a) - u * math.sin(a)
+        c = np.array([x.x, x.y])
+        if x.forma == "circle":
+            self._control("ancho_isla", c + r * x.radio, f"Radio: {x.radio:.2f} m", k)
+            return
+        self._control("largo_isla", c + u * x.largo / 2, f"Longitud: {x.largo:.2f} m", k)
+        self._control("ancho_isla", c + r * x.ancho / 2, f"Ancho: {x.ancho:.2f} m", k)
+        self._control("giro_isla", c + u * (x.largo / 2 + 2.5), f"Ángulo: {x.rotacion:.0f}°", k)
 
     def _controles_de_acceso(self, geo, a) -> None:
         g, acc = geo.accesos[a], geo.inter.accesos[a]
@@ -497,7 +708,7 @@ class EscenaCompleja(Escena):
                               f"{c.ayuda} ({NOMBRE_TIPO[g.tipos[c.indice]]})", c.indice)
             elif c.tipo == "cebra":
                 self._control("cebra", (c.x, c.y) + g.r * g.borde_salida / 4, c.ayuda)
-            elif c.tipo != "salida" and (c.tipo != "separador" or acc.separador):
+            elif c.tipo not in ("salida", "separador"):
                 self._control(c.tipo, (c.x, c.y), c.ayuda, c.indice)
         for i, (d, w) in enumerate(g.salidas):
             tipo = NOMBRE_TIPO[g.tipos_salida[i]]
@@ -512,6 +723,12 @@ class EscenaCompleja(Escena):
     def _control(self, tipo, p, ayuda, indice=0) -> None:
         self.controles.append({"tipo": tipo, "indice": indice, "x": round(float(p[0]), 3),
                                "y": round(-float(p[1]), 3), "ayuda": ayuda})
+
+
+def _donde(isla) -> str:
+    if not isla.acceso:
+        return f"{isla.nombre}: {isla.x:.2f}, {isla.y:.2f}"
+    return f"{isla.nombre}: a {isla.estacion:.2f} m del cruce y {isla.lateral:.2f} m del eje"
 
 
 def _medida(v: float, paso: float, minimo: float, maximo: float) -> float:
