@@ -22,6 +22,53 @@ Ese archivo contiene toda la aplicación. No necesita servidor, línea de comand
 datos no salen del equipo. Lo que edite queda guardado en ese navegador; para conservar una copia use
 **Archivo > Guardar archivo**.
 
+### Intersección compleja (editor geométrico)
+
+El botón **Intersección compleja** de la barra superior abre el editor geométrico. El modo anterior
+sigue igual en **Intersección sencilla**.
+
+![Editor geométrico](docs/img/aceptacion_1a1/04_refugio.png)
+
+- De 2 a 8 accesos (6 por omisión) en cualquier ángulo, carriles mixtos, BRT (rojo) y bici (azul), cebras, islas, separadores y
+  refugios, que se editan sobre el dibujo o con números.
+- El proyecto es un JSON y es la única fuente de verdad. El SVG, los conflictos X y M, el diagnóstico,
+  las fases, el ciclo y los verdes se obtienen de él.
+- Se guarda y se abre como archivo `.json`, y se exporta a PDF y Excel con la tabla de conflictos por
+  movimiento y tipo de usuario.
+
+Forma general del archivo:
+
+```json
+{
+  "project": {"name": "Mi cruce", "version": "2.0"},
+  "intersections": [{
+    "id": "I1", "type": "orthogonal", "level": 0,
+    "accesses": [{
+      "id": "N", "angle_deg": 90, "length_m": 45,
+      "lanes": [{"index": 0, "direction": "in", "width_m": 3.5, "type": "brt", "movements": ["1"]}],
+      "crosswalk": {"width_m": 4.0, "length_m": 19.5},
+      "splitter_island": {"enabled": true, "length_m": 8.0, "width_m": 2.0},
+      "volumes": {"brt": {"1": {"buses": 30, "phf": 1}}}
+    }],
+    "islands": [{"id": "IS1", "kind": "refuge", "shape": "ogive", "access": "N",
+                 "station_m": 5.0, "lateral_m": 0.0, "length_m": 8.0, "width_m": 2.0}],
+    "conflicts": []
+  }],
+  "connections": []
+}
+```
+
+`conflicts` es un resultado: se escribe al guardar y se recalcula al abrir. El detalle está en el
+[esquema JSON 2.0](docs/esquema_json_v2.md), las [reglas de X y M](docs/reglas_conflictos_v2.md) y la
+[prueba de aceptación](docs/prueba_aceptacion_1a2.md).
+
+### Respaldo
+
+[`web/v1/hasic.html`](web/v1/hasic.html) es la versión 0.3.0, anterior al editor. También abre con doble
+clic y sin conexión.
+
+### Código fuente de la página
+
 El archivo `web/index.html` es el código fuente de la página y no abre con doble clic, porque los
 navegadores no permiten cargar así sus demás archivos.
 
@@ -66,6 +113,8 @@ hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xls
 | `src/hasic/gui/` | Interfaz gráfica |
 | `src/hasic/web/` | Lo que la versión web usa de Python |
 | `web/` | Código fuente de la página y `hasic.html`, lista para abrir |
+| `web/editor/` | Editor geométrico |
+| `web/v1/` | Respaldo de la versión 0.3.0 |
 | `src/hasic/utils/` | Figuras, tablas y exportación a PDF y Excel |
 | `tests/` | Pruebas |
 | `data/` | Casos de ejemplo |
@@ -75,6 +124,9 @@ hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xls
 
 - [Manual de usuario](docs/manual_usuario.md)
 - [Documentación técnica](docs/documentacion_tecnica.md): fórmulas, fuentes y límites
+- [Esquema JSON 2.0](docs/esquema_json_v2.md)
+- [Reglas de los conflictos X y M](docs/reglas_conflictos_v2.md)
+- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md), [1A.1](docs/prueba_aceptacion_1a1.md) y [1A.2](docs/prueba_aceptacion_1a2.md)
 - [Caso de estudio](docs/caso_estudio.md)
 
 ## Base normativa

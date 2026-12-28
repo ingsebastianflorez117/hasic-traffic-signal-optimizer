@@ -14,7 +14,7 @@ from . import graficos, tablas
 
 _TITULO = PatternFill("solid", fgColor="1F4E5F")
 _FONDO = {
-    "X": "F4C7C3", "P": "FCE8B2", "—": "E6E8EB",
+    "X": "F4C7C3", "I": "F4C7C3", "M": "FCE8B2", "P": "FCE8B2", "—": "E6E8EB",
     "No cumple": "F4C7C3", "Advertencia": "FCE8B2", "Cumple": "CFE8D5",
 }
 _BORDE = Border(*(Side(style="thin", color="D9DDE2"),) * 4)
@@ -30,16 +30,23 @@ def exportar_excel(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None
     _hoja(libro, "Volúmenes", tablas.volumenes(res))
     _hoja(libro, "Peatones", tablas.peatones(res))
     _hoja(libro, "Conflictos", tablas.matriz_conflictos(res), indice="Grupo",
-          nota="X: exige fases separadas. P: permitido cediendo el paso.")
+          nota=tablas.nota_matriz(res))
+    if res.inter.complejo:
+        _hoja(libro, "Conflictos X y M", tablas.puntos_conflicto(res),
+              nota=f"X: cruce ({tablas.contar(res, 'cruce')}). "
+                   f"M: convergencia ({tablas.contar(res, 'convergencia')}).")
+        _hoja(libro, "Conflictos por usuario", tablas.conflictos_por_usuario(res))
+        _hoja(libro, "Vehículo y peatón", tablas.puntos_conflicto(res, ("peatonal", "proximidad")))
     _hoja(libro, "Entretiempos", tablas.matriz_entretiempos(res), indice="Despeja \\ Entra",
           nota="Segundos entre el fin del verde de la fila y el inicio del verde de la columna.")
     _hoja(libro, "Cálculo entretiempos", tablas.detalle_entretiempos(res, todos=True))
-    _hoja(libro, "Carriles", tablas.carriles(res))
+    nota_bici = tablas.NOTA_BICI if res.inter.complejo else None
+    _hoja(libro, "Carriles", tablas.carriles(res), nota=nota_bici)
     if ev:
         _hoja(libro, "Planeamiento", tablas.planeamiento(res, ev),
               nota=f"Ciclo total: {ev.plan.ciclo:.0f} s")
         _hoja(libro, "Grupos", tablas.grupos(res, ev))
-        _hoja(libro, "Desempeño", tablas.desempeno(res, ev))
+        _hoja(libro, "Desempeño", tablas.desempeno(res, ev), nota=nota_bici)
     _hoja(libro, "Alternativas", tablas.alternativas(res))
     _hoja(libro, "Diagnóstico", tablas.hallazgos(res.geometria + (ev.hallazgos if ev else [])))
 

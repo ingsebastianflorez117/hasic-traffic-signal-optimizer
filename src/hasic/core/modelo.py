@@ -11,10 +11,34 @@ import typing
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from pathlib import Path
 
-from .codificacion import ACCESOS, GIROS, NOMBRE_GIRO, RUMBO_ESTANDAR, codigo, destino
+from .codificacion import (
+    ACCESOS,
+    BICI,
+    BRT,
+    GIROS,
+    MIXTO,
+    NOMBRE_GIRO,
+    RUMBO_ESTANDAR,
+    TODOS_LOS_ACCESOS,
+    clase_giro,
+    codigo_flujo,
+    destino,
+    giros_de,
+)
 
 VERSION_FORMATO = 2
 PARAMETROS_RETIRADOS = ("v_entrada_peaton",)  # existían en la versión 1
+LARGO_TRAMO = 45.0  # largo dibujado de cada acceso, desde la línea de detención
+# Datos que solo usa el editor geométrico. No se escriben en los archivos del modo sencillo, para
+# que las versiones anteriores los sigan abriendo.
+SOLO_COMPLEJO = {
+    "interseccion": ("complejo",),
+    "acceso": ("salidas", "volumenes_brt", "volumenes_bici", "largo", "separador_dibujado"),
+    "carril": ("tipo",),
+    "isla": ("vertices", "clase", "nombre", "acceso", "estacion", "lateral", "radio"),
+    "parametros": ("longitud_brt", "eq_brt", "saturacion_bici", "v_entrada_bicicleta",
+                   "giro_con_bicicletas"),
+}
 TIPOS_VEHICULO = ("livianos", "buses", "camiones", "motos", "bicicletas")
 
 
@@ -44,6 +68,7 @@ class Carril:
 
     ancho: float = 3.5
     giros: list[str] = field(default_factory=lambda: ["directo"])
+    tipo: str = MIXTO
 
 
 @dataclass
@@ -73,21 +98,50 @@ class Acceso:
     ancho_linea_detencion: float = 0.5
     caras_semaforo: int = 2
     distancia_sp23: float | None = 80.0  # None: no hay señal SP-23
+    salidas: list[Carril] = field(default_factory=list)  # si está vacía: carriles_salida iguales
+    volumenes_brt: dict[str, Volumen] = field(default_factory=dict)
+    volumenes_bici: dict[str, Volumen] = field(default_factory=dict)
+    largo: float = LARGO_TRAMO
+    separador_dibujado: bool = False  # el separador se dibuja aparte, como isla
 
-    def giros_habilitados(self) -> set[str]:
-        return {g for c in self.carriles for g in c.giros}
+    def giros_habilitados(self, tipo: str | None = None) -> set[str]:
+        return {g for c in self.carriles if tipo in (None, c.tipo) for g in c.giros}
+
+    def lista_salidas(self) -> list[Carril]:
+        return self.salidas or [
+            Carril(self.ancho_carril_salida, []) for _ in range(self.carriles_salida)
+        ]
+
+    def salidas_para(self, tipo: str) -> list[int]:
+        """Carriles de salida que usa una corriente: los de su tipo o, si no hay, los mixtos."""
+        tipos = [c.tipo for c in self.lista_salidas()]
+        return [i for i, t in enumerate(tipos) if t == (tipo if tipo in tipos else MIXTO)]
+
+    def volumenes_de(self, tipo: str) -> dict[str, Volumen]:
+        return {MIXTO: self.volumenes, BRT: self.volumenes_brt, BICI: self.volumenes_bici}[tipo]
 
 
 @dataclass
 class Isla:
-    """Isla o separador adicional. Se dibuja, pero no altera las trayectorias."""
+    """Isla o separador adicional. No altera las trayectorias.
+
+    En el editor geométrico divide el cruce peatonal que la atraviesa y el diagnóstico revisa que
+    ningún vehículo la pise. Geometria calcula ahí sus vértices, salvo los de forma libre.
+    """
 
     x: float = 0.0
     y: float = 0.0
     largo: float = 4.0
     ancho: float = 2.0
     rotacion: float = 0.0
-    forma: str = "rectangular"  # o "triangular"
+    forma: str = "rectangular"  # o "triangular"; en el editor, las de esquema.FORMAS_ISLA
+    vertices: list[list[float]] = field(default_factory=list)
+    clase: str = "island"  # "island", "separator" o "refuge"
+    nombre: str = ""
+    acceso: str = ""  # si está vacío, la posición es (x, y)
+    estacion: float | None = None  # m del centro al borde del cruce; None: la usual
+    lateral: float = 0.0  # m al eje del acceso, positivo hacia la entrada
+    radio: float = 0.0  # del círculo o de las esquinas
 
 
 @dataclass
@@ -138,6 +192,12 @@ class Parametros:
     giro_con_peatones: bool = True
     fase_peatonal_exclusiva: bool = False
     max_fases: int = 5
+    # Carriles BRT y bici del editor geométrico
+    longitud_brt: float = 27.0  # biarticulado
+    eq_brt: float = 4.5  # longitud_brt / 6 m por automóvil en cola
+    saturacion_bici: float = 2000.0  # bicicletas por hora de verde y carril (FHWA-RD-98-108)
+    v_entrada_bicicleta: float = 5.0  # m/s, RILSA 2.5.3
+    giro_con_bicicletas: bool = True  # la derecha cede el paso a la bicicleta que sigue derecho
 
 
 @dataclass
@@ -165,14 +225,15 @@ class Interseccion:
     parametros: Parametros = field(default_factory=Parametros)
     plan_existente: list[FaseManual] = field(default_factory=list)
     version: int = VERSION_FORMATO
+    complejo: bool = False  # viene del editor geométrico
 
     def movimientos(self) -> list[tuple[str, str]]:
         """Pares (acceso, giro) que tienen al menos un carril."""
         return [
             (a, g)
-            for a in ACCESOS
+            for a in TODOS_LOS_ACCESOS
             if a in self.accesos
-            for g in GIROS
+            for g in giros_de(a)
             if g in self.accesos[a].giros_habilitados()
         ]
 
@@ -182,7 +243,7 @@ class Interseccion:
         if len(self.accesos) < 2:
             errores.append("Se necesitan al menos dos accesos.")
         for a, acc in self.accesos.items():
-            if a not in ACCESOS:
+            if a not in (TODOS_LOS_ACCESOS if self.complejo else ACCESOS):
                 errores.append(f"Acceso desconocido: {a}.")
                 continue
             if not acc.carriles and acc.carriles_salida < 1:
@@ -197,24 +258,27 @@ class Interseccion:
                 if not c.giros:
                     errores.append(f"Acceso {a}, carril {i}: no tiene ningún movimiento.")
             for g in acc.giros_habilitados():
-                if g not in GIROS:
+                if g not in (giros_de(a) if self.complejo else GIROS):
                     errores.append(f"Acceso {a}: movimiento desconocido '{g}'.")
                     continue
                 d = destino(a, g)
-                if d not in self.accesos or self.accesos[d].carriles_salida < 1:
-                    errores.append(
-                        f"Movimiento {codigo(a, g)} ({NOMBRE_GIRO[g].lower()} desde {a}): "
-                        f"no hay carril de salida por {d}."
-                    )
-            for g, v in acc.volumenes.items():
+                for t in dict.fromkeys(c.tipo for c in acc.carriles if g in c.giros):
+                    if d not in self.accesos or not self.accesos[d].salidas_para(t):
+                        errores.append(
+                            f"Movimiento {codigo_flujo(a, g, t)} ({NOMBRE_GIRO[clase_giro(a, g)].lower()} "
+                            f"desde {a}): no hay carril de salida por {d}."
+                        )
+            todos = [(g, t, v) for t in (MIXTO, BRT, BICI) for g, v in acc.volumenes_de(t).items()]
+            for g, t, v in todos:
                 if any(getattr(v, t) < 0 for t in TIPOS_VEHICULO):
                     errores.append(f"Acceso {a}: hay volúmenes negativos.")
-                if v.total > 0 and g not in acc.giros_habilitados():
+                # En el editor geométrico esa demanda queda como hallazgo del diagnóstico.
+                if not self.complejo and v.total > 0 and g not in acc.giros_habilitados():
                     errores.append(
-                        f"Movimiento {codigo(a, g)}: tiene volumen pero ningún carril lo permite."
+                        f"Movimiento {codigo_flujo(a, g, t)}: tiene volumen pero ningún carril lo permite."
                     )
                 if not 0 < v.fhp <= 1:
-                    errores.append(f"Movimiento {codigo(a, g)}: el FHP debe estar entre 0 y 1.")
+                    errores.append(f"Movimiento {codigo_flujo(a, g, t)}: el FHP debe estar entre 0 y 1.")
         rumbos = sorted(acc.rumbo % 360 for acc in self.accesos.values())
         for r1, r2 in zip(rumbos, rumbos[1:] + [r + 360 for r in rumbos[:1]]):
             if len(rumbos) > 1 and r2 - r1 < 30:
@@ -226,7 +290,18 @@ class Interseccion:
 
     # --- JSON -----------------------------------------------------------------
     def a_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if not self.complejo:
+            partes = {
+                "interseccion": [d], "acceso": d["accesos"].values(), "isla": d["islas"],
+                "carril": [c for a in d["accesos"].values() for c in a["carriles"]],
+                "parametros": [d["parametros"]],
+            }
+            for parte, lista in partes.items():
+                for x in lista:
+                    for clave in SOLO_COMPLEJO[parte]:
+                        del x[clave]
+        return d
 
     @classmethod
     def de_dict(cls, datos: dict) -> Interseccion:

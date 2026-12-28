@@ -1,0 +1,669 @@
+{
+ "navegador": "Chromium 159.0.8154.112",
+ "base": {
+  "X": 84,
+  "M": 12,
+  "ciclo": 190,
+  "fases": 6,
+  "saturacion": "0.87",
+  "incumplimientos": 5,
+  "planeamiento": {
+   "columnas": [
+    "Fase",
+    "Grupos con verde",
+    "y crítico",
+    "Verde (s)",
+    "Amarillo (s)",
+    "Todo rojo (s)",
+    "Rojo (s)",
+    "Duración (s)"
+   ],
+   "filas": [
+    [
+     "1",
+     "1-5-9(1), 1 bici",
+     "0.161",
+     "36",
+     "3",
+     "1",
+     "151",
+     "40"
+    ],
+    [
+     "2",
+     "4-8-9(4), 4 bici",
+     "0.111",
+     "25",
+     "3",
+     "4",
+     "162",
+     "32"
+    ],
+    [
+     "3",
+     "1 BRT, 2 BRT, 2 bici, 23, 24",
+     "0.082",
+     "18",
+     "3",
+     "3",
+     "169",
+     "24"
+    ],
+    [
+     "4",
+     "2-6-9(2), 2 bici, 23, 24",
+     "0.161",
+     "36",
+     "3",
+     "4",
+     "151",
+     "43"
+    ],
+    [
+     "5",
+     "3 BRT, 3 bici, 4 BRT, 21, 22",
+     "0.065",
+     "15",
+     "3",
+     "3",
+     "172",
+     "21"
+    ],
+    [
+     "6",
+     "3-7-9(3), 3 bici, 21, 22",
+     "0.119",
+     "26",
+     "3",
+     "1",
+     "161",
+     "30"
+    ]
+   ],
+   "indice": null
+  },
+  "por_usuario": {
+   "columnas": [
+    "Usuarios",
+    "Cruces X",
+    "Convergencias M",
+    "Proximidad",
+    "Con peatones"
+   ],
+   "filas": [
+    [
+     "vehicle y vehicle",
+     "20",
+     "12",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y brt",
+     "24",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y bici",
+     "24",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y ped",
+     "0",
+     "0",
+     "0",
+     "24"
+    ],
+    [
+     "brt y brt",
+     "4",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "brt y bici",
+     "8",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "brt y ped",
+     "0",
+     "0",
+     "0",
+     "8"
+    ],
+    [
+     "bici y bici",
+     "4",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "bici y ped",
+     "0",
+     "0",
+     "0",
+     "8"
+    ]
+   ],
+   "indice": null
+  },
+  "hallazgos": [
+   "No cumple | Acceso Norte | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Acceso Sur | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Acceso Oeste | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Acceso Este | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Parámetros | Velocidad de despeje, giros cerrados | Se usa 7 m/s; máximo 5. | Manual de Señalización Vial de Colombia 2024, 4.4.4",
+   "Advertencia | Acceso Norte | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Sur | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Oeste | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Este | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Norte | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Sur | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Oeste | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Este | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Plan | Duración del ciclo | 190 s; se recomienda entre 60 y 120 s. Por encima de 150 s se requiere el análisis de un profesional idóneo y la validación de la Autoridad de Tránsito. | Manual de Señalización Vial de Colombia 2024, 4.8.6",
+   "Advertencia | Fase 1 | Derecha junto con bicicletas | 1-5-9(1) cruza la senda de 1 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 2 | Derecha junto con bicicletas | 4-8-9(4) cruza la senda de 4 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 4 | Derecha junto con bicicletas | 2-6-9(2) cruza la senda de 2 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 4 | Izquierda junto con peatones | 2-6-9(2) gira sobre la cebra 23 durante el verde peatonal. El Manual describe la fase combinada solo para el giro a la derecha. | Manual de Señalización Vial de Colombia 2024, 4.6.8.1",
+   "Advertencia | Fase 6 | Derecha junto con bicicletas | 3-7-9(3) cruza la senda de 3 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 6 | Izquierda junto con peatones | 3-7-9(3) gira sobre la cebra 21 durante el verde peatonal. El Manual describe la fase combinada solo para el giro a la derecha. | Manual de Señalización Vial de Colombia 2024, 4.6.8.1",
+   "Advertencia | Carril N2 | Longitud de cola | La cola llega a 65 m y el acceso mide 45 m. | ",
+   "Advertencia | Carril S2 | Longitud de cola | La cola llega a 66 m y el acceso mide 45 m. | ",
+   "Advertencia | Carril O2 | Longitud de cola | La cola llega a 52 m y el acceso mide 45 m. | ",
+   "Advertencia | Carril E2 | Longitud de cola | La cola llega a 49 m y el acceso mide 45 m. | ",
+   "Cumple | Acceso Norte | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Norte | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Norte | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Norte | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Norte | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Sur | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Sur | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Sur | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Sur | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Sur | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Oeste | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Oeste | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Oeste | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Oeste | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Oeste | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Este | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Este | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Este | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Este | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Este | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Norte | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Plan | Seguridad del plan | Todos los pares en conflicto respetan su entretiempo y los verdes mínimos. | Manual de Señalización Vial de Colombia 2024, 4.4.4"
+  ]
+ },
+ "brt_a_mixto": {
+  "X": 82,
+  "M": 14,
+  "ciclo": 160,
+  "fases": 6,
+  "saturacion": "0.85",
+  "incumplimientos": 7,
+  "planeamiento": {
+   "columnas": [
+    "Fase",
+    "Grupos con verde",
+    "y crítico",
+    "Verde (s)",
+    "Amarillo (s)",
+    "Todo rojo (s)",
+    "Rojo (s)",
+    "Duración (s)"
+   ],
+   "filas": [
+    [
+     "1",
+     "1-5-9(1), 1 bici, 23, 24",
+     "0.122",
+     "24",
+     "3",
+     "4",
+     "133",
+     "31"
+    ],
+    [
+     "2",
+     "3 BRT, 3 bici, 4 BRT, 4 bici, 21, 22",
+     "0.067",
+     "13",
+     "3",
+     "3",
+     "144",
+     "19"
+    ],
+    [
+     "3",
+     "4-8-9(4), 4 bici, 21, 22",
+     "0.111",
+     "21",
+     "3",
+     "1",
+     "136",
+     "25"
+    ],
+    [
+     "4",
+     "2-6-9(2), 2 bici",
+     "0.161",
+     "31",
+     "3",
+     "1",
+     "126",
+     "35"
+    ],
+    [
+     "5",
+     "3-7-9(3)",
+     "0.119",
+     "23",
+     "3",
+     "3",
+     "134",
+     "29"
+    ],
+    [
+     "6",
+     "1 bici, 2 BRT, 23, 24",
+     "0.082",
+     "16",
+     "3",
+     "2",
+     "141",
+     "21"
+    ]
+   ],
+   "indice": null
+  },
+  "por_usuario": {
+   "columnas": [
+    "Usuarios",
+    "Cruces X",
+    "Convergencias M",
+    "Proximidad",
+    "Con peatones"
+   ],
+   "filas": [
+    [
+     "vehicle y vehicle",
+     "24",
+     "14",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y brt",
+     "20",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y bici",
+     "26",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y ped",
+     "0",
+     "0",
+     "0",
+     "26"
+    ],
+    [
+     "brt y brt",
+     "2",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "brt y bici",
+     "6",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "brt y ped",
+     "0",
+     "0",
+     "0",
+     "6"
+    ],
+    [
+     "bici y bici",
+     "4",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "bici y ped",
+     "0",
+     "0",
+     "0",
+     "8"
+    ]
+   ],
+   "indice": null
+  },
+  "hallazgos": [
+   "No cumple | Acceso Norte | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Acceso Norte | Asignación de carriles | Hay trayectorias que se cruzan dentro del mismo acceso; revise los giros por carril. | ",
+   "No cumple | Acceso Norte | Carriles de salida | El movimiento 1 entra por 2 carriles y la salida tiene 1. | ",
+   "No cumple | Acceso Sur | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Acceso Oeste | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Acceso Este | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Parámetros | Velocidad de despeje, giros cerrados | Se usa 7 m/s; máximo 5. | Manual de Señalización Vial de Colombia 2024, 4.4.4",
+   "Advertencia | Acceso Norte | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Sur | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Oeste | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Este | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Norte | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Sur | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Oeste | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Este | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Norte | Demanda en carril mixto | Los 30 por hora del movimiento 1 BRT circulan por los carriles mixtos, porque no hay carril BRT para ese movimiento. | ",
+   "Advertencia | Plan | Duración del ciclo | 160 s; se recomienda entre 60 y 120 s. Por encima de 150 s se requiere el análisis de un profesional idóneo y la validación de la Autoridad de Tránsito. | Manual de Señalización Vial de Colombia 2024, 4.8.6",
+   "Advertencia | Fase 1 | Derecha junto con bicicletas | 1-5-9(1) cruza la senda de 1 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 1 | Izquierda junto con peatones | 1-5-9(1) gira sobre la cebra 24 durante el verde peatonal. El Manual describe la fase combinada solo para el giro a la derecha. | Manual de Señalización Vial de Colombia 2024, 4.6.8.1",
+   "Advertencia | Fase 3 | Derecha junto con bicicletas | 4-8-9(4) cruza la senda de 4 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 3 | Izquierda junto con peatones | 4-8-9(4) gira sobre la cebra 22 durante el verde peatonal. El Manual describe la fase combinada solo para el giro a la derecha. | Manual de Señalización Vial de Colombia 2024, 4.6.8.1",
+   "Advertencia | Fase 4 | Derecha junto con bicicletas | 2-6-9(2) cruza la senda de 2 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Carril N1 | Longitud de cola | La cola llega a 45 m y el acceso mide 45 m. | ",
+   "Advertencia | Carril S2 | Longitud de cola | La cola llega a 55 m y el acceso mide 45 m. | ",
+   "Cumple | Acceso Norte | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Norte | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Norte | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Norte | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Norte | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Sur | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Sur | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Sur | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Sur | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Sur | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Oeste | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Oeste | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Oeste | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Oeste | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Oeste | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Este | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Este | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Este | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Este | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Este | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Norte | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Plan | Seguridad del plan | Todos los pares en conflicto respetan su entretiempo y los verdes mínimos. | Manual de Señalización Vial de Colombia 2024, 4.4.4"
+  ]
+ },
+ "angulo_75": {
+  "X": 82,
+  "M": 12,
+  "ciclo": 185,
+  "fases": 6,
+  "saturacion": "0.86",
+  "incumplimientos": 5,
+  "planeamiento": {
+   "columnas": [
+    "Fase",
+    "Grupos con verde",
+    "y crítico",
+    "Verde (s)",
+    "Amarillo (s)",
+    "Todo rojo (s)",
+    "Rojo (s)",
+    "Duración (s)"
+   ],
+   "filas": [
+    [
+     "1",
+     "1-5-9(1), 1 bici, 23, 24",
+     "0.16",
+     "35",
+     "3",
+     "1",
+     "147",
+     "39"
+    ],
+    [
+     "2",
+     "4-8-9(4), 4 bici",
+     "0.112",
+     "24",
+     "3",
+     "1",
+     "158",
+     "28"
+    ],
+    [
+     "3",
+     "2-6-9(2), 2 bici",
+     "0.161",
+     "35",
+     "3",
+     "4",
+     "147",
+     "42"
+    ],
+    [
+     "4",
+     "3-7-9(3), 3 bici, 21, 22",
+     "0.119",
+     "26",
+     "3",
+     "1",
+     "156",
+     "30"
+    ],
+    [
+     "5",
+     "3 BRT, 3 bici, 4 BRT, 21, 22",
+     "0.065",
+     "14",
+     "3",
+     "6",
+     "168",
+     "23"
+    ],
+    [
+     "6",
+     "1 BRT, 1 bici, 2 BRT, 23, 24",
+     "0.082",
+     "18",
+     "3",
+     "2",
+     "164",
+     "23"
+    ]
+   ],
+   "indice": null
+  },
+  "por_usuario": {
+   "columnas": [
+    "Usuarios",
+    "Cruces X",
+    "Convergencias M",
+    "Proximidad",
+    "Con peatones"
+   ],
+   "filas": [
+    [
+     "vehicle y vehicle",
+     "18",
+     "12",
+     "1",
+     "0"
+    ],
+    [
+     "vehicle y brt",
+     "24",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y bici",
+     "24",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y ped",
+     "0",
+     "0",
+     "0",
+     "24"
+    ],
+    [
+     "brt y brt",
+     "4",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "brt y bici",
+     "8",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "brt y ped",
+     "0",
+     "0",
+     "0",
+     "8"
+    ],
+    [
+     "bici y bici",
+     "4",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "bici y ped",
+     "0",
+     "0",
+     "0",
+     "8"
+    ]
+   ],
+   "indice": null
+  },
+  "hallazgos": [
+   "No cumple | Acceso Norte | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Acceso Sur | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Acceso Oeste | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Acceso Este | Ancho de cebra | 1.20 m; mínimo 2.00 m para 300 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1 y tabla 6-2",
+   "No cumple | Parámetros | Velocidad de despeje, giros cerrados | Se usa 7 m/s; máximo 5. | Manual de Señalización Vial de Colombia 2024, 4.4.4",
+   "Advertencia | Acceso Norte | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Sur | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Oeste | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Este | Línea de detención a borde de la vía que cruza | 4.40 m; entre 7 y 12 m, nunca más de 15 m. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Advertencia | Acceso Norte | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Sur | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Oeste | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Acceso Este | Semáforo para ciclistas | El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de tres módulos si recibe indicaciones distintas a las de los demás usuarios. | Manual de Señalización Vial de Colombia 2024, 4.6.10 y 6.2.6",
+   "Advertencia | Plan | Duración del ciclo | 185 s; se recomienda entre 60 y 120 s. Por encima de 150 s se requiere el análisis de un profesional idóneo y la validación de la Autoridad de Tránsito. | Manual de Señalización Vial de Colombia 2024, 4.8.6",
+   "Advertencia | Fase 1 | Derecha junto con bicicletas | 1-5-9(1) cruza la senda de 1 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 1 | Izquierda junto con peatones | 1-5-9(1) gira sobre la cebra 24 durante el verde peatonal. El Manual describe la fase combinada solo para el giro a la derecha. | Manual de Señalización Vial de Colombia 2024, 4.6.8.1",
+   "Advertencia | Fase 2 | Derecha junto con bicicletas | 4-8-9(4) cruza la senda de 4 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 3 | Derecha junto con bicicletas | 2-6-9(2) cruza la senda de 2 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 4 | Derecha junto con bicicletas | 3-7-9(3) cruza la senda de 3 bici y le cede el paso. El Manual pide demarcar esa senda en color. | Manual de Señalización Vial de Colombia 2024, 6.2.5.4",
+   "Advertencia | Fase 4 | Izquierda junto con peatones | 3-7-9(3) gira sobre la cebra 21 durante el verde peatonal. El Manual describe la fase combinada solo para el giro a la derecha. | Manual de Señalización Vial de Colombia 2024, 4.6.8.1",
+   "Advertencia | Carril N2 | Longitud de cola | La cola llega a 64 m y el acceso mide 45 m. | ",
+   "Advertencia | Carril S2 | Longitud de cola | La cola llega a 64 m y el acceso mide 45 m. | ",
+   "Advertencia | Carril O2 | Longitud de cola | La cola llega a 50 m y el acceso mide 45 m. | ",
+   "Advertencia | Carril E2 | Longitud de cola | La cola llega a 47 m y el acceso mide 45 m. | ",
+   "Cumple | Acceso Norte | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Norte | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Norte | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Norte | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Norte | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Sur | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Sur | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Sur | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Sur | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Sur | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Oeste | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Oeste | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Oeste | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Oeste | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Oeste | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Este | Caras de semáforo | Tiene 2; mínimo 2 para 1 carril. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Este | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Este | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Este | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Este | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Norte | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Oeste | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril Bicicleta | 1.50 m (entrada); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Este | Ancho de carril Bicicleta | 1.50 m (salida); se recomiendan 1.20 m o más. | FHWA-RD-98-108, capítulo 3 (el Manual 2024 no fija este valor)",
+   "Cumple | Plan | Seguridad del plan | Todos los pares en conflicto respetan su entretiempo y los verdes mínimos. | Manual de Señalización Vial de Colombia 2024, 4.4.4"
+  ]
+ },
+ "recarga_identica": true,
+ "v1": "Alternativa 1 (recomendado) Alternativa 2 Alternativa 3 Alternativa 4 Alternativa 5 Plan existente Ciclo 70 s Fases 4 Saturación 0.76 Demora 35 s/veh Nivel C Incumplimientos 4",
+ "errores": [],
+ "solicitudes_de_red": []
+}

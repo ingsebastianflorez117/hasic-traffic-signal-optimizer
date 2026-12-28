@@ -3,7 +3,8 @@ importScripts('python/pyodide.js');
 
 const BASE = self.HASIC_BASE ?? new URL('python/', self.location).href;
 const SITIO = '/lib/python3.13/site-packages/';
-let py, sesion, tamanos;
+let py, tamanos;
+const sesiones = {};  // una por modo: simple y complejo
 const cargados = {};  // grupo -> promesa
 
 async function traer(nombre, avisar) {
@@ -75,7 +76,7 @@ const asegurar = grupo => cargados[grupo] ??= instalar(grupo).catch(e => {
   throw e;
 });
 
-async function iniciar(documento) {
+async function iniciar(modo, documento) {
   tamanos = leerJson(await traer('tamanos.json'));
   const propios = Object.entries(tamanos)
     .filter(([n]) => /^(biblioteca|calculo|hasic)\.json$|^modulos\/numpy|asm\.wasm$/.test(n));
@@ -93,14 +94,24 @@ import sys
 from hasic.web import tabla
 sys.modules["pandas"] = tabla  # ver hasic/web/tabla.py
 from hasic.web.sesion import Sesion
+from hasic.web.sesion_compleja import SesionCompleja
 `);
-  const Sesion = py.globals.get('Sesion');
-  try {
-    sesion = Sesion(documento || ejemplos.interseccion_tipo);
-  } catch {  // lo guardado en este navegador ya no se puede leer
-    sesion = Sesion(ejemplos.interseccion_tipo);
+  self.ejemplos = ejemplos;
+  return {ejemplos, estado: entrar(modo, documento)};
+}
+
+// Abre un modo. Cada uno conserva su documento y su historial al pasar al otro.
+const INICIAL = {simple: ['Sesion', 'interseccion_tipo'], complejo: ['SesionCompleja', 'cruce_carriles_separados']};
+function entrar(modo, documento) {
+  if (!sesiones[modo]) {
+    const [clase, ejemplo] = INICIAL[modo], Clase = py.globals.get(clase);
+    try {
+      sesiones[modo] = Clase(documento || self.ejemplos[ejemplo]);
+    } catch {  // lo guardado en este navegador ya no se puede leer
+      sesiones[modo] = Clase(self.ejemplos[ejemplo]);
+    }
   }
-  return {ejemplos, estado: sesion.estado()};
+  return sesiones[modo].estado();
 }
 
 const motivo = e => {
@@ -110,7 +121,7 @@ const motivo = e => {
 
 // Los mensajes se atienden de a uno y en orden.
 let cola = Promise.resolve();
-onmessage = ({data: {id, metodo, args}}) => {
+onmessage = ({data: {id, metodo, args, modo}}) => {
   if (metodo === 'preparar') {  // adelanta las descargas sin detener la edición
     asegurar('figuras').then(() => asegurar('informes')).catch(() => {}).then(() => postMessage({id}));
     return;
@@ -119,10 +130,11 @@ onmessage = ({data: {id, metodo, args}}) => {
     try {
       let valor;
       if (metodo === 'iniciar') valor = await iniciar(...args);
+      else if (metodo === 'entrar') valor = entrar(...args);
       else {
         if (metodo === 'figura' || metodo === 'exportar') await asegurar('figuras');
         if (metodo === 'exportar') await asegurar('informes');
-        valor = sesion[metodo](...args);
+        valor = sesiones[modo][metodo](...args);
         if (valor?.toJs) { const p = valor; valor = p.toJs(); p.destroy(); }
       }
       postMessage({id, valor});

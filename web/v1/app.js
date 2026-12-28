@@ -1,0 +1,675 @@
+'use strict';
+// Página de HASIC. Aquí solo hay interfaz: los datos y el cálculo están en Python (trabajador.js).
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const CLAVE = 'hasic.documento';
+const recordar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+const recordado = k => { try { return localStorage.getItem(k); } catch { return null; } };
+
+let est = null;        // último estado que envió Python
+let res = null;        // últimos resultados
+let plan = 0;          // plan elegido
+let ejemplos = {};
+let descargas = null;
+let tab = {datos: 'Acceso', resultados: 'Dibujo'};
+
+// --- comunicación con Python ----------------------------------------------------------
+let trabajador;
+try {
+  trabajador = typeof crearTrabajador === 'function' ? crearTrabajador() : new Worker('trabajador.js');
+} catch (e) {
+  $('carga-texto').textContent = location.protocol === 'file:'
+    ? 'Este archivo necesita un servidor web. Para abrir HASIC con doble clic use el archivo hasic.html.'
+    : 'Este navegador no permite iniciar el motor de cálculo.';
+  throw e;
+}
+const espera = new Map();
+let numero = 0;
+function pedir(metodo, ...args) {
+  return new Promise((ok, mal) => {
+    espera.set(++numero, {ok, mal});
+    trabajador.postMessage({id: numero, metodo, args});
+  });
+}
+trabajador.onmessage = ({data}) => {
+  if (data.avance !== undefined) {
+    $('carga-barra').value = data.avance;
+    $('carga-texto').textContent = data.avance < 1
+      ? `${typeof crearTrabajador === 'function' ? 'Cargando' : 'Descargando'} el motor de cálculo: ${Math.round(data.avance * data.mb)} de ${Math.round(data.mb)} MB. La primera vez tarda más.`
+      : 'Iniciando el motor de cálculo…';
+    return;
+  }
+  const p = espera.get(data.id);
+  espera.delete(data.id);
+  if ('error' in data) p.mal(Object.assign(new Error(data.error), {detalle: data.detalle}));
+  else p.ok(data.valor);
+};
+trabajador.onerror = () => {
+  $('carga-texto').textContent = 'No se pudo iniciar el motor de cálculo. Recargue la página; si se repite, use una versión reciente de Edge, Chrome o Firefox.';
+};
+
+let relojNota;
+function nota(texto, ms = 5000) {
+  $('nota').textContent = texto;
+  $('nota').hidden = false;
+  clearTimeout(relojNota);
+  relojNota = setTimeout(() => { $('nota').hidden = true; }, ms);
+}
+
+// Pide un cambio a Python y muestra el estado que devuelve.
+async function cambiar(metodo, ...args) {
+  try {
+    recibir(JSON.parse(await pedir(metodo, ...args)));
+    return true;
+  } catch (e) {
+    nota(e.message);
+    if (est) recibir(JSON.parse(await pedir('estado')));
+    return false;
+  }
+}
+const fijar = (...cambios) => cambiar('fijar', JSON.stringify(cambios));
+
+let previo = '';
+function recibir(nuevo) {
+  est = nuevo;
+  const doc = JSON.stringify(est.inter);
+  $('b-deshacer').disabled = !est.deshacer;
+  $('b-rehacer').disabled = !est.rehacer;
+  pintarPlano();
+  pintarPanel();
+  if (doc !== previo) {
+    previo = doc;
+    recordar(CLAVE, doc);
+    programarCalculo();
+  }
+}
+
+// --- cálculo ----------------------------------------------------------------------------
+let relojCalculo, version = 0;
+function programarCalculo() {
+  version++;
+  $('resumen').classList.add('viejo');
+  $('pagina').classList.add('viejo');
+  clearTimeout(relojCalculo);
+  relojCalculo = setTimeout(calcular, 400);
+}
+async function calcular() {
+  clearTimeout(relojCalculo);
+  const v = version, nombre = res?.planes[plan]?.nombre;
+  try {
+    const r = JSON.parse(await pedir('calcular'));
+    if (v !== version) return;
+    res = r;
+  } catch (e) { res = {error: e.message, planes: []}; }
+  plan = Math.max(0, res.planes.findIndex(p => p.nombre === nombre));
+  $('b-pdf').disabled = $('b-xlsx').disabled = !!res.error;
+  $('resumen').classList.remove('viejo');
+  $('pagina').classList.remove('viejo');
+  olvidarFiguras();
+  pintarResumen();
+  pintarPagina();
+}
+
+function pintarResumen() {
+  const p = res.planes[plan];
+  if (!p) {
+    $('resumen').innerHTML = `<p class="mal">${esc(res.error || 'Ninguna secuencia cumple los mínimos. Revise los movimientos y el máximo de fases.')}</p>`;
+    return;
+  }
+  const dato = (n, v, mal) => `<div><dt>${n}</dt><dd${mal ? ' class="mal"' : ''}>${esc(v)}</dd></div>`;
+  $('resumen').innerHTML = `<select id="plan" class="plan" aria-label="Plan">${res.planes.map((x, i) =>
+    `<option value="${i}"${i === plan ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select><dl>` +
+    dato('Ciclo', `${p.ciclo} s`) + dato('Fases', p.fases) + dato('Saturación', p.saturacion, p.saturacion > 1) +
+    dato('Demora', `${p.demora} s/veh`) + dato('Nivel', p.nivel, p.malo) +
+    dato('Incumplimientos', p.incumple, p.incumple) + '</dl>' +
+    (res.aviso ? `<p class="mal">${esc(res.aviso)}</p>` : '');
+  $('plan').onchange = e => { plan = +e.target.value; pintarResumen(); pintarPagina(); };
+}
+
+// --- páginas de resultados ------------------------------------------------------------------
+const FONDO = {'X': 't-malo', 'No cumple': 't-malo', 'P': 't-aviso', 'Advertencia': 't-aviso', '—': 't-nada', 'Cumple': 't-bien'};
+function tabla(t, anchas = []) {
+  const celda = (v, j) => `<td class="${FONDO[v] ?? ''}${anchas.includes(j) ? ' texto' : ''}">${esc(v)}</td>`;
+  return `<div class="scroll"><table class="tabla${t.indice ? ' matriz' : ''}"><thead><tr>${t.indice ? '<th></th>' : ''}${
+    t.columnas.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${
+    t.filas.map((f, i) => `<tr>${t.indice ? `<th scope="row">${esc(t.indice[i])}</th>` : ''}${f.map(celda).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const h2 = t => `<h2>${t}</h2>`;
+const parrafo = t => `<p class="suave">${t}</p>`;
+const figura = (nombre, texto, clase = '') => `<div data-figura="${nombre}" data-texto="${texto}" class="${clase}"><div class="hueco">Preparando la figura…</div></div>`;
+const PAGINAS = {
+  Dibujo: null,
+  Diagnóstico: (r, p) => tabla(p ? p.hallazgos : r.hallazgos, [3, 4]),
+  Conflictos: r => parrafo('X exige fases separadas. P se permite cediendo el paso.') + tabla(r.conflictos) +
+    h2('Puntos de conflicto') + figura('planta', 'Planta con los puntos de conflicto', 'media'),
+  Entretiempos: r => parrafo('Segundos desde el fin del verde de la fila hasta el verde de la columna.') + tabla(r.entretiempos) +
+    h2('Cálculo que rige en cada par') + tabla(r.detalle),
+  Fases: (r, p) => p && h2('Movimientos por fase') + figura('fases', 'Diagrama de fases') +
+    h2('Tiempos en el ciclo') + figura('tiempos', 'Diagrama de tiempos'),
+  Planeamiento: (r, p) => p && h2(`Ciclo total: ${p.ciclo} s`) + tabla(p.planeamiento, [1]) +
+    h2('Tiempos por grupo semafórico') + tabla(p.grupos, [1]),
+  Desempeño: (r, p) => p && h2('Capacidad y nivel de servicio') + tabla(p.desempeno) + h2('Carga por carril') + tabla(r.carriles),
+  Alternativas: r => tabla(r.alternativas, [9]),
+};
+function pintarPagina() {
+  const enDibujo = tab.resultados === 'Dibujo';
+  $('dibujo').hidden = !enDibujo;
+  $('pagina').hidden = enDibujo;
+  if (enDibujo || !res) return;
+  $('pagina').innerHTML = res.error ? parrafo('Corrija los datos para ver los resultados.')
+    : PAGINAS[tab.resultados](res, res.planes[plan]) || parrafo('No hay un plan para mostrar.');
+  $('pagina').querySelectorAll('[data-figura]').forEach(mostrarFigura);
+}
+
+const figuras = new Map();
+function olvidarFiguras() {
+  for (const u of figuras.values()) u.then(URL.revokeObjectURL, () => {});
+  figuras.clear();
+}
+async function mostrarFigura(caja) {
+  const nombre = caja.dataset.figura, clave = nombre === 'planta' ? nombre : `${nombre}-${plan}`;
+  if (!figuras.has(clave)) {
+    figuras.set(clave, pedir('figura', nombre, plan).then(b => URL.createObjectURL(new Blob([b], {type: 'image/png'}))));
+  }
+  try {
+    const img = new Image();
+    img.src = await figuras.get(clave);
+    img.alt = caja.dataset.texto;
+    img.className = `figura ${caja.className}`;
+    caja.replaceChildren(img);
+  } catch (e) {
+    figuras.delete(clave);
+    caja.firstChild.textContent = `No se pudo preparar la figura. ${e.message}`;
+  }
+}
+
+function pestanas(lugar, nombres, alCambiar) {
+  const caja = $(`p-${lugar}`);
+  caja.innerHTML = nombres.map(n => `<button role="tab" data-tab="${n}">${n}</button>`).join('');
+  const marcar = () => caja.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab[lugar]));
+  caja.onclick = e => {
+    const n = e.target.dataset.tab;
+    if (n) { tab[lugar] = n; marcar(); alCambiar(); }
+  };
+  marcar();
+}
+
+// --- formularios ---------------------------------------------------------------------------
+const TIPOS = ['livianos', 'buses', 'camiones', 'motos', 'bicicletas'];
+// número: [título, ruta, mínimo, máximo, decimales, unidad, ayuda]
+const num = (titulo, ruta, min, max, dec = 2, unidad = '', ayuda = '') => {
+  const id = `f-${ruta.join('-')}`;
+  return `<div class="campo"><label for="${id}">${titulo}${ayuda ? `<small>${ayuda}</small>` : ''}</label><div class="valor">
+    <input id="${id}" inputmode="decimal" autocomplete="off" data-num='${JSON.stringify({ruta, min, max, dec})}'><span>${unidad}</span></div></div>`;
+};
+const marca = (titulo, ruta, ayuda = '') =>
+  `<label class="marca"><input type="checkbox" id="f-${ruta.join('-')}" data-marca='${JSON.stringify(ruta)}'>${titulo}${ayuda ? `<small class="suave"><br>${ayuda}</small>` : ''}</label>`;
+const texto = (titulo, ruta, area) => `<div class="campo ancho"><label for="f-${ruta.join('-')}">${titulo}</label>${
+  area ? `<textarea rows="4" id="f-${ruta.join('-')}" data-texto='${JSON.stringify(ruta)}'></textarea>`
+       : `<input id="f-${ruta.join('-')}" autocomplete="off" data-texto='${JSON.stringify(ruta)}'>`}</div>`;
+const lista = (titulo, ruta, opciones) => `<div class="campo"><label for="f-${ruta.join('-')}">${titulo}</label>
+  <select id="f-${ruta.join('-')}" data-texto='${JSON.stringify(ruta)}'>${Object.entries(opciones).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`;
+const accion = (titulo, ...op) => `<button data-op='${JSON.stringify(op)}'>${titulo}</button>`;
+const leer = ruta => ruta.reduce((o, k) => o?.[k], est.inter);
+
+const PANELES = {
+  Acceso() {
+    const a = est.acceso, r = (...x) => ['accesos', a, ...x], acc = est.inter.accesos[a];
+    return `<div class="campo ancho" style="margin-top:12px"><label for="elegir">Acceso</label><select id="elegir">${
+      est.accesos.map(([k, n]) => `<option value="${k}"${k === a ? ' selected' : ''}>${n}</option>`).join('')}</select></div>` +
+      h2('Carriles de entrada, del separador al andén') +
+      acc.carriles.map((c, i) => `<div class="carril">${num(`Carril ${i + 1}, ancho`, r('carriles', i, 'ancho'), 2, 7, 2, 'm')}
+        <div class="giros">${est.giros[a].map(([g, rotulo]) => `<label><input type="checkbox" id="g-${i}-${g}" data-giro='${JSON.stringify([a, i, g])}'>${esc(rotulo)}</label>`).join('')}</div></div>`).join('') +
+      `<div class="fila">${accion('Agregar carril', 'agregar_carril', a)}${accion('Quitar carril', 'quitar_carril', a)}</div>` +
+      h2('Calzada') +
+      num('Carriles de salida', r('carriles_salida'), 0, 6, 0) +
+      num('Ancho por carril de salida', r('ancho_carril_salida'), 2, 7, 2, 'm') +
+      num('Separador', r('separador'), 0, 30, 2, 'm') +
+      num('Radio de esquina', r('radio_esquina'), 0, 40, 1, 'm', 'Esquina a la derecha de quien entra') +
+      num('Velocidad', r('velocidad'), 10, 100, 0, 'km/h') +
+      num('Pendiente', r('pendiente'), -15, 15, 1, '%', 'Positiva si el vehículo sube al llegar') +
+      h2('Cruce peatonal') +
+      marca('Tiene cebra', r('cebra', 'existe')) +
+      num('Ancho de la cebra', r('cebra', 'ancho'), 1, 12, 2, 'm') +
+      `<label class="marca"><input type="checkbox" id="medir">Medir la longitud sobre el dibujo</label>` +
+      num('Longitud del cruce', r('cebra', 'longitud'), 1, 80, 2, 'm') +
+      num('Retranqueo', r('cebra', 'retranqueo'), 0, 15, 2, 'm', 'Del borde de la calzada que se cruza al inicio de la cebra') +
+      num('Volumen peatonal', r('cebra', 'volumen'), 0, 20000, 0, 'peat/h') +
+      marca('El separador sirve de refugio', r('cebra', 'refugio')) +
+      h2('Semáforos y señales') +
+      num('Caras vehiculares', r('caras_semaforo'), 0, 8, 0) +
+      num('Caras peatonales', r('cebra', 'caras_peatonales'), 0, 8, 0) +
+      num('Línea de detención a cebra', r('distancia_detencion'), 0, 15, 2, 'm') +
+      num('Ancho de la línea', r('ancho_linea_detencion'), 0.1, 1, 2, 'm') +
+      num('Distancia de la señal SP-23', r('distancia_sp23'), 0, 500, 0, 'm', 'Déjela vacía si no hay señal') +
+      h2('Accesos') + `<div class="fila">${est.faltan.map(([k, n]) => accion(`Agregar acceso ${n}`, 'agregar_acceso', k)).join('')}${
+        est.accesos.length > 2 ? accion('Quitar este acceso', 'quitar_acceso', a) : ''}</div>` +
+      h2('Islas') + parrafo('Se dibujan, pero no cambian las trayectorias ni los tiempos.') +
+      est.inter.islas.map((_, i) => `<div class="carril"><b>Isla ${i + 1}</b>${
+        num('Largo', ['islas', i, 'largo'], 0.5, 60, 1, 'm') + num('Ancho', ['islas', i, 'ancho'], 0.3, 30, 1, 'm') +
+        num('Rotación', ['islas', i, 'rotacion'], -360, 360, 0, 'grados')}<div class="fila">${accion('Eliminar isla', 'quitar_isla', i)}</div></div>`).join('') +
+      `<div class="fila">${accion('Agregar isla rectangular', 'agregar_isla', 14, 14, 'rectangular')}${accion('Agregar isla triangular', 'agregar_isla', 14, 14, 'triangular')}</div>`;
+  },
+  Volúmenes() {
+    return parrafo('Vehículos por hora. Puede pegar un bloque copiado de Excel desde cualquier celda.') +
+      `<div class="scroll"><table class="rejilla" id="volumenes"><thead><tr><th>Movimiento</th><th>Livianos</th><th>Buses</th><th>Camiones</th><th>Motos</th><th>Bicis</th><th>FHP</th><th>Total</th></tr></thead><tbody>${
+      est.movimientos.map(([a, g, rotulo], i) => `<tr><th scope="row">${esc(rotulo)}</th>${[...TIPOS, 'fhp'].map((t, j) =>
+        `<td><input id="v-${i}-${j}" inputmode="decimal" autocomplete="off" aria-label="${esc(rotulo)}, ${t}" data-celda='${JSON.stringify(['accesos', a, 'volumenes', g, t])}'></td>`).join('')}<td class="total" data-total="${a} ${g}"></td></tr>`).join('')}</tbody></table></div>`;
+  },
+  Parámetros() {
+    const p = c => ['parametros', c];
+    return h2('Organización de fases') +
+      marca('Izquierda permisiva (cede ante el directo opuesto)', p('izquierda_permisiva'), 'El Manual 2024 (4.4.1) exige flecha verde en vías de doble sentido.') +
+      marca('Giros junto con peatones paralelos', p('giro_con_peatones'), 'Los vehículos que giran ceden el paso a los peatones de la cebra de salida.') +
+      marca('Fase peatonal exclusiva (todo rojo vehicular)', p('fase_peatonal_exclusiva')) +
+      num('Máximo de fases', p('max_fases'), 2, 6, 0) +
+      h2('Ciclo y verdes') +
+      lista('Método', p('metodo_ciclo'), {webster: 'Webster', rilsa: 'RILSA, saturación objetivo', fijo: 'Ciclo fijo'}) +
+      num('Ciclo fijo', p('ciclo_fijo'), 20, 240, 0, 's') + num('Ciclo mínimo', p('ciclo_minimo'), 20, 120, 0, 's') +
+      num('Ciclo máximo', p('ciclo_maximo'), 60, 240, 0, 's') + num('Redondear a múltiplos de', p('multiplo_ciclo'), 1, 10, 0, 's') +
+      num('Saturación objetivo', p('saturacion_objetivo'), 0.5, 1) +
+      num('Verde mínimo vehicular', p('verde_minimo_vehicular'), 5, 30, 0, 's') + num('Verde mínimo peatonal', p('verde_minimo_peatonal'), 4, 30, 0, 's') +
+      num('Pérdida al arranque', p('perdida_arranque'), 0, 6, 0, 's') + num('Ganancia en amarillo', p('ganancia_amarillo'), 0, 6, 0, 's') +
+      h2('Entretiempos (Manual 2024, 4.4.4, y RILSA 2.5)') +
+      lista('Amarillo', p('metodo_amarillo'), {rilsa: 'RILSA, por velocidad', cinematico: 'Reacción y frenado'}) +
+      num('Tiempo de reacción', p('tiempo_reaccion'), 0.5, 3, 1, 's') + num('Desaceleración', p('desaceleracion'), 1.5, 4.5, 1, 'm/s²') +
+      num('Rojo y amarillo', p('rojo_amarillo'), 0, 3, 0, 's', 'Aviso antes del verde, dentro del entretiempo') +
+      num('Sobrepaso, directo', p('sobrepaso_directo'), 0, 6, 1, 's') + num('Sobrepaso, giros', p('sobrepaso_giro'), 0, 6, 1, 's') +
+      num('Sobrepaso, bicicletas', p('sobrepaso_bicicleta'), 0, 6, 1, 's') + num('Sobrepaso, peatones', p('sobrepaso_peaton'), 0, 6, 1, 's') +
+      num('Despeje, directo', p('v_despeje_directo'), 3, 20, 1, 'm/s') + num('Despeje, giros', p('v_despeje_giro'), 2, 15, 1, 'm/s') +
+      num('Despeje, giros cerrados', p('v_despeje_giro_cerrado'), 2, 15, 1, 'm/s', 'Radio menor a 10 m. El Manual fija 5 m/s') +
+      num('Longitud del vehículo', p('longitud_vehiculo'), 0, 25, 1, 'm') +
+      num('Velocidad de entrada', p('v_entrada_vehiculo'), 10, 80, 1, 'km/h', '25.2 km/h (7 m/s) en el Manual; 40 km/h en RILSA') +
+      num('Velocidad del peatón', p('v_peaton'), 0.6, 1.5, 2, 'm/s') +
+      marca('Calcular el despeje de las bicicletas', p('despeje_bicicletas'), 'Desactívela solo si los ciclistas tienen semáforo propio.') +
+      num('Despeje, bicicletas', p('v_despeje_bicicleta'), 1, 10, 1, 'm/s') +
+      h2('Demanda y capacidad') +
+      TIPOS.map(t => num(`Equivalencia, ${t}`, p(`eq_${t}`), 0, 6)).join('') +
+      num('Equivalencia, izquierda opuesta', p('eq_izquierda_opuesta'), 1, 5) +
+      num('Saturación base por carril', p('saturacion_base'), 800, 2400, 0, 'ADE/hv') +
+      num('Factor del sitio', p('factor_sitio'), 0.5, 1.2, 2, '', '1.20 bueno; 1.00 promedio; 0.85 pobre');
+  },
+  'Plan existente'() {
+    return parrafo('Ingrese las fases del plan que opera hoy para revisar su seguridad y compararlo. Escriba los movimientos separados por comas, por ejemplo: 1, 9(1), 2, 9(2), 23, 24.') +
+      `<div class="scroll"><table class="rejilla"><thead><tr><th>Fase</th><th>Movimientos</th><th>Verde</th><th>Amarillo</th><th>Todo rojo</th><th></th></tr></thead><tbody>${
+      est.inter.plan_existente.map((_, i) => `<tr><th scope="row">${i + 1}</th><td><input class="largo" id="pm-${i}" autocomplete="off" aria-label="Movimientos de la fase ${i + 1}" data-movs="${i}"></td>${
+        ['verde', 'amarillo', 'todo_rojo'].map(c => `<td><input id="p-${i}-${c}" inputmode="decimal" autocomplete="off" aria-label="${c.replace('_', ' ')} de la fase ${i + 1}" data-celda='${JSON.stringify(['plan_existente', i, c])}'></td>`).join('')}<td>${accion('Quitar', 'quitar_fase', i)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="fila">${accion('Agregar fase', 'agregar_fase')}</div>`;
+  },
+  Proyecto() {
+    return h2('Identificación') + texto('Nombre', ['nombre']) + texto('Ciudad', ['ciudad']) + texto('Analista', ['analista']) +
+      texto('Fecha', ['fecha']) + texto('Periodo', ['periodo']) + texto('Notas', ['notas'], true) +
+      h2('Señalización de la intersección') +
+      marca('Demarcación No Bloquear Cruce', ['demarcacion_no_bloquear']) + marca('Señal vertical SR-47', ['senal_sr47']) +
+      parrafo(`HASIC ${esc(est.version)}. Lo que edita queda en este navegador. Use Archivo, Guardar archivo, para conservar una copia; se abre también en la versión de escritorio. HASIC es software libre (MIT); usa Pyodide, NumPy, Matplotlib, openpyxl y ReportLab.`);
+  },
+};
+
+// Rehace el formulario solo si cambió su estructura; si no, actualiza los valores en su sitio
+// para no perder el foco ni un clic a medio hacer.
+let estructura = '';
+function pintarPanel() {
+  const firma = JSON.stringify([tab.datos, est.acceso, est.accesos, est.giros[est.acceso], est.movimientos,
+    est.inter.accesos[est.acceso].carriles.length, est.inter.islas.length, est.inter.plan_existente.length]);
+  if (firma !== estructura) {
+    const foco = document.activeElement?.id, cambio = !estructura || JSON.parse(estructura)[0] !== tab.datos;
+    estructura = firma;
+    $('panel').innerHTML = PANELES[tab.datos]();
+    if (cambio) $('panel').scrollTop = 0;
+    if (foco && !$(foco)?.matches?.(':focus')) $('panel').querySelector(`#${CSS.escape(foco)}`)?.focus();
+  }
+  const poner = (e, v) => {
+    if (e.value !== v && !(e === document.activeElement && e.dataset.sucio)) e.value = v;
+    e.dataset.previo = v;
+  };
+  const p = $('panel');
+  p.querySelectorAll('[data-num]').forEach(e => {
+    const {ruta} = JSON.parse(e.dataset.num);
+    let v = leer(ruta);
+    if (ruta.at(-1) === 'longitud') { e.disabled = v === null; v ??= est.cebras[est.acceso]; }
+    poner(e, v === null ? '' : String(+(+v).toFixed(3)));
+  });
+  p.querySelectorAll('[data-celda]').forEach(e => {
+    const ruta = JSON.parse(e.dataset.celda);
+    poner(e, String(leer(ruta) ?? (ruta.at(-1) === 'fhp' ? 1 : 0)));
+  });
+  p.querySelectorAll('[data-texto]').forEach(e => poner(e, leer(JSON.parse(e.dataset.texto)) ?? ''));
+  p.querySelectorAll('[data-movs]').forEach(e => poner(e, est.inter.plan_existente[e.dataset.movs].movimientos.join(', ')));
+  p.querySelectorAll('[data-marca]').forEach(e => { e.checked = leer(JSON.parse(e.dataset.marca)); });
+  p.querySelectorAll('[data-giro]').forEach(e => {
+    const [a, i, g] = JSON.parse(e.dataset.giro);
+    e.checked = est.inter.accesos[a].carriles[i].giros.includes(g);
+  });
+  p.querySelectorAll('[data-total]').forEach(e => {
+    const [a, g] = e.dataset.total.split(' '), v = est.inter.accesos[a].volumenes[g];
+    e.textContent = v ? +TIPOS.reduce((s, t) => s + v[t], 0).toFixed(2) : 0;
+  });
+  if ($('medir')) $('medir').checked = est.inter.accesos[est.acceso].cebra.longitud === null;
+}
+
+// Acepta coma o punto decimal.
+function aNumero(s) {
+  const n = /^\s*[-+]?(\d+([.,]\d*)?|[.,]\d+)\s*$/.test(s) ? Number(s.trim().replace(',', '.')) : NaN;
+  return Math.abs(n) < 1e9 ? n : null;
+}
+const celdaValida = (ruta, n) => n !== null && (ruta.at(-1) === 'fhp' ? n > 0 && n <= 1 : n >= 0);
+
+$('panel').addEventListener('input', e => { e.target.dataset.sucio = '1'; });
+$('panel').addEventListener('change', e => {
+  const c = e.target, d = c.dataset;
+  delete d.sucio;
+  if (c.id === 'elegir') cambiar('seleccionar', c.value);
+  else if (c.id === 'medir') {
+    fijar([['accesos', est.acceso, 'cebra', 'longitud'], c.checked ? null : est.cebras[est.acceso]]);
+  } else if (d.num) {
+    const {ruta, min, max, dec} = JSON.parse(d.num), campo = ruta.at(-1);
+    let n = aNumero(c.value);
+    if (campo === 'distancia_sp23' && (!c.value.trim() || n === 0)) { fijar([ruta, null]); return; }
+    if (n === null) { c.value = d.previo; nota('Escriba un número.'); return; }
+    if (n < min || n > max) nota(`El valor debe estar entre ${min} y ${max}. Se ajustó.`);
+    n = +Math.min(max, Math.max(min, n)).toFixed(dec);
+    c.value = String(n);
+    if (campo === 'carriles_salida') cambiar('operar', 'salidas', ruta[1], n);
+    else fijar([ruta, n]);
+  } else if (d.celda) {
+    const ruta = JSON.parse(d.celda), n = aNumero(c.value);
+    if (celdaValida(ruta, n)) { c.value = String(n); fijar([ruta, n]); }
+    else { c.value = d.previo; nota(ruta.at(-1) === 'fhp' ? 'El FHP debe estar entre 0 y 1.' : 'Escriba un número mayor o igual a cero.'); }
+  } else if (d.movs) {
+    fijar([['plan_existente', +d.movs, 'movimientos'], c.value.split(',').map(s => s.trim()).filter(Boolean)]);
+  } else if (d.marca) fijar([JSON.parse(d.marca), c.checked]);
+  else if (d.giro) cambiar('operar', 'giro', ...JSON.parse(d.giro));
+  else if (d.texto) fijar([JSON.parse(d.texto), c.value]);
+});
+$('panel').addEventListener('click', e => {
+  const b = e.target.closest('[data-op]');
+  if (b) cambiar('operar', ...JSON.parse(b.dataset.op));
+});
+$('panel').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('input')) return;
+  const m = e.target.id.match(/^v-(\d+)-(\d+)$/), abajo = m && $(`v-${+m[1] + 1}-${m[2]}`);
+  if (abajo) { abajo.focus(); abajo.select(); } else e.target.blur();
+});
+$('panel').addEventListener('paste', e => {
+  const m = e.target.id?.match(/^v-(\d+)-(\d+)$/), t = e.clipboardData.getData('text');
+  if (!m || !/[\t\n]/.test(t.trim())) return;
+  e.preventDefault();
+  const cambios = [];
+  let malas = 0;
+  t.replace(/\s+$/, '').split(/\r?\n/).forEach((f, i) => f.split('\t').forEach((s, j) => {
+    const c = $(`v-${+m[1] + i}-${+m[2] + j}`);
+    if (!c) return;
+    const ruta = JSON.parse(c.dataset.celda), n = aNumero(s);
+    if (celdaValida(ruta, n)) cambios.push([ruta, n]); else malas++;
+  }));
+  delete e.target.dataset.sucio;
+  if (cambios.length) fijar(...cambios);
+  nota(`Valores pegados: ${cambios.length}.${malas ? ` Omitidos por no ser números válidos: ${malas}.` : ''}`);
+});
+
+// --- dibujo ----------------------------------------------------------------------------------
+const plano = $('plano');
+let vista = null;  // {x, y, r}: centro y media anchura visible, en metros
+let ajustada = true;
+const escala = () => Math.min(plano.clientWidth, plano.clientHeight) / (2 * vista.r) || 1;  // píxeles por metro
+function encuadrar() {
+  if (!est) return;
+  if (ajustada || !vista) vista = {x: 0, y: 0, r: est.radio};
+  const k = escala(), w = plano.clientWidth / k, h = plano.clientHeight / k;
+  if (w && h) plano.setAttribute('viewBox', `${vista.x - w / 2} ${vista.y - h / 2} ${w} ${h}`);
+}
+const FORMA = {
+  p: ([, pts, relleno, borde]) => `<polygon points="${pts.join(' ')}" fill="${relleno}"${borde ? ` stroke="${borde}" stroke-width=".12"` : ''}/>`,
+  l: ([, pts, color, ancho, trazos]) => `<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${ancho}"${trazos ? ' stroke-dasharray="1.7 1.4"' : ''}/>`,
+  c: ([, x, y, r, relleno, borde]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${relleno}"${borde ? ` stroke="${borde}" stroke-width=".15"` : ''}/>`,
+  t: ([, x, y, s, alto, negrita, acceso]) => `<text x="${x}" y="${y}" font-size="${alto * 1.25}" fill="${acceso === est.acceso ? '#1f66bd' : '#1f2328'}"${negrita ? ' font-weight="800"' : ''}>${esc(s)}</text>`,
+};
+function pintarPlano() {
+  encuadrar();
+  const r = Math.max(0.65, 6 / escala());
+  plano.innerHTML = est.formas.map(f => FORMA[f[0]](f)).join('') + est.controles.map(c => {
+    const redondo = c.tipo === 'rumbo' || c.tipo === 'isla';
+    return `<rect class="control" x="${c.x - r}" y="${c.y - r}" width="${2 * r}" height="${2 * r}" rx="${redondo ? r : 0}" stroke-width="${r / 4}"><title>${esc(c.ayuda)}</title></rect>`;
+  }).join('');
+}
+new ResizeObserver(() => { if (est && plano.clientWidth) pintarPlano(); }).observe(plano);
+
+function mundo(e) {
+  const c = plano.getBoundingClientRect(), k = escala();
+  return [vista.x + (e.clientX - c.left - c.width / 2) / k, vista.y + (e.clientY - c.top - c.height / 2) / k];
+}
+function controlEn(e) {
+  const [x, y] = mundo(e), limite = (e.pointerType === 'touch' ? 24 : 12) / escala();
+  const d = c => Math.hypot(c.x - x, c.y - y);
+  return est.controles.filter(c => d(c) <= limite).sort((a, b) => d(a) - d(b))[0];
+}
+function acercar(f, x = vista.x, y = vista.y) {
+  const r = Math.min(200, Math.max(5, vista.r / f));
+  f = vista.r / r;
+  vista = {x: x + (vista.x - x) / f, y: y + (vista.y - y) / f, r};
+  ajustada = false;
+  pintarPlano();
+}
+
+const dedos = new Map();
+let gesto = null;  // {control} | {pan} mientras se arrastra
+let relojToque;
+let enviando = false, pendiente = null;
+async function mover(args) {  // un solo envío a la vez; si llegan más, queda el último
+  pendiente = args;
+  if (enviando) return;
+  enviando = true;
+  while (pendiente) {
+    const a = pendiente;
+    pendiente = null;
+    try { est = JSON.parse(await pedir('mover', ...a)); } catch (e) { nota(e.message); break; }
+    pintarPlano(); pintarPanel();
+    const c = est.controles.find(c => c.tipo === a[0] && c.indice === a[1]);
+    if (c) nota(c.ayuda, 1500);
+  }
+  enviando = false;
+}
+plano.addEventListener('pointerdown', e => {
+  if (!est || e.button === 2) return;
+  cerrarMenus();
+  plano.setPointerCapture(e.pointerId);
+  dedos.set(e.pointerId, e);
+  clearTimeout(relojToque);
+  if (dedos.size > 1) { if (!gesto?.control) gesto = {pellizco: true}; return; }
+  const control = controlEn(e);
+  gesto = control ? {control} : {pan: e, movido: false};
+  if (e.pointerType === 'touch') {
+    relojToque = setTimeout(() => {
+      if (gesto && !gesto.movido) { gesto = null; menuDibujo(e); }
+    }, 550);
+  }
+});
+plano.addEventListener('pointermove', e => {
+  if (!est) return;
+  const antes = dedos.get(e.pointerId);
+  if (!antes) { plano.style.cursor = controlEn(e) ? 'move' : ''; return; }
+  if (!gesto) return;
+  if (gesto.pellizco && dedos.size === 2) {
+    const otro = [...dedos.entries()].find(([k]) => k !== e.pointerId)[1];
+    const d = p => Math.hypot(p.clientX - otro.clientX, p.clientY - otro.clientY);
+    acercar(d(e) / Math.max(1, d(antes)), ...mundo(otro));
+  } else if (!gesto.pellizco) {
+    const ini = gesto.inicio ??= antes;
+    if (!gesto.movido && Math.hypot(e.clientX - ini.clientX, e.clientY - ini.clientY) < 4) return;
+    gesto.movido = true;
+    clearTimeout(relojToque);
+    if (gesto.control) mover([gesto.control.tipo, gesto.control.indice, ...mundo(e)]);
+    else {
+      const k = escala();
+      vista = {...vista, x: vista.x - (e.clientX - gesto.pan.clientX) / k, y: vista.y - (e.clientY - gesto.pan.clientY) / k};
+      gesto.pan = e;
+      ajustada = false;
+      encuadrar();
+    }
+  }
+  dedos.set(e.pointerId, e);
+});
+async function levantar(e) {
+  clearTimeout(relojToque);
+  if (!dedos.delete(e.pointerId) || dedos.size) return;
+  const g = gesto;
+  gesto = null;
+  if (g?.control && g.movido) {
+    while (enviando) await new Promise(r => setTimeout(r, 10));
+    cambiar('soltar');
+  } else if (g?.pan && !g.movido && e.type === 'pointerup') {
+    const donde = JSON.parse(await pedir('bajo', ...mundo(e)));
+    if (donde) cambiar('seleccionar', donde[0]);
+  }
+}
+plano.addEventListener('pointerup', levantar);
+plano.addEventListener('pointercancel', levantar);
+plano.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (est) acercar(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), ...mundo(e));
+}, {passive: false});
+$('b-mas').onclick = () => est && acercar(1.3);
+$('b-menos').onclick = () => est && acercar(1 / 1.3);
+$('b-ajustar').onclick = () => { ajustada = true; if (est) pintarPlano(); };
+$('ver-conflictos').onchange = e => cambiar('conflictos', e.target.checked);
+
+// --- menús ------------------------------------------------------------------------------------
+function cerrarMenus() {
+  $('contexto').hidden = $('m-archivo').hidden = true;
+  $('b-archivo').setAttribute('aria-expanded', 'false');
+}
+plano.addEventListener('contextmenu', e => { e.preventDefault(); if (est && e.pointerType !== 'touch') menuDibujo(e); });
+async function menuDibujo(e) {
+  const [x, y] = mundo(e), control = controlEn(e), lista = [];
+  const boton = (t, op, activa) => lista.push(`<button data-op='${JSON.stringify(op)}'${
+    activa === undefined ? ' role="menuitem"' : ` role="menuitemcheckbox" aria-checked="${activa}"`}>${esc(t)}</button>`);
+  const donde = control?.tipo === 'isla' ? null : JSON.parse(await pedir('bajo', x, y));
+  if (control?.tipo === 'isla') {
+    lista.push('<b>Isla</b>');
+    boton('Eliminar isla', ['quitar_isla', control.indice]);
+  } else if (donde) {
+    const [a, i] = donde;
+    if (a !== est.acceso) await cambiar('seleccionar', a);
+    const acc = est.inter.accesos[a];
+    if (i !== null) {
+      lista.push(`<b>Carril ${a}${i + 1}</b>`);
+      for (const [g, rotulo] of est.giros[a]) boton(rotulo, ['giro', a, i, g], acc.carriles[i].giros.includes(g));
+    }
+    lista.push(`<b>Acceso ${esc(est.accesos.find(([k]) => k === a)[1])}</b>`);
+    boton('Agregar carril de entrada', ['agregar_carril', a]);
+    boton('Quitar carril de entrada', ['quitar_carril', a]);
+    boton('Agregar carril de salida', ['salidas', a, acc.carriles_salida + 1]);
+    boton('Quitar carril de salida', ['salidas', a, acc.carriles_salida - 1]);
+    lista.push(`<button role="menuitemcheckbox" aria-checked="${acc.cebra.existe}" data-cebra="${a}">Cebra peatonal</button>`);
+    boton('Quitar este acceso', ['quitar_acceso', a]);
+  } else {
+    for (const [a, n] of est.faltan) boton(`Agregar acceso ${n}`, ['agregar_acceso', a]);
+    boton('Agregar isla rectangular', ['agregar_isla', x, y, 'rectangular']);
+    boton('Agregar isla triangular', ['agregar_isla', x, y, 'triangular']);
+  }
+  const m = $('contexto');
+  m.innerHTML = lista.join('');
+  m.hidden = false;
+  m.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - m.offsetWidth - 8))}px`;
+  m.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - m.offsetHeight - 8))}px`;
+  m.querySelector('button').focus();
+}
+$('contexto').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  cerrarMenus();
+  if (b.dataset.op) cambiar('operar', ...JSON.parse(b.dataset.op));
+  else fijar([['accesos', b.dataset.cebra, 'cebra', 'existe'], b.getAttribute('aria-checked') !== 'true']);
+};
+$('b-archivo').onclick = () => {
+  const abrir = $('m-archivo').hidden;
+  cerrarMenus();
+  $('m-archivo').hidden = !abrir;
+  $('b-archivo').setAttribute('aria-expanded', abrir);
+};
+addEventListener('pointerdown', e => { if (!e.target.closest('.flotante, .menu, #plano')) cerrarMenus(); });
+
+// --- archivos ------------------------------------------------------------------------------------
+async function reemplazar(metodo, mensaje, ...args) {
+  cerrarMenus();
+  ajustada = true;
+  if (await cambiar(metodo, ...args)) nota(`${mensaje} Deshacer recupera la anterior.`);
+}
+$('b-nueva').onclick = () => reemplazar('nueva', 'Intersección nueva.');
+document.querySelectorAll('[data-ejemplo]').forEach(b => {
+  b.onclick = () => reemplazar('abrir', 'Ejemplo abierto.', ejemplos[b.dataset.ejemplo]);
+});
+$('b-abrir').onclick = () => { cerrarMenus(); $('archivo').click(); };
+async function abrirArchivo(archivo) {
+  if (archivo) reemplazar('abrir', `Se abrió ${archivo.name}.`, await archivo.text());
+}
+$('archivo').onchange = async e => { await abrirArchivo(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); if (est) abrirArchivo(e.dataTransfer.files[0]); });
+
+const nombreArchivo = () => (est.inter.nombre || 'interseccion').normalize('NFD').replace(/[^\w ]/g, '').trim().replace(/\s+/g, '_').toLowerCase().slice(0, 60) || 'interseccion';
+async function guardar(filename, data) {
+  try {
+    await descargas.save({filename, data});
+    nota(`Se guardó ${filename}.`);
+  } catch (e) {
+    if (e.code !== 'declined') nota(e.code === 'host_unavailable' ? 'Esta aplicación no permite guardar archivos. Abra el enlace en un navegador.' : 'No se pudo guardar el archivo. Intente de nuevo.');
+  }
+}
+$('b-guardar').onclick = async () => { cerrarMenus(); guardar(`${nombreArchivo()}.json`, await pedir('documento')); };
+async function exportar(tipo) {
+  const botones = [$('b-pdf'), $('b-xlsx')];
+  botones.forEach(b => { b.disabled = true; });
+  nota('Preparando el archivo…', 60000);
+  try {
+    await calcular();
+    if (res.error) nota('Corrija los datos antes de exportar.');
+    else {
+      const datos = await pedir('exportar', tipo, plan);
+      nota('Archivo listo. Confirme para guardarlo.');
+      await guardar(`${nombreArchivo()}_informe.${tipo}`, datos);
+    }
+  } catch (e) { nota(e.message); }
+  botones.forEach(b => { b.disabled = !!res.error; });
+}
+$('b-pdf').onclick = () => exportar('pdf');
+$('b-xlsx').onclick = () => exportar('xlsx');
+
+// --- teclado y arranque ------------------------------------------------------------------------------
+$('b-deshacer').onclick = () => cambiar('historia', -1);
+$('b-rehacer').onclick = () => cambiar('historia', 1);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') cerrarMenus();
+  if (!est || !(e.ctrlKey || e.metaKey) || e.target.dataset?.sucio) return;
+  const k = e.key.toLowerCase(), paso = k === 'z' && !e.shiftKey ? -1 : k === 'y' || k === 'z' ? 1 : 0;
+  if (paso) { e.preventDefault(); cambiar('historia', paso); }
+});
+function verVista(v) {
+  document.body.dataset.vista = v;
+  document.querySelectorAll('#vistas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.vista === v));
+}
+$('vistas').onclick = e => { if (e.target.dataset.vista) verVista(e.target.dataset.vista); };
+verVista('resultados');
+pestanas('datos', Object.keys(PANELES), () => est && pintarPanel());
+pestanas('resultados', Object.keys(PAGINAS), pintarPagina);
+
+const sinDescargas = () => document.querySelectorAll('.descarga').forEach(b => { b.hidden = true; });
+if (window.claude?.use) window.claude.use('downloads').then(d => { descargas = d; if (!d) sinDescargas(); }, sinDescargas);
+else descargas = {save({filename, data}) {  // fuera de claude.ai: descarga normal del navegador
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data]));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}};
+
+pedir('iniciar', recordado(CLAVE)).then(async r => {
+  ejemplos = r.ejemplos;
+  recibir(JSON.parse(r.estado));
+  await calcular();
+  $('carga').hidden = true;
+  pedir('preparar');
+}, e => {
+  console.error(e.detalle);
+  $('carga-texto').textContent = `No se pudo abrir HASIC. Revise la conexión y recargue la página. (${e.detalle || e.message})`;
+});

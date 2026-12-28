@@ -2,7 +2,9 @@
   "nota": "Umbrales del diagnóstico, leídos en el Manual de Señalización Vial 2024. Los que vienen de otra fuente son valores que el Manual no fija. Para actualizar un valor basta con editar este archivo.",
   "fuentes": {
     "manual": "Manual de Señalización Vial de Colombia 2024",
-    "rilsa": "RILSA, Guidelines for Traffic Signals, FGSV"
+    "rilsa": "RILSA, Guidelines for Traffic Signals, FGSV",
+    "fhwa": "FHWA-RD-98-108",
+    "hasic": "Criterio HASIC"
   },
   "reglas": {
     "caras_minimas": {"valor": 2, "unidad": "caras", "fuente": "manual", "numeral": "4.5.3"},
@@ -15,7 +17,7 @@
     "detencion_anden_min": {"valor": 7, "unidad": "m", "fuente": "manual", "numeral": "4.5.3"},
     "detencion_anden_max": {"valor": 12, "unidad": "m", "fuente": "manual", "numeral": "4.5.3"},
     "detencion_anden_limite": {"valor": 15, "unidad": "m", "fuente": "manual", "numeral": "4.5.3"},
-    "ancho_cebra": {"valor": 2.0, "unidad": "m", "fuente": "manual", "numeral": "3.18.5.1 y tabla 6-2"},
+    "ancho_cebra": {"valor": 2.0, "unidad": "m", "fuente": "manual", "numeral": "3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2"},
     "ancho_cebra_flujo": {"valor": 500, "unidad": "peatones/h", "fuente": "manual", "numeral": "3.18.5.1"},
     "ancho_cebra_paso": {"valor": 250, "unidad": "peatones/h", "fuente": "manual", "numeral": "3.18.5.1"},
     "ancho_cebra_aumento": {"valor": 0.5, "unidad": "m", "fuente": "manual", "numeral": "3.18.5.1"},
@@ -31,6 +33,14 @@
     "no_bloquear": {"valor": 1, "unidad": "", "fuente": "manual", "numeral": "3.18.4"},
     "flecha_izquierda": {"valor": 1, "unidad": "", "fuente": "manual", "numeral": "4.4.1, literal a"},
     "izquierda_con_peatones": {"valor": 1, "unidad": "", "fuente": "manual", "numeral": "4.6.8.1"},
+    "ancho_carril_brt": {"valor": 3.25, "unidad": "m", "fuente": "hasic", "numeral": "carriles BRT"},
+    "ancho_carril_bici": {"valor": 1.2, "unidad": "m", "fuente": "fhwa", "numeral": "capítulo 3"},
+    "continuidad_carril": {"valor": 1, "unidad": "", "fuente": "hasic", "numeral": "carriles BRT y bici"},
+    "semaforo_bici": {"valor": 1, "unidad": "", "fuente": "manual", "numeral": "4.6.10 y 6.2.6"},
+    "senda_bici": {"valor": 1, "unidad": "", "fuente": "manual", "numeral": "6.2.5.4"},
+    "nucleo_radio": {"valor": 25, "unidad": "m", "fuente": "hasic", "numeral": "núcleo de la intersección"},
+    "carril_compartido": {"valor": 3, "unidad": "movimientos", "fuente": "hasic", "numeral": "carriles compartidos"},
+    "isla_trayectoria": {"valor": 1, "unidad": "", "fuente": "hasic", "numeral": "islas"},
     "verde_minimo_peatonal": {"valor": 7, "unidad": "s", "fuente": "manual", "numeral": "4.6.8.4"},
     "v_entrada_vehiculo": {"valor": 25.2, "unidad": "km/h", "fuente": "manual", "numeral": "4.4.4"},
     "v_despeje_directo": {"valor": 10, "unidad": "m/s", "fuente": "manual", "numeral": "4.4.4"},
