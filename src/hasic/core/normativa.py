@@ -249,15 +249,15 @@ def _izquierdas(plan, datos, norma: Normativa) -> list[Hallazgo]:
 def diagnosticar_plan(plan, datos, resultados, norma: Normativa, fallas) -> list[Hallazgo]:
     h, v = [], norma.valor
     c = plan.ciclo
-    if v("ciclo_min") <= c <= v("ciclo_max"):
-        estado, clave = CUMPLE, "ciclo_max"
-    else:
-        estado = INCUMPLE if c > v("ciclo_limite") else ADVERTENCIA
-        clave = "ciclo_limite" if c > v("ciclo_limite") else "ciclo_max"
+    detalle = f"{c:.0f} s; se recomienda entre {v('ciclo_min'):.0f} y {v('ciclo_max'):.0f} s."
+    if c > v("ciclo_limite"):
+        detalle += (f" Por encima de {v('ciclo_limite'):.0f} s se requiere el análisis de un "
+                    "profesional idóneo y la validación de la Autoridad de Tránsito.")
+    elif c > v("ciclo_max"):
+        detalle += " Un ciclo mayor es para casos muy particulares y periodos cortos."
     h.append(Hallazgo(
-        estado, "Plan", "Duración del ciclo",
-        f"{c:.0f} s; se recomienda entre {v('ciclo_min'):.0f} y {v('ciclo_max'):.0f} s, y no "
-        f"pasar de {v('ciclo_limite'):.0f} s.", norma.cita(clave),
+        CUMPLE if v("ciclo_min") <= c <= v("ciclo_max") else ADVERTENCIA,
+        "Plan", "Duración del ciclo", detalle, norma.cita("ciclo_max"),
     ))
     h += _izquierdas(plan, datos, norma)
     for k, f in enumerate(plan.fases, 1):

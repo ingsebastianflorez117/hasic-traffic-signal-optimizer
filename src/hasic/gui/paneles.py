@@ -374,7 +374,8 @@ class PanelParametros(Panel):
         self.numero(f, "Sobrepaso, peatones", par, "sobrepaso_peaton", 0, 6, 1, "s")
         self.numero(f, "Despeje, directo", par, "v_despeje_directo", 3, 20, 1, "m/s")
         self.numero(f, "Despeje, giros", par, "v_despeje_giro", 2, 15, 1, "m/s")
-        self.numero(f, "Despeje, giros cerrados", par, "v_despeje_giro_cerrado", 2, 15, 1, "m/s")
+        self.numero(f, "Despeje, giros cerrados", par, "v_despeje_giro_cerrado", 2, 15, 1, "m/s",
+                    ayuda="Radio menor a 10 m. El Manual 2024 (4.4.4) fija 5 m/s")
         self.numero(f, "Longitud del vehículo", par, "longitud_vehiculo", 0, 25, 1, "m")
         self.numero(f, "Velocidad de entrada", par, "v_entrada_vehiculo", 10, 80, 1, "km/h", 1,
                     "25,2 km/h (7 m/s) en el Manual 2024; 40 km/h en RILSA")

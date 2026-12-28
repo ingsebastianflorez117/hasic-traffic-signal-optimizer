@@ -62,11 +62,14 @@ Los valores iniciales son los de las fuentes citadas en la
   doble sentido, y el diagnóstico lo marca como incumplimiento.
 - **Velocidad de entrada.** 25,2 km/h, la del Manual. Con 40 km/h, la de RILSA, los entretiempos
   son más largos.
+- **Despeje, giros cerrados.** 7 m/s. El Manual fija 5 m/s para radios menores a 10 m, así que el
+  diagnóstico marca un incumplimiento mientras no lo cambie a 5.
 - **Calcular el despeje de las bicicletas.** Alarga los entretiempos de los movimientos que tienen
   bicicletas. Desactívelo solo si los ciclistas tienen semáforo propio.
 - **Giros junto con peatones paralelos.** Permite que quien gira ceda el paso a los peatones.
 - **Fase peatonal exclusiva.** Reserva una fase con todos los vehículos en rojo.
-- **Método de ciclo.** Webster, RILSA con saturación objetivo, o un ciclo fijo.
+- **Método de ciclo.** Webster, RILSA con saturación objetivo, o un ciclo fijo. Los dos primeros
+  ajustan el ciclo a la demanda, entre 60 y 200 s. El diagnóstico avisa cuando pasa de 120 s.
 - **Equivalencias y saturación base.** Reemplácelas por mediciones locales cuando las tenga. La
   equivalencia de motos pesa mucho en Colombia.
 

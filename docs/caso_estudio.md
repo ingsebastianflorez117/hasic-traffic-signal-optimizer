@@ -11,27 +11,26 @@ y un FHP de 0,92.
 
 El caso incluye tres incumplimientos a propósito: el acceso Oeste tiene una sola cara de semáforo, en
 el acceso Este la línea de detención está a 0,80 m de la cebra y la demarcación de no bloquear no
-tiene la señal SR-47.
+tiene la señal SR-47. El diagnóstico agrega un cuarto: los giros cerrados se despejan a 7 m/s y el
+Manual fija 5 m/s.
 
 ## Resultado
 
 | | Plan existente | Plan recomendado |
 |---|---|---|
 | Fases | 4 | 4 |
-| Ciclo (s) | 125 | 75 |
-| Saturación crítica | 0,89 | 0,75 |
-| Demora media (s/veh) | 50,4 | 36,0 |
-| Nivel de servicio | D | D |
-| Fallas de seguridad | 5 | 0 |
+| Ciclo (s) | 125 | 70 |
+| Saturación crítica | 0,89 | 0,76 |
+| Demora media (s/veh) | 50,4 | 34,8 |
+| Nivel de servicio | D | C |
+| Fallas de seguridad | 3 | 0 |
 
 El plan existente opera con fases separadas para Oeste y Este. HASIC encuentra
-5 fallas de seguridad en él, todas por entretiempos cortos:
+3 fallas de seguridad en él, todas por entretiempos cortos:
 
-- De 6 a 7 pasan 4 s y el entretiempo mínimo es 6 s.
-- De 7 a 21 pasan 5 s y el entretiempo mínimo es 9 s.
+- De 7 a 21 pasan 5 s y el entretiempo mínimo es 8 s.
 - De 4-9(4) a 1-9(1) pasan 5 s y el entretiempo mínimo es 8 s.
 - De 4-9(4) a 23 pasan 5 s y el entretiempo mínimo es 10 s.
-- De 8 a 1-9(1) pasan 5 s y el entretiempo mínimo es 6 s.
 
 Las dos que terminan en 8 y 10 s las fijan las bicicletas, que despejan más despacio que los
 automóviles.
@@ -42,8 +41,8 @@ automóviles.
 
 [`data/valencia_cra30_calle5.json`](../data/valencia_cra30_calle5.json) usa los volúmenes,
 anchos, pendientes y velocidades del ejemplo A.4 de Valencia (2000). El libro concluye que la
-intersección no cabe en un ciclo de 120 s (Y = 0,78 y ciclo óptimo de 206,8 s), y HASIC llega a la
-misma conclusión (Y = 0,83, ciclo limitado a 120 s). Los valores no son iguales porque HASIC usa
+intersección no cabe en un ciclo de 120 s (Y = 0,78 y ciclo óptimo de 206,8 s). HASIC llega a algo
+parecido: Y = 0,83 y un ciclo limitado a 200 s, con saturación crítica de 0,93. Los valores no son iguales porque HASIC usa
 entretiempos del Manual 2024 y otra saturación base. Las fórmulas sí se comparan con las cifras del libro en
 `tests/test_formulas.py`.
 

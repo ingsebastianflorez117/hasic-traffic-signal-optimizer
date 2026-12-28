@@ -78,9 +78,13 @@ RILSA:   tz = tü + tr − te        tr = (So + Lveh) / Vr        te = Se / Ve
 | Quien despeja | tü | Vr | Lveh | Fuente |
 |---|---|---|---|---|
 | Directo | 3 s | 10 m/s | 6 m | Manual 4.4.4 (admite 2 o 3 s); RILSA 2.5.2 |
-| Giro | 2 s | 7 m/s; 5 m/s si R < 10 m | 6 m | Manual 4.4.4; RILSA 2.5.2 |
+| Giro | 2 s | 7 m/s | 6 m | Manual 4.4.4; RILSA 2.5.2 |
 | Bicicleta | 1 s | 4 m/s | 0 | Manual 4.4.4 |
 | Peatón | 1 s | 1,2 m/s | 0 | Manual 4.4.4 |
+
+**Giros con radio menor a 10 m.** El Manual y RILSA fijan 5 m/s. Por decisión del autor del proyecto,
+HASIC usa 7 m/s también en ellos, lo que acorta el entretiempo, y el diagnóstico lo informa como
+incumplimiento. Para seguir el Manual, ponga 5 m/s en **Despeje, giros cerrados**.
 
 La longitud de 6 m es de RILSA; el Manual pide la media de cada clase de vehículo.
 
@@ -144,7 +148,9 @@ L = Σ entretiempos + n · (pérdida al arranque − ganancia en amarillo)
 g = (y / Y) · (C − L)
 ```
 
-- C se limita entre 60 y 120 s (Manual 4.8.6) y se redondea hacia arriba a múltiplos de 5 s.
+- C varía con la demanda entre 60 y 200 s y se redondea hacia arriba a múltiplos de 5 s. El mínimo es
+  el del Manual (4.8.6). El tope de 200 s es una decisión del autor del proyecto, porque en Bogotá
+  operan ciclos de 135 s y más. Ambos se cambian en los parámetros.
 - Si una fase queda por debajo de su verde mínimo, se fija en él y se reparte el resto.
 - Verde mínimo vehicular: 6 s por defecto. RILSA admite 5 s y Valencia indica de 6 a 10.
 - Verde mínimo peatonal: 7 s (Manual 4.6.8.4) y al menos la mitad del cruce (RILSA 2.7.4). Con refugio: el tramo más
@@ -187,7 +193,7 @@ Los umbrales y su fuente están en `core/normativa.json`. Estos son los del Manu
 | Izquierda en doble sentido | Solo con flecha verde | 4.4.1 |
 | Giros con peatones | La fase combinada se describe para la derecha | 4.6.8.1 |
 | Verde peatonal | 7 s o más | 4.6.8.4 |
-| Ciclo | 60 a 120 s; no se recomienda pasar de 150 s | 4.8.6 |
+| Ciclo | 60 a 120 s; más de 150 s requiere análisis y validación de la Autoridad de Tránsito | 4.8.6 |
 
 Notas de interpretación:
 

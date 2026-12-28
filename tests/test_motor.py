@@ -180,6 +180,12 @@ def test_mas_demanda_no_reduce_el_ciclo():
     assert ciclos == sorted(ciclos)
 
 
+def test_el_ciclo_varia_con_la_demanda_entre_60_y_200():
+    ciclos = [calcular(con_volumen(f)).optimo.plan.ciclo for f in (0.1, 0.8, 1.1, 3)]
+    assert ciclos[0] == 60 and ciclos[-1] == 200
+    assert 60 < ciclos[1] < ciclos[2] < 200
+
+
 def test_sobresaturacion_se_informa():
     res = calcular(con_volumen(3))
     assert res.optimo.nivel == "F"
@@ -260,7 +266,8 @@ def test_diagnostico_detecta_incumplimientos():
     inter.accesos["N"].distancia_detencion = 0.8
     inter.accesos["S"].caras_semaforo = 1
     inter.accesos["E"].cebra.ancho = 1.5
-    malos = {(h.lugar, h.tema) for h in calcular(inter).geometria if h.estado == "No cumple"}
+    malos = {(h.lugar, h.tema) for h in calcular(inter).geometria
+             if h.estado == "No cumple" and h.lugar != "Parámetros"}
     assert malos == {
         ("Acceso Norte", "Distancia línea de detención a cebra"),
         ("Acceso Sur", "Caras de semáforo"),
@@ -283,7 +290,8 @@ def test_umbrales_que_dependen_de_los_datos():
     inter.accesos["S"].velocidad = 60
     inter.accesos["S"].ancho_linea_detencion = 0.4
     inter.accesos["E"].cebra.retranqueo = 12
-    malos = {(h.lugar, h.tema) for h in calcular(inter).geometria if h.estado == "No cumple"}
+    malos = {(h.lugar, h.tema) for h in calcular(inter).geometria
+             if h.estado == "No cumple" and h.lugar != "Parámetros"}
     assert malos == {
         ("Acceso Norte", "Caras de semáforo"), ("Acceso Sur", "Línea de detención"),
         ("Acceso Este", "Línea de detención a borde de la vía que cruza"),
@@ -308,6 +316,9 @@ def test_izquierda_permisiva_incumple_el_manual():
 
 def test_parametros_menos_exigentes_que_el_manual():
     inter = con_volumen()
+    malos = [h.tema for h in calcular(inter).geometria if h.lugar == "Parámetros"]
+    assert malos == ["Velocidad de despeje, giros cerrados"]  # 7 m/s, decisión del proyecto
+    inter.parametros.v_despeje_giro_cerrado = 5
     assert not [h for h in calcular(inter).geometria if h.lugar == "Parámetros"]
     inter.parametros.verde_minimo_peatonal = 5
     inter.parametros.v_entrada_vehiculo = 40  # más exigente: no se reporta
@@ -323,7 +334,7 @@ def test_abre_archivos_de_la_version_1():
 
 
 @pytest.mark.parametrize("ciclo, estado", [(50, "Advertencia"), (90, "Cumple"),
-                                           (130, "Advertencia"), (160, "No cumple")])
+                                           (130, "Advertencia"), (160, "Advertencia")])
 def test_duracion_del_ciclo(ciclo, estado):
     inter = con_volumen(0.3)
     inter.parametros.metodo_ciclo, inter.parametros.ciclo_fijo = "fijo", ciclo

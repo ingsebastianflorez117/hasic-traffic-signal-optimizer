@@ -112,7 +112,7 @@ class Parametros:
     sobrepaso_peaton: float = 1.0
     v_despeje_directo: float = 10.0  # m/s
     v_despeje_giro: float = 7.0
-    v_despeje_giro_cerrado: float = 5.0  # radio interior < 10 m
+    v_despeje_giro_cerrado: float = 7.0  # radio interior < 10 m; el Manual fija 5 m/s
     v_despeje_bicicleta: float = 4.0
     v_entrada_vehiculo: float = 25.2  # km/h (7 m/s)
     v_peaton: float = 1.2  # m/s
@@ -130,7 +130,7 @@ class Parametros:
     metodo_ciclo: str = "webster"  # "webster", "rilsa" o "fijo"
     ciclo_fijo: float = 90.0
     ciclo_minimo: float = 60.0
-    ciclo_maximo: float = 120.0
+    ciclo_maximo: float = 200.0
     multiplo_ciclo: int = 5
     saturacion_objetivo: float = 0.90
     # Organización de fases
