@@ -438,11 +438,13 @@ function encuadrar() {
   const k = escala(), w = plano.clientWidth / k, h = plano.clientHeight / k;
   if (w && h) plano.setAttribute('viewBox', `${vista.x - w / 2} ${vista.y - h / 2} ${w} ${h}`);
 }
+// Borde claro para que los rótulos se lean sobre la calzada.
+const HALO = ' stroke="#eef1ea" stroke-width=".5" stroke-linejoin="round" paint-order="stroke"';
 const FORMA = {
   p: ([, pts, relleno, borde]) => `<polygon points="${pts.join(' ')}" fill="${relleno}"${borde ? ` stroke="${borde}" stroke-width=".12"` : ''}/>`,
   l: ([, pts, color, ancho, trazos]) => `<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${ancho}"${trazos ? ' stroke-dasharray="1.7 1.4"' : ''}/>`,
   c: ([, x, y, r, relleno, borde]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${relleno}"${borde ? ` stroke="${borde}" stroke-width=".15"` : ''}/>`,
-  t: ([, x, y, s, alto, negrita, acceso, color]) => `<text x="${x}" y="${y}" font-size="${alto * 1.25}" fill="${color ?? (acceso === est.acceso ? '#1f66bd' : '#1f2328')}"${negrita ? ' font-weight="800"' : ''}>${esc(s)}</text>`,
+  t: ([, x, y, s, alto, negrita, acceso, color]) => `<text x="${x}" y="${y}" font-size="${alto * 1.25}"${color ? '' : HALO} fill="${color ?? (acceso === est.acceso ? '#1f66bd' : '#1f2328')}"${negrita ? ' font-weight="800"' : ''}>${esc(s)}</text>`,
 };
 function pintarPlano() {
   encuadrar();
