@@ -21,6 +21,9 @@ inventados y cebras de 1,2 m.
 | 8. Exportar, abrir otra intersección e importar | Dibujo, JSON y cálculos idénticos. `intersections` y `connections` se conservan |
 | Sin conexión | Ninguna solicitud de red y ningún error |
 
+Las cifras son de la versión 0.4.1. En la 0.4.2 cambian los casos con accesos diagonales, que se corrigieron en la
+[Fase 1A.2](prueba_aceptacion_1a2.md).
+
 ## Resultados
 
 | Caso | X | M | Ciclo (s) | Fases | Verdes por fase (s) | Saturación | Incumplimientos |

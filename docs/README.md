@@ -6,4 +6,5 @@
 - [Reglas de los conflictos X y M](reglas_conflictos_v2.md)
 - [Prueba de aceptación de la Fase 1A](prueba_aceptacion_1a.md)
 - [Prueba de aceptación de la Fase 1A.1](prueba_aceptacion_1a1.md)
+- [Prueba de aceptación de la Fase 1A.2](prueba_aceptacion_1a2.md)
 - [Caso de estudio](caso_estudio.md)

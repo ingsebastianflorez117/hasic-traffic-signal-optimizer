@@ -33,6 +33,9 @@ class Escena:
         for isla in geo.islas:
             self._poligono(gr.puntos_isla(isla), gr.COLOR_ISLA[isla.clase], gr.TINTA)
         if ver_conflictos:
+            if inter.complejo:
+                nucleo = geo.contorno(nucleo=True)
+                self._linea([*nucleo, nucleo[0]], gr.AMARILLO, 0.25, True)
             for t in geo.trayectorias:
                 self._linea(t.puntos, BLANCO, 0.12)
             for p in puntos_de_conflicto(geo):

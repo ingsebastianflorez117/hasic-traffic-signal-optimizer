@@ -169,6 +169,9 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 
 - Un refugio de 1,80 m o más que cubre la cebra de borde a borde la divide. La longitud pasa a leerse por
   tramos, por ejemplo `4.0 × (9.4 + 9.4) m`, y cambian el verde mínimo y el despeje.
+- Si un carril reúne cuatro movimientos o más, aparece una advertencia arriba de los resultados y en el
+  carril. Agregue carriles y reparta los movimientos.
+- Una isla no puede quedar fuera de la intersección.
 - Una isla que invade un carril aparece en el diagnóstico como «No cumple». Para correr un separador sin
   invadir, amplíe el **Espacio entre calzadas**.
 - **Volúmenes** tiene una tabla por usuario. Si quita el carril BRT o bici de un movimiento, su volumen pasa a

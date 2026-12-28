@@ -175,7 +175,7 @@ _ACCESS = _objeto({
     "corner_radius_m": _num(0, 40, 6),
     "lanes": _lista(_LANE, maximo=24),
     "crosswalk": _objeto({
-        "enabled": _bool(True), "width_m": _num(0.5, 15, 4), "length_m": _num(1, 120, None, True),
+        "enabled": _bool(True), "width_m": _num(0.5, 15, 2), "length_m": _num(1, 120, None, True),
         "offset_m": _num(0, 30, 2), "pedestrians_per_hour": _conteo,
         "signal_faces": _num(0, 8, 2),
     }),

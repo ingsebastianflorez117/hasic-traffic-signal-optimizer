@@ -30,6 +30,8 @@ from .codificacion import (
 )
 from .modelo import LARGO_TRAMO, Interseccion, Isla
 
+ESQUINA_CERRADA = 75  # grados: por debajo, la cebra se corre hasta donde empieza el andén
+
 
 @dataclass
 class GeoAcceso:
@@ -42,6 +44,7 @@ class GeoAcceso:
     borde_salida: float
     esquina: float = 0.0  # t donde terminan los bordillos que se cruzan
     tangente: float = 0.0  # t donde termina la curva de la esquina
+    anden: float = 0.0  # t donde empieza el andén entre dos accesos muy juntos
     curvas: tuple = ()  # (t de esquina, longitud tangente, radio) en entrada y salida
     cebra_ini: float | None = None
     cebra_fin: float | None = None
@@ -162,8 +165,15 @@ class Geometria:
             ta, tb = _cruce_de_rectas(
                 ga.r * ga.borde_salida, ga.u, gb.r * gb.borde_entrada, gb.u
             )
-            radio = self.inter.accesos[b].radio_esquina
-            tangente = radio / math.tan(math.radians(theta) / 2)
+            radio, medio = self.inter.accesos[b].radio_esquina, math.radians(theta) / 2
+            if self.inter.complejo and theta < 90:
+                # Una esquina cerrada no se redondea más allá que una recta con el mismo radio. Sin
+                # este límite la curva, y con ella la cebra y las convergencias, se alejan del cruce.
+                radio *= math.tan(medio)
+            tangente = radio / math.tan(medio)
+            if self.inter.complejo and theta < ESQUINA_CERRADA:
+                nariz = (math.hypot(radio, tangente) - radio) * math.cos(medio)
+                ga.anden, gb.anden = max(ga.anden, ta + nariz), max(gb.anden, tb + nariz)
             datos[a]["salida"] = (ta, tangente, radio)
             datos[b]["entrada"] = (tb, tangente, radio)
         for a, g in self.accesos.items():
@@ -177,7 +187,7 @@ class Geometria:
             if not acc.cebra.existe:
                 g.detencion = g.esquina + acc.distancia_detencion
                 continue
-            g.cebra_ini = g.esquina + acc.cebra.retranqueo
+            g.cebra_ini = max(g.esquina + acc.cebra.retranqueo, g.anden)
             g.cebra_fin = g.cebra_ini + acc.cebra.ancho
             g.detencion = g.cebra_fin + acc.distancia_detencion
             t = (g.cebra_ini + g.cebra_fin) / 2
@@ -266,13 +276,17 @@ class Geometria:
             a, giro, i, b, j, ancho, puntos[distintos], radio_int, ga.tipos[i], gb.tipos_salida[j]
         )
 
-    def _inicio_giro(self, g: GeoAcceso, clase: str) -> float:
+    def _inicio_giro(self, g: GeoAcceso, clase: str, lado: int) -> float:
         """Distancia al centro donde el vehículo empieza (o termina) de girar.
 
         La derecha sigue la curva del bordillo. La izquierda se abre desde la mitad de la
-        cebra, como en la práctica, para pasar por delante de la izquierda enfrentada.
+        cebra, como en la práctica, para pasar por delante de la izquierda enfrentada. `lado` es 0 si
+        el vehículo entra por este acceso y 1 si sale.
         """
         if clase == DERECHA:
+            t, tangente, _ = g.curvas[lado]
+            if self.inter.complejo and t:  # la curva de su propia esquina, no la mayor del acceso
+                return t + tangente
             return g.tangente
         return (g.cebra_ini + g.cebra_fin) / 2 if g.cebra_ini is not None else g.esquina + 3.0
 
@@ -284,7 +298,7 @@ class Geometria:
         """
         pa, pb = ga.r * desvio_a, gb.r * desvio_b
         ta, tb = _cruce_de_rectas(pa, ga.u, pb, gb.u)
-        la, lb = self._inicio_giro(ga, clase) - ta, self._inicio_giro(gb, clase) - tb
+        la, lb = self._inicio_giro(ga, clase, 0) - ta, self._inicio_giro(gb, clase, 1) - tb
         vertice = pa + ga.u * ta
         if min(la, lb) < 0.5:
             return [vertice], 0.0
@@ -302,12 +316,16 @@ class Geometria:
         return list(curva), float(radios.min())
 
     # --- contorno para dibujar ------------------------------------------------------
-    def contorno(self) -> np.ndarray:
-        """Polígono de la calzada, en sentido horario."""
+    def contorno(self, nucleo=False) -> np.ndarray:
+        """Polígono de la calzada, en sentido horario.
+
+        El núcleo llega en cada acceso hasta la línea de detención, o hasta donde termina la curva de la
+        esquina si queda más lejos. Ahí deben quedar las cebras y los puntos de conflicto.
+        """
         pts = []
         for a in self.orden:
             g = self.accesos[a]
-            lejos = g.lejos
+            lejos = max(g.detencion, g.tangente) if nucleo else g.lejos
             pts += [g.punto(lejos, g.borde_entrada), g.punto(lejos, g.borde_salida)]
             t, tangente, radio = g.curvas[1]
             sig = self.accesos[self.siguiente(a)]
@@ -324,8 +342,21 @@ class Geometria:
             a0, a1 = (math.atan2(*(p - centro)[::-1]) for p in (p0, p1))
             dif = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
             for x in np.linspace(0, dif, 13):
-                pts.append(centro + radio * np.array([math.cos(a0 + x), math.sin(a0 + x)]))
+                p = centro + radio * np.array([math.cos(a0 + x), math.sin(a0 + x)])
+                pts.append(p)
         return np.array(pts)
+
+    def en_nucleo(self, p, margen=0.05) -> bool:
+        return cerca_de_poligono(p, self.contorno(nucleo=True), margen)
+
+    def en_la_interseccion(self, p) -> bool:
+        """Calzada o esquina: el núcleo con sus andenes de esquina, y los accesos hasta donde terminan."""
+        p = np.asarray(p, dtype=float)
+        for g in self.accesos.values():
+            t, d = float(p @ g.u), float(p @ g.r)
+            if 0 <= t <= g.lejos and g.borde_salida <= d <= g.borde_entrada:
+                return True
+        return cerca_de_poligono(p, _envolvente(self.contorno(nucleo=True)))
 
 
 def contorno_isla(forma: str, largo: float, ancho: float, radio: float = 0.0) -> np.ndarray:
@@ -384,3 +415,34 @@ def _ensanche(t: float, esquina: float, tangente: float, radio: float) -> float:
         return 0.0
     falta = min(falta, radio)
     return radio - math.sqrt(radio**2 - falta**2)
+
+
+def cerca_de_poligono(p, vertices, margen=0.0) -> bool:
+    """El punto está dentro del polígono o a no más de `margen` de su borde."""
+    q = np.asarray(vertices, dtype=float)
+    w = np.roll(q, -1, axis=0) - q
+    d = np.asarray(p, dtype=float) - q
+    k = np.clip((d * w).sum(1) / np.maximum((w**2).sum(1), 1e-12), 0, 1)
+    if np.linalg.norm(d - k[:, None] * w, axis=1).min() <= margen:
+        return True
+    cruza = (d[:, 1] < 0) != (d[:, 1] < w[:, 1])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return bool((cruza & (d[:, 0] < d[:, 1] * w[:, 0] / w[:, 1])).sum() % 2)
+
+
+def _envolvente(puntos) -> list:
+    """Envolvente convexa, en sentido antihorario (Andrew)."""
+    pts = sorted(map(tuple, np.asarray(puntos).tolist()))
+
+    def mitad(lista):
+        cadena = []
+        for p in lista:
+            while len(cadena) > 1 and (
+                (cadena[-1][0] - cadena[-2][0]) * (p[1] - cadena[-2][1])
+                <= (cadena[-1][1] - cadena[-2][1]) * (p[0] - cadena[-2][0])
+            ):
+                cadena.pop()
+            cadena.append(p)
+        return cadena[:-1]
+
+    return mitad(pts) + mitad(pts[::-1])

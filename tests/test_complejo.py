@@ -3,6 +3,7 @@
 import copy
 import io
 import json
+import random
 from collections import Counter
 from pathlib import Path
 
@@ -219,10 +220,10 @@ def test_arrastres_escriben_en_el_json(sesion):
     sesion.ajuste(1, 0.5)
     sesion.mover("rumbo", 0, 10, -40)
     assert acceso(sesion.doc)["angle_deg"] == 76
-    sesion.operar("agregar_isla", 40, -40, "island")
+    sesion.operar("agregar_isla", 11, -10, "island")
     sesion.operar("isla_forma", 0, "polygon")
-    sesion.mover("vertice", 0, 35.1, -36.2)
-    assert sesion.doc["intersections"][0]["islands"][0]["vertices"][0] == [35, 36]
+    sesion.mover("vertice", 0, 12.1, -11.2)
+    assert sesion.doc["intersections"][0]["islands"][0]["vertices"][0] == [12, 11]
 
 
 def test_operaciones_de_carril(sesion):
@@ -379,3 +380,78 @@ def test_cebra_angosta_cita_el_numeral(sesion):
     h = next(h for h in hallazgos(sesion) if "Ancho de cebra" in h)
     assert h.startswith("No cumple") and "mínimo 2.00 m" in h
     assert "3.18.5.1" in h and "tabla 6-2" in h
+
+
+# --- Fase 1A.2: núcleo y carriles compartidos -----------------------------------------------------
+SEPARADOS = (
+    Path(__file__).parent.parent / "data/v2/cruce_carriles_separados.json").read_text(encoding="utf-8")
+
+
+def fuera_del_nucleo(sesion):
+    geo = Geometria(sesion.inter)
+    return [p for p in puntos_de_conflicto(geo) if not geo.en_nucleo((p.x, p.y))]
+
+
+def test_acceso_a_45_grados_queda_anclado_al_nucleo(sesion):
+    """La cebra 25 estaba a 28 m del centro y varias convergencias a 24 o 26 m."""
+    sesion.operar("agregar_acceso", 45)
+    geo = Geometria(sesion.inter)
+    g = geo.accesos["NE"]
+    assert g.cebra_ini - g.esquina < 4 and g.cebra_fin < 23
+    assert g.detencion == pytest.approx(g.cebra_fin + 1.2)
+    assert not fuera_del_nucleo(sesion)
+    assert max((p.x**2 + p.y**2) ** 0.5 for p in puntos_de_conflicto(geo)) < 22
+    assert any("Núcleo" in h and h.startswith("Cumple") for h in hallazgos(sesion))
+
+
+@pytest.mark.parametrize("semilla", range(12))
+def test_los_puntos_quedan_en_el_nucleo_con_geometrias_al_azar(semilla):
+    azar = random.Random(semilla)
+    s = SesionCompleja(EJEMPLO)
+    for a in azar.sample([45, 135, 225, 315], azar.choice([0, 1, 2])):
+        s.operar("agregar_acceso", a)
+    for x in s.doc["intersections"][0]["accesses"]:
+        x["corner_radius_m"] = azar.choice([2, 6, 12, 20])
+        x["crosswalk"] |= {"offset_m": azar.choice([0, 1, 2, 4]), "enabled": azar.random() < 0.8}
+        x["splitter_island"]["enabled"] = azar.random() < 0.4
+        for c in x["lanes"]:
+            c["width_m"] = round(c["width_m"] * azar.uniform(0.8, 1.3), 2)
+    assert not fuera_del_nucleo(s)
+
+
+def test_isla_fuera_de_la_interseccion(sesion):
+    with pytest.raises(ErrorDeDatos, match="fuera de la intersección"):
+        sesion.operar("agregar_isla", 40, -40, "island")
+    sesion.operar("agregar_isla", None, None, "island")
+    assert not any("Isla fuera" in h for h in hallazgos(sesion))
+    antes = sesion.documento()
+    sesion.mover("isla", 0, 60, -60)  # el arrastre se queda en el último lugar válido
+    assert sesion.documento() == antes
+    isla = sesion.doc["intersections"][0]["islands"][0]
+    isla["x_m"], isla["y_m"] = 60, 60
+    assert any(h.startswith("No cumple") and "Isla fuera" in h for h in hallazgos(sesion))
+
+
+def test_advierte_el_carril_con_cuatro_movimientos(sesion):
+    assert not json.loads(sesion.calcular())["aviso"]
+    sesion.operar("agregar_acceso", 45)
+    aviso = json.loads(sesion.calcular())["aviso"]
+    assert "N2, con N>NE, 5, 1, 9(1);" in aviso
+    assert "N-1" in json.loads(sesion.estado())["compartidos"]
+    assert any(h.startswith("Advertencia") and "Carril compartido" in h for h in hallazgos(sesion))
+
+
+def test_caso_con_carriles_separados():
+    s = SesionCompleja(SEPARADOS)
+    r = json.loads(s.calcular())
+    assert r["planes"] and not r["aviso"] and not fuera_del_nucleo(s)
+    for a, giros in (("N", ["5", "1", "9(1)"]), ("S", ["6", "2", "9(2)"])):
+        entrada = [c for c in acceso(s.doc, a)["lanes"] if c["direction"] == "in"]
+        assert [c["type"] for c in entrada] == ["brt", "mixed", "mixed", "mixed", "bici"]
+        assert all(m in c["movements"] for m, c in zip(giros, entrada[1:4]))
+    assert not any("Ancho de cebra" in h and h.startswith("No") for h in hallazgos(s))
+
+
+def test_cebra_nueva_de_dos_metros():
+    s = SesionCompleja()
+    assert {x["crosswalk"]["width_m"] for x in s.doc["intersections"][0]["accesses"]} == {2}

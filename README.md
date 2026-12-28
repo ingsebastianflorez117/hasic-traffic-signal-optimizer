@@ -60,7 +60,7 @@ Forma general del archivo:
 
 `conflicts` es un resultado: se escribe al guardar y se recalcula al abrir. El detalle está en el
 [esquema JSON 2.0](docs/esquema_json_v2.md), las [reglas de X y M](docs/reglas_conflictos_v2.md) y la
-[prueba de aceptación](docs/prueba_aceptacion_1a1.md).
+[prueba de aceptación](docs/prueba_aceptacion_1a2.md).
 
 ### Respaldo
 
@@ -126,7 +126,7 @@ hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xls
 - [Documentación técnica](docs/documentacion_tecnica.md): fórmulas, fuentes y límites
 - [Esquema JSON 2.0](docs/esquema_json_v2.md)
 - [Reglas de los conflictos X y M](docs/reglas_conflictos_v2.md)
-- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md) y [Fase 1A.1](docs/prueba_aceptacion_1a1.md)
+- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md), [1A.1](docs/prueba_aceptacion_1a1.md) y [1A.2](docs/prueba_aceptacion_1a2.md)
 - [Caso de estudio](docs/caso_estudio.md)
 
 ## Base normativa

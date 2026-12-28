@@ -119,7 +119,7 @@ def calcular(inter: Interseccion, normativa: Normativa | None = None) -> Resulta
     planes = alternativas(datos, lambda p: demora_media(evaluar(p, carriles, par)))
     resultado = Resultado(
         inter, geo, grupos, puntos, conflictos, lista, tz, carriles, datos,
-        diagnosticar_geometria(geo, norma), [evaluado(p) for p in planes],
+        diagnosticar_geometria(geo, puntos, norma), [evaluado(p) for p in planes],
     )
     if inter.plan_existente:
         try:

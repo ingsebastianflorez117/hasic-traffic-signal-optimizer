@@ -71,7 +71,7 @@ abre, pero necesita más accesos para calcular.
 | `grade_pct` | 0 | Pendiente, positiva si el vehículo sube al llegar |
 | `corner_radius_m` | 6 | Radio de la esquina a la derecha de quien entra |
 | `lanes` | | Carriles, ver abajo |
-| `crosswalk` | | `enabled` (true), `width_m` (4), `length_m` (`null`: se mide en el dibujo), `offset_m` (2), `pedestrians_per_hour` (0), `signal_faces` (2) |
+| `crosswalk` | | `enabled` (true), `width_m` (2, el mínimo del Manual), `length_m` (`null`: se mide en el dibujo), `offset_m` (2), `pedestrians_per_hour` (0), `signal_faces` (2) |
 | `splitter_island` | | Separador central, ver abajo |
 | `stop_line` | | `offset_m` (1,2) hasta la cebra y `width_m` (0,5) |
 | `signals` | | `faces` (2) y `sp23_m` (80; `null` si no hay señal SP-23) |

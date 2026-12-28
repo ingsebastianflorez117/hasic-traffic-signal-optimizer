@@ -39,6 +39,7 @@ from ..core.demanda import asignar_demanda
 from ..core.entretiempos import largos_de_tramos
 from ..core.geometria import Geometria
 from ..core.modelo import ErrorDeDatos, Interseccion
+from ..core.normativa import Normativa, aviso_compartidos, carriles_compartidos
 from ..gui.controles import Control, acceso_en, controles_de_acceso, mover_control
 from ..utils import planta as gr
 from .escena import Escena
@@ -52,6 +53,7 @@ _DESTINO_JSON = {  # controlador del dibujo -> campo del JSON que escribe
     "detencion": ("stop_line", "offset_m"),
 }
 SEPARADOR = 900  # los controladores del separador usan 900 más la posición de su acceso
+NORMA = Normativa()
 _MEDIDAS_ISLA = ("largo_isla", "ancho_isla", "giro_isla")
 
 class SesionCompleja(Sesion):
@@ -116,6 +118,8 @@ class SesionCompleja(Sesion):
                            for k, i in enumerate(geo.islas) if i.estacion is not None},
             "anchos": {a: {s: round(sum(c["width_m"] for c in self._carriles(a, s)), 3)
                            for s in ("in", "out")} for a in inter.accesos},
+            "compartidos": {f"{a}-{i}": aviso_compartidos({(a, i): m})
+                            for (a, i), m in carriles_compartidos(geo, NORMA).items()},
             "parametros": asdict(inter.parametros), "pasos": [self.paso_angulo, self.paso],
             "formas": escena.formas, "controles": escena.controles, "radio": escena.radio,
             "deshacer": self._pos > 0, "rehacer": self._pos < len(self._historia) - 1,
@@ -307,7 +311,6 @@ class SesionCompleja(Sesion):
             self._cruce["accesses"].append(esquema.acceso_nuevo(a, angulo % 360))
             self._cruce["accesses"].sort(key=lambda x: TODOS_LOS_ACCESOS.index(x["id"]))
             self._conectar(a)
-            self._despejar_cebra(a)
             self.acceso, self.sel = a, ["acceso", a]
             # Cada acceso adicional suele necesitar su propia fase.
             par, n = self._cruce["parameters"], len(self._cruce["accesses"])
@@ -316,18 +319,6 @@ class SesionCompleja(Sesion):
                 par["max_fases"] = max(par.get("max_fases", usual), min(MAX_FASES, usual + n - 4))
             return
         raise error
-
-    def _despejar_cebra(self, a: str) -> None:
-        """Retira la cebra de un acceso nuevo hasta donde la esquina ya casi no ensancha la calzada.
-
-        Con ángulos cerrados la curva de la esquina es larga y la cebra se montaría sobre las vecinas.
-        """
-        cebra = self._datos(a)["crosswalk"]
-        while cebra["offset_m"] < 20:
-            g = Geometria(esquema.a_interseccion(self.doc)).accesos[a]
-            if g.longitud_cebra <= g.borde_entrada - g.borde_salida + 2:
-                break
-            cebra["offset_m"] += 1
 
     def _conectar(self, nuevo: str) -> None:
         """Ajusta los movimientos de los carriles mixtos al acceso que se acaba de agregar."""
@@ -454,8 +445,19 @@ class SesionCompleja(Sesion):
         self.acceso, self.sel = a, ["cebra" if existe else "acceso", a]
 
     def _op_agregar_isla(self, x, y, clase, forma="rectangle", acceso=None):
-        """Isla en un punto del dibujo. Si cae en un acceso, queda asociada a él."""
-        geo, p = Geometria(self.inter), np.array([x, -y])
+        """Isla en un punto del dibujo, o en la esquina del acceso elegido si no se da el punto.
+
+        Si cae en un acceso, queda asociada a él.
+        """
+        geo = Geometria(self.inter)
+        if x is None:
+            g = geo.accesos[self.acceso]
+            p = g.punto(g.esquina + 2.5, g.borde_entrada + 2)
+        else:
+            p = np.array([x, -y])
+        if x is not None and not geo.en_la_interseccion(p):
+            raise ErrorDeDatos("Ese punto está fuera de la intersección. Elija la calzada de un "
+                               "acceso, el centro o una esquina.")
         largo, ancho = {"separator": (8, 0.6), "refuge": (3, 2)}.get(clase, (5, 3))
         usados = {i["id"] for i in self._cruce["islands"]}
         n = next(k for k in range(1, 1000) if f"IS{k}" not in usados)
@@ -597,12 +599,16 @@ class SesionCompleja(Sesion):
             self.sel = ["isla", indice]
             dato, real = self._cruce["islands"][indice], geo.islas[indice]
         if dato["shape"] == "polygon":
+            if not geo.en_la_interseccion(p):
+                return
             dx, dy = (_medida(p[k] - c, paso, -500, 500) for k, c in enumerate((real.x, real.y)))
             dato["vertices"] = [[round(a + dx, 2), round(b + dy, 2)] for a, b in dato["vertices"]]
             return
         g = geo.accesos.get(real.acceso)
         u, v = (g.u, g.r) if g else (np.eye(2)[0], np.eye(2)[1])
         if tipo == "isla":
+            if not geo.en_la_interseccion(p):
+                return  # sigue en el último lugar válido
             if g:
                 dato["station_m"] = _medida(p @ u - g.esquina, paso, -100, 500)
                 dato["lateral_m"] = _medida(p @ v, paso, -50, 50)
@@ -638,6 +644,7 @@ class SesionCompleja(Sesion):
                 "otros_puntos": _tabla(t.puntos_conflicto(res, ("peatonal", "proximidad"))),
                 "por_usuario": _tabla(t.conflictos_por_usuario(res)),
                 "demanda": _tabla(t.volumenes(res)),
+                "aviso": aviso_compartidos(carriles_compartidos(res.geo, NORMA)),
             }
         return _json(datos)
 

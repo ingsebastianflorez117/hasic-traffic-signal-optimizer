@@ -82,7 +82,28 @@ def ubicacion_sp23(norma: Normativa, velocidad: float) -> float:
     return next((d for limite, d in tabla if velocidad <= limite), tabla[-1][1])
 
 
-def diagnosticar_geometria(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
+def carriles_compartidos(geo: Geometria, norma: Normativa) -> dict[tuple[str, int], list[str]]:
+    """Carriles que reúnen demasiados movimientos, con los códigos de cada uno."""
+    lista, maximo = {}, int(norma.valor("carril_compartido"))
+    for a, acc in geo.inter.accesos.items():
+        for i, c in enumerate(acc.carriles):
+            giros = [g for g in giros_de(a) if g in c.giros and clase_giro(a, g) != GIRO_U]
+            if len(giros) > maximo:
+                lista[a, i] = [codigo_flujo(a, g, c.tipo) for g in giros]
+    return lista
+
+
+def aviso_compartidos(lista: dict[tuple[str, int], list[str]]) -> str:
+    """Una sola advertencia para todos los carriles de `carriles_compartidos`."""
+    if not lista:
+        return ""
+    cuales = "; ".join(f"{a}{i + 1}, con {', '.join(m)}" for (a, i), m in lista.items())
+    return (f"Demasiados movimientos en un solo carril: {cuales}. El que espera para girar detiene a "
+            "los demás y todos reciben el mismo verde. Agregue carriles y separe al menos la "
+            "izquierda, el directo y la derecha.")
+
+
+def diagnosticar_geometria(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo]:
     h: list[Hallazgo] = []
 
     def revisar(ok, lugar, tema, detalle, clave, si_falla=INCUMPLE):
@@ -186,8 +207,32 @@ def diagnosticar_geometria(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
             "no_bloquear",
         )
     if inter.complejo:
+        for (a, i), m in carriles_compartidos(geo, norma).items():
+            h.append(Hallazgo(ADVERTENCIA, f"Acceso {NOMBRE_ACCESO[a]}", "Carril compartido",
+                              aviso_compartidos({(a, i): m}), norma.cita("carril_compartido")))
+        h += _nucleo(geo, puntos, norma)
         h += _tipos_de_carril(geo, norma) + _demanda_sin_carril(geo) + _islas(geo, norma)
     h += _parametros(inter.parametros, norma)
+    return h
+
+
+def _nucleo(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo]:
+    """Los puntos de conflicto quedan dentro del núcleo, y este no se alarga por ángulos cerrados."""
+    fuera = [p for p in puntos if not geo.en_nucleo((p.x, p.y))]
+    nombres = ", ".join(dict.fromkeys(f"{p.a} con {p.b}" for p in fuera))
+    h = [Hallazgo(
+        INCUMPLE if fuera else CUMPLE, "Intersección", "Núcleo",
+        f"Hay {len(fuera)} puntos de conflicto fuera del núcleo: {nombres}." if fuera else
+        f"Los {len(puntos)} puntos de conflicto y las cebras están dentro del núcleo, que termina en "
+        "las líneas de detención.", norma.cita("nucleo_radio"))]
+    limite = norma.valor("nucleo_radio")
+    for a, g in geo.accesos.items():
+        if g.esquina > limite:
+            h.append(Hallazgo(
+                ADVERTENCIA, f"Acceso {NOMBRE_ACCESO[a]}", "Acceso muy cerrado",
+                f"Su calzada se separa de la vecina a {g.esquina:.1f} m del centro, más de "
+                f"{limite:.0f} m, y la cebra no puede ir antes. Abra el ángulo o reduzca los anchos.",
+                norma.cita("nucleo_radio")))
     return h
 
 
@@ -257,6 +302,11 @@ def _islas(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
             continue
         nombre = isla.nombre or f"{k}"
         lugar = nombre if nombre.startswith("Separador") else f"Isla {nombre}"
+        if not geo.en_la_interseccion((isla.x, isla.y)):
+            h.append(Hallazgo(
+                INCUMPLE, lugar, "Isla fuera de la intersección",
+                "Su centro no está en el núcleo, en una esquina ni en la calzada de un acceso. No "
+                "influye en el cálculo; muévala o elimínela.", norma.cita("nucleo_radio")))
         invadidos, pisados = _carriles_invadidos(geo, isla), set()
         for (a, sentido, i), ancho in invadidos.items():
             pisados.add((a, sentido, i))

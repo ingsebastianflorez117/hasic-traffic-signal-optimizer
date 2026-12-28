@@ -20,7 +20,7 @@ MODOS.complejo = {
   paneles: Object.fromEntries(Object.entries(PANELES_EDITOR).map(([n, f]) => [n, () => inspector() + f()])),
   paginas: PAGINAS_EDITOR,
   leer: leerEditor,
-  firma: () => [est.sel, est.accesos, est.giros[est.acceso], est.demanda.map(f => f.slice(1)), cruce().max_accesses,
+  firma: () => [est.sel, est.accesos, est.giros[est.acceso], est.compartidos, est.demanda.map(f => f.slice(1)), cruce().max_accesses,
     cruce().accesses.map(paraFirma), cruce().islands.map(x => [x.id, x.kind, x.shape, x.access, x.vertices?.length]),
     est.inter.intersections.length, est.inter.connections.length],
   valores: valoresEditor,

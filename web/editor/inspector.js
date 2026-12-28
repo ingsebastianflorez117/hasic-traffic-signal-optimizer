@@ -72,6 +72,7 @@ const FICHAS = {
       num('Ancho', rutaAcceso('lanes', k, 'width_m'), 1, 7, 2, 'm') +
       (s === 'in' ? `<div class="giros">${est.giros[a].map(([m, rotulo]) =>
         `<label><input type="checkbox" id="m-${esc(m)}" data-mov='${JSON.stringify([a, i, m])}'>${esc(rotulo)}</label>`).join('')}</div>` : '') +
+      (est.compartidos[`${a}-${i}`] && s === 'in' ? `<p class="mal" id="compartido">${esc(est.compartidos[`${a}-${i}`])}</p>` : '') +
       `<div class="fila chica">${accion('Hacia el separador', 'mover_carril', a, s, i, -1)}${accion('Hacia el andén', 'mover_carril', a, s, i, 1)}${
         accion('Invertir sentido', 'sentido_carril', a, s, i)}${accion('Eliminar', 'quitar_carril', a, s, i)}</div>`;
   },
@@ -83,7 +84,7 @@ const FICHAS = {
       num('Longitud', r('length_m'), 1, 120, 2, 'm') +
       `<label class="marca"><input type="checkbox" id="medir">Medir la longitud sobre el dibujo</label>
       <p id="tramos" class="suave"></p>` +
-      num('Retranqueo', r('offset_m'), 0, 30, 2, 'm', 'Del borde de la calzada que se cruza al inicio de la cebra') +
+      num('Retranqueo', r('offset_m'), 0, 30, 2, 'm', 'Del borde de la calzada que se cruza al inicio de la cebra. En esquinas muy cerradas la cebra se corre hasta donde empieza el andén') +
       num('Volumen peatonal', r('pedestrians_per_hour'), 0, 20000, 0, 'peat/h') +
       num('Caras peatonales', r('signal_faces'), 0, 8, 0) +
       `<div class="fila chica">${doble && !(tieneSeparador(x) && x.splitter_island.refuge) ? accion('+ Refugio', 'agregar_separador', a, true) : ''}${

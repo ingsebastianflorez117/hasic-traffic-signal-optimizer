@@ -101,7 +101,7 @@ from hasic.web.sesion_compleja import SesionCompleja
 }
 
 // Abre un modo. Cada uno conserva su documento y su historial al pasar al otro.
-const INICIAL = {simple: ['Sesion', 'interseccion_tipo'], complejo: ['SesionCompleja', 'cruce_brt_bici']};
+const INICIAL = {simple: ['Sesion', 'interseccion_tipo'], complejo: ['SesionCompleja', 'cruce_carriles_separados']};
 function entrar(modo, documento) {
   if (!sesiones[modo]) {
     const [clase, ejemplo] = INICIAL[modo], Clase = py.globals.get(clase);

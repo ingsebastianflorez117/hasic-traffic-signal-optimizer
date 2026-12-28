@@ -15,8 +15,8 @@ const PANELES_EDITOR = {
       h2('Agregar') +
       `<div class="fila"><label for="angulo-nuevo">Acceso a</label><input id="angulo-nuevo" class="corto" inputmode="decimal" value="45"><span>grados</span><button data-nuevo-acceso${lleno ? ' disabled' : ''}>+ Acceso</button></div>` +
       parrafo(`Tiene ${est.accesos.length} de ${cruce().max_accesses} accesos. El máximo se cambia en Parámetros.`) +
-      `<div class="fila">${Object.entries({island: 'Isla', separator: 'Separador', refuge: 'Refugio'}).map(([k, n]) => accion(`+ ${n}`, 'agregar_isla', 22, -22, k)).join('')}</div>` +
-      parrafo('Aparecen en la esquina nororiental; arrástrelos a su sitio. Con clic derecho en el dibujo se agregan donde haga clic.');
+      `<div class="fila">${Object.entries({island: 'Isla', separator: 'Separador', refuge: 'Refugio'}).map(([k, n]) => accion(`+ ${n}`, 'agregar_isla', null, null, k)).join('')}</div>` +
+      parrafo('Aparecen en la esquina del acceso elegido; arrástrelos a su sitio. Con clic derecho en el dibujo se agregan donde haga clic. Una isla no puede quedar fuera de la intersección.');
   },
   Volúmenes() {
     return parrafo('Por hora. Puede pegar un bloque copiado de Excel en la primera tabla. Si un movimiento BRT o de bicicleta no tiene carril propio, su volumen circula por los carriles mixtos.') +

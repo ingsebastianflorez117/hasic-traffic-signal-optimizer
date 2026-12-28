@@ -122,7 +122,7 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
   assert.strictEqual(await p.evaluate(() => est.accesos.length), 5);
 
   // 6. Isla triangular en la esquina, asociada a un acceso.
-  await menu(16, 16, 'Agregar isla aquí');
+  await menu(11, 10.5, 'Agregar isla aquí');
   await p.selectOption('#forma-isla', 'triangle');
   await calculado();
   await p.selectOption('#acceso-isla', 'E');

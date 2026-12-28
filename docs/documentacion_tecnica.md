@@ -215,9 +215,9 @@ Notas de interpretación:
   23-23-26-21, amarillos y saturación de giro.
 - Se generan 60 intersecciones al azar y se comprueba cada plan segundo a segundo, con código
   independiente del que lo creó.
-- `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`
-  y `tests/aceptacion_1a1.js` hacen las pruebas de aceptación [1A](prueba_aceptacion_1a.md) y
-  [1A.1](prueba_aceptacion_1a1.md) en el navegador.
+- `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`,
+  `aceptacion_1a1.js` y `aceptacion_1a2.js` hacen en el navegador las pruebas de aceptación
+  [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md) y [1A.2](prueba_aceptacion_1a2.md).
 
 ## 12. Límites
 

@@ -16,6 +16,19 @@ que trae el archivo en `conflicts` no se leen.
 4. BRT y bici salen por un carril de su mismo tipo. Si no hay, salen por los mixtos; la bicicleta
    conserva el lado del andén. Un vehículo mixto nunca sale por un carril BRT o bici.
 
+### Núcleo
+
+El núcleo es la calzada común: llega en cada acceso hasta la línea de detención, o hasta donde termina la curva
+de la esquina si queda más lejos. En el dibujo es la línea discontinua que aparece con las trayectorias. Las
+cebras, las líneas de detención y los puntos X y M quedan ahí o en su borde.
+
+- El borde de un acceso está donde su calzada se separa de las vecinas. Con ángulos cerrados y vías anchas
+  queda lejos del centro; si pasa de 25 m, el diagnóstico lo advierte.
+- En esquinas de menos de 90° la curva no se alarga más que en una recta con el mismo radio.
+- En esquinas de menos de 75° la cebra se corre lo necesario para llegar al andén que separa los accesos.
+- Una isla no se puede poner ni arrastrar fuera del núcleo, las esquinas y los accesos. Si un archivo la
+  trae afuera, el diagnóstico la marca como incumplimiento.
+
 ## 2. Qué pares se comparan
 
 - Todas las corrientes de accesos distintos.

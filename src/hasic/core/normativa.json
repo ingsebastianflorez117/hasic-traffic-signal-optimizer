@@ -38,6 +38,8 @@
     "continuidad_carril": {"valor": 1, "unidad": "", "fuente": "hasic", "numeral": "carriles BRT y bici"},
     "semaforo_bici": {"valor": 1, "unidad": "", "fuente": "manual", "numeral": "4.6.10 y 6.2.6"},
     "senda_bici": {"valor": 1, "unidad": "", "fuente": "manual", "numeral": "6.2.5.4"},
+    "nucleo_radio": {"valor": 25, "unidad": "m", "fuente": "hasic", "numeral": "núcleo de la intersección"},
+    "carril_compartido": {"valor": 3, "unidad": "movimientos", "fuente": "hasic", "numeral": "carriles compartidos"},
     "isla_trayectoria": {"valor": 1, "unidad": "", "fuente": "hasic", "numeral": "islas"},
     "verde_minimo_peatonal": {"valor": 7, "unidad": "s", "fuente": "manual", "numeral": "4.6.8.4"},
     "v_entrada_vehiculo": {"valor": 25.2, "unidad": "km/h", "fuente": "manual", "numeral": "4.4.4"},
