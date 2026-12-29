@@ -75,7 +75,7 @@ abre, pero necesita más accesos para calcular.
 | `crosswalk` | | `enabled` (true), `width_m` (2, el mínimo del Manual), `length_m` (`null`: se mide en el dibujo), `offset_m` (2), `pedestrians_per_hour` (0), `signal_faces` (2) |
 | `splitter_island` | | Separador central, ver abajo |
 | `stop_line` | | `offset_m` (1,2) hasta la cebra y `width_m` (0,5) |
-| `signals` | | `faces` (2) y `sp23_m` (80; `null` si no hay señal SP-23) |
+| `signals` | | `faces` (2), cabezas para los carriles mixtos; `sp23_m` (80; `null` si no hay señal SP-23); `ahead_m` (0, de 0 a 30), de la línea de parada al semáforo hacia el cruce; `lateral_m` (`[]`), distancia de cada cabeza al eje del acceso, con `null` en las que van en su lugar usual. Los dos últimos solo cambian la ubicación |
 | `volumes` | | Volúmenes por hora, ver abajo |
 
 ### Carril (`lanes`)
