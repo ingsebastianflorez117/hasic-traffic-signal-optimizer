@@ -60,6 +60,7 @@
     "bici_mezclada_hora": {"valor": 0.1, "unidad": "", "fuente": "hasic", "numeral": "la hora pico es el 10 % del día"},
     "senda_glorieta": {"valor": 1, "unidad": "", "fuente": "nacto", "numeral": "glorietas"},
     "vehiculo_en_cola": {"valor": 6, "unidad": "m", "fuente": "hasic", "numeral": "cola hasta el anillo"},
+    "cola_glorieta": {"valor": 20, "unidad": "m", "fuente": "hasic", "numeral": "bloqueo del anillo por cola"},
     "mini_inscrito_min": {"valor": 23, "unidad": "m", "fuente": "uptc", "numeral": "tabla 10 y pág. 69"},
     "mini_inscrito_c3": {"valor": 27, "unidad": "m", "fuente": "uptc", "numeral": "tabla 10 y pág. 69"},
     "mini_inscrito_max": {"valor": 32, "unidad": "m", "fuente": "uptc", "numeral": "tabla 10 y pág. 69"},

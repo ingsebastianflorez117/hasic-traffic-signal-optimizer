@@ -101,7 +101,8 @@ def test_mover_el_semaforo_mueve_la_linea_y_cambia_los_entretiempos(sesion):
     sesion.mover("semaforo", c["indice"], c["x"] + 8, c["y"])
     doc = json.loads(sesion.documento())
     este = next(x for x in doc["intersections"][0]["accesses"] if x["id"] == "E")
-    assert este["stop_line"]["offset_m"] == pytest.approx(9.2)
+    # En una glorieta, la cebra va con la línea: cambia la distancia al anillo y no la que hay entre ellas.
+    assert (este["crosswalk"]["offset_m"], este["stop_line"]["offset_m"]) == (28, 1.2)
     assert json.loads(sesion.calcular())["entretiempos"]["filas"] != antes
 
 

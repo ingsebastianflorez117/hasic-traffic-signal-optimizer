@@ -10,4 +10,5 @@
 - [Prueba de aceptación de la Fase 1B: glorieta y divergencias](prueba_aceptacion_1b.md)
 - [Prueba de aceptación de la Fase 1B.1: reactividad, semáforos y regla](prueba_aceptacion_1b1.md)
 - [Prueba de aceptación de la Fase 1C: glorietas según la norma](prueba_aceptacion_1c.md)
+- [Prueba de aceptación de la Fase 1C.1: distancia al anillo](prueba_aceptacion_1c1.md)
 - [Caso de estudio](caso_estudio.md)

@@ -105,21 +105,21 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
   await probar('eliminar la cebra del Sur', async () => { await elegir('cebra', 'S'); await boton('Eliminar cebra'); });
 
   // 5. Semáforo y línea de parada: van juntos, se guardan en el JSON y cambian el despeje.
-  const linea = a => p.evaluate(a => est.inter.intersections[0].accesses.find(x => x.id === a).stop_line.offset_m, a);
+  const linea = a => p.evaluate(a => est.inter.intersections[0].accesses.find(x => x.id === a), a).then(x => x.crosswalk.offset_m);  // la línea va con la cebra
   const entretiempos = () => p.evaluate(() => JSON.stringify(res.entretiempos.filas));
   const tz = await entretiempos();
   await elegir('anillo');
   await arrastrar("c => c.tipo === 'semaforo' && /^Semáforo E-1/.test(c.ayuda)", (x, y) => [x + 8, y]);
   await calculado();
   const celdas = JSON.parse(tz).flat(), nuevas = JSON.parse(await entretiempos()).flat();
-  informe.semaforo_movido = {linea_de_parada: [1.2, await linea('E')], entretiempos_que_cambian: nuevas.filter((v, i) => v !== celdas[i]).length, ...await medir()};
-  assert(Math.abs(await linea('E') - 9.2) <= 0.25, await linea('E'));
+  informe.semaforo_movido = {cebra_al_anillo: [20, await linea('E')], entretiempos_que_cambian: nuevas.filter((v, i) => v !== celdas[i]).length, ...await medir()};
+  assert(Math.abs(await linea('E') - 28) <= 0.25, await linea('E'));
   assert.notStrictEqual(await entretiempos(), tz);
   await p.click('#b-deshacer'); await calculado();
   assert.strictEqual(await entretiempos(), tz);
   await arrastrar("c => c.tipo === 'linea' && /parada O/.test(c.ayuda)", (x, y) => [x - 6, y]);
   await calculado();
-  assert(Math.abs(await linea('O') - 7.2) <= 0.25);
+  assert(Math.abs(await linea('O') - 26) <= 0.25);
   assert.notStrictEqual(await entretiempos(), tz);
   await foto('04_linea_movida');
   await p.click('#b-deshacer'); await calculado();
@@ -174,7 +174,7 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
 
   // 8. Incumplimientos: lleva al detalle. Desempeño explica el nivel.
   await p.click('#b-incumple');
-  assert.strictEqual(await p.locator('#pagina tbody tr').count(), antes.Incumplimientos);
+  assert.strictEqual(await p.locator('#pagina > .scroll tbody tr').count(), antes.Incumplimientos);
   await foto('09_incumplimientos');
   await p.click('[data-filtro=""]');
   await ver('Desempeño');

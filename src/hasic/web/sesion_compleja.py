@@ -37,10 +37,16 @@ from ..core.codificacion import (
 )
 from ..core.conflictos import puntos_de_conflicto
 from ..core.demanda import asignar_demanda
-from ..core.entretiempos import largos_de_tramos
+from ..core.entretiempos import (
+    despeje_peatonal,
+    largos_de_tramos,
+    longitud_cruce,
+    verde_minimo_peatonal,
+)
 from ..core.geometria import Geometria
+from ..core.glorieta import CEBRA_MAS_CERCANA
 from ..core.modelo import ErrorDeDatos, Interseccion
-from ..core.normativa import Normativa, aviso_compartidos, carriles_compartidos
+from ..core.normativa import ADVERTENCIA, Normativa, aviso_compartidos, carriles_compartidos
 from ..gui.controles import Control, acceso_en, controles_de_acceso, mover_control
 from ..utils import planta as gr
 from .escena import Escena
@@ -132,6 +138,7 @@ class SesionCompleja(Sesion):
                            for s in ("in", "out")} for a in inter.accesos},
             "compartidos": {f"{a}-{i}": aviso_compartidos({(a, i): m})
                             for (a, i), m in carriles_compartidos(geo, NORMA).items()},
+            "distancias": _distancias(geo),
             "radios": {a: [round(c[2], 1) for c in g.curvas] for a, g in geo.accesos.items()},
             "parametros": asdict(inter.parametros), "pasos": [self.paso_angulo, self.paso],
             "formas": escena.formas, "controles": escena.controles, "radio": escena.radio,
@@ -682,6 +689,14 @@ class SesionCompleja(Sesion):
     def _op_semaforos_usuales(self, a):
         self._datos(a)["signals"] |= {"ahead_m": 0, "lateral_m": []}
 
+    def _op_igualar_distancia(self, a):
+        """Lleva a todos los accesos de la glorieta la distancia al anillo que tiene `a`."""
+        origen = self._datos(a)
+        for x in self._cruce["accesses"]:
+            if x["crosswalk"]["enabled"] == origen["crosswalk"]["enabled"]:
+                parte = "crosswalk" if x["crosswalk"]["enabled"] else "stop_line"
+                x[parte]["offset_m"] = origen[parte]["offset_m"]
+
     def _op_cebra(self, a, existe):
         self._datos(a)["crosswalk"]["enabled"] = existe
         self.acceso, self.sel = a, ["cebra" if existe else "acceso", a]
@@ -828,6 +843,8 @@ class SesionCompleja(Sesion):
         elif tipo == "largo_cebra":
             centro = sum(g.lado_cebra) / 2
             dato["crosswalk"]["length_m"] = _medida(2 * (d - centro), 0.1, 1, 120)
+        elif tipo == "retranqueo" and geo.anillo:
+            dato["crosswalk"]["offset_m"] = _medida(t - g.esquina, self.paso, CEBRA_MAS_CERCANA, 30)
         else:
             mover_control(inter, geo, a, Control(tipo, *p, indice), p)
             acc = inter.accesos[a]
@@ -836,7 +853,11 @@ class SesionCompleja(Sesion):
                                   "detencion": acc.distancia_detencion}[tipo]
 
     def _mover_linea(self, tipo, indice, p, geo) -> None:
-        """Mueve la línea de parada. Los semáforos van con ella; cada uno, además, se corre a los lados."""
+        """Mueve la línea de parada. Los semáforos van con ella; cada uno, además, se corre a los lados.
+
+        En una glorieta también va la cebra, que conserva su distancia a la línea: lo que cambia es la
+        distancia de todo el conjunto al anillo.
+        """
         k, j = divmod(indice - CABEZAS, CABEZAS_POR_ACCESO) if tipo == "semaforo" else (indice - LINEAS, 0)
         a = TODOS_LOS_ACCESOS[k]
         self.acceso, self.sel = a, ["semaforos" if tipo == "semaforo" else "linea", a]
@@ -851,7 +872,12 @@ class SesionCompleja(Sesion):
                 laterales[j] = _medida(d, self.paso, -60, 60)
                 dato["signals"]["lateral_m"] = laterales
         base = g.cebra_fin if g.cebra_fin is not None else g.esquina
-        if abs(t - g.detencion) >= self.paso / 2:
+        if abs(t - g.detencion) < self.paso / 2:
+            return
+        if geo.anillo and g.cebra_ini is not None:
+            nueva = t - (g.detencion - g.cebra_ini) - g.esquina
+            dato["crosswalk"]["offset_m"] = _medida(nueva, self.paso, CEBRA_MAS_CERCANA, 30)
+        else:
             dato["stop_line"]["offset_m"] = _medida(t - base, min(self.paso, 0.1), 0, 30)
 
     def _pieza(self) -> int | None:
@@ -933,12 +959,17 @@ class SesionCompleja(Sesion):
                 "demanda": _tabla(t.volumenes(res)),
                 "aviso": aviso_compartidos(carriles_compartidos(res.geo, NORMA)),
                 "brt": sum(v.total for acc in res.inter.accesos.values() for v in acc.volumenes_brt.values()),
+                "distancias": _distancias(res.geo), "peatonal": _peatonal(res),
                 "semaforos": _tabla(t.semaforos(res)), "nota_demora": t.nota_demora(res),
                 "entrecruzamiento": _tabla(t.entrecruzamiento(res)) if res.geo.anillo else None,
                 "nota_secciones": t.NOTA_SECCIONES,
             }
             for p, (_, ev) in zip(datos["planes"], self._planes()):
-                p |= {"desglose": _tabla(t.desglose_demora(res, ev)), "por_fase": _tabla(t.demora_por_fase(res, ev)),
+                p |= {"advierte": sum(h.estado == ADVERTENCIA for h in res.geometria + ev.hallazgos),
+                      "por_grupo": _tabla(t.hallazgos_por_grupo(res.geometria + ev.hallazgos)),
+                      "perdido": round(ev.plan.tiempo_perdido) if ev.plan.fases else 0,
+                      "seguridad": [[f.amarillo, f.todo_rojo] for f in ev.plan.fases],
+                      "desglose": _tabla(t.desglose_demora(res, ev)), "por_fase": _tabla(t.demora_por_fase(res, ev)),
                       "ceden": _tabla(t.entradas_cediendo(res, ev)) if any(c.cede for c in res.carriles) else None,
                       "por_movimiento": _tabla(t.demora_por_movimiento(res, ev)),
                       "explicacion": t.explicar_nivel(res, ev), "malo": p["malo"] or ev.nivel == "F"}
@@ -998,6 +1029,8 @@ class EscenaCompleja(Escena):
             acc = geo.inter.accesos[a]
             base = "la cebra" if g.cebra_fin is not None else "el borde del cruce"
             ayuda = f"Línea de parada {a} a {acc.distancia_detencion:.2f} m de {base}"
+            if geo.anillo and g.cebra_ini is not None:
+                ayuda = f"Cebra {a} a {g.cebra_ini - g.esquina:.2f} m del anillo; {ayuda[0].lower()}{ayuda[1:]}"
             medio = (g.carriles[0][0] + g.borde_entrada) / 2
             t = g.detencion + acc.ancho_linea_detencion / 2
             self._control("linea", g.punto(t, medio), ayuda, LINEAS + k)
@@ -1046,6 +1079,10 @@ class EscenaCompleja(Escena):
                               f"{c.ayuda} ({NOMBRE_TIPO[g.tipos[c.indice]]})", c.indice)
             elif c.tipo == "cebra":
                 self._control("cebra", (c.x, c.y) + g.r * g.borde_salida / 4, c.ayuda)
+            elif c.tipo == "detencion" and geo.anillo and g.cebra_ini is not None:
+                continue  # la línea se arrastra con la cebra, desde su superficie
+            elif c.tipo == "retranqueo" and geo.anillo:
+                self._control(c.tipo, (c.x, c.y), f"Cebra {a} a {g.cebra_ini - g.esquina:.2f} m del anillo")
             elif c.tipo not in ("salida", "separador"):
                 self._control(c.tipo, (c.x, c.y), c.ayuda, c.indice)
         for i, (d, w) in enumerate(g.salidas):
@@ -1065,6 +1102,22 @@ class EscenaCompleja(Escena):
 
 def _al_dibujo(puntos, dec=2) -> list[list[float]]:
     return [[round(float(x), dec), round(-float(y), dec)] for x, y in puntos]
+
+
+def _peatonal(res) -> dict:
+    """Longitud de cruce (m), verde mínimo y despeje (s) de cada cebra."""
+    return {a: [round(longitud_cruce(res.geo, a), 1), verde_minimo_peatonal(res.geo, a), despeje_peatonal(res.geo, a)]
+            for a, g in res.geo.accesos.items() if g.cebra_ini is not None}
+
+
+def _distancias(geo) -> dict:
+    """Distancia al anillo de la cebra, la línea de parada y los semáforos de cada acceso de una glorieta."""
+    if not geo.anillo:
+        return {}
+    return {a: {"cebra": None if g.cebra_ini is None else round(g.cebra_ini - g.esquina, 2),
+                "linea": round(g.detencion - g.esquina, 2),
+                "semaforos": round(g.detencion - g.esquina - geo.inter.accesos[a].avance_semaforo, 2)}
+            for a, g in geo.accesos.items()}
 
 
 def _zona_linea(g, acc) -> np.ndarray:

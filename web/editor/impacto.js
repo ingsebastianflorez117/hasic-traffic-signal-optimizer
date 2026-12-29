@@ -54,14 +54,48 @@ $('avisos').addEventListener('click', async e => {
   if (e.target.id === 'b-resolver') preguntar('Movimientos sin carril', JSON.parse(await pedir('impacto')), []);
 });
 
+// Entretiempos que cambiaron entre dos cálculos con los mismos grupos: [par, antes, ahora].
+function entretiemposDistintos(a, b) {
+  if (!a || !b || JSON.stringify([a.indice, a.columnas]) !== JSON.stringify([b.indice, b.columnas])) return [];
+  return b.filas.flatMap((f, i) => f.map((v, j) => [`${b.indice[i]} a ${b.columnas[j]}`, a.filas[i][j], v]).filter(([, x, y]) => x !== y));
+}
+// Distancias al anillo que cambiaron, con los accesos que comparten el mismo cambio en un solo texto.
+function distanciasDistintas(a = {}, b = {}) {
+  const grupos = {};
+  for (const [k, que] of [['cebra', 'cebra'], ['linea', 'línea de parada'], ['semaforos', 'semáforos']]) for (const x in b) {
+    if (a[x] && a[x][k] !== null && b[x][k] !== null && a[x][k] !== b[x][k]) (grupos[`${que} de ${a[x][k]} a ${b[x][k]} m del anillo`] ??= []).push(x);
+  }
+  return Object.entries(grupos).map(([t, l]) => `${t} (${l.join(', ')})`);
+}
+// Hallazgos que aparecen o desaparecen. El valor de cada uno puede cambiar sin que cambie su resultado.
+function hallazgosDistintos(a, b) {
+  const clave = f => f.slice(0, 3).join(' | '), de = r => r?.planes?.[0]?.hallazgos.filas.filter(f => f[0] !== 'Cumple') ?? [];
+  const antes = de(a), ahora = de(b), k0 = new Set(antes.map(clave)), k1 = new Set(ahora.map(clave));
+  return {aparecen: ahora.filter(f => !k0.has(clave(f))), desaparecen: antes.filter(f => !k1.has(clave(f)))};
+}
+let ultimoDiagnostico = null;
+
 // Línea con lo que cambió entre dos cálculos seguidos.
 function compararResultados(antes, ahora) {
   const p = antes?.planes?.[0], q = ahora.planes?.[0];
+  ultimoDiagnostico = null;
   if (!p || !q) return '';
+  ultimoDiagnostico = hallazgosDistintos(antes, ahora);
   const ciclo = x => x.sin_semaforos ? 'sin semáforos' : x.ciclo;
+  const suma = (x, i) => x.seguridad.reduce((s, f) => s + f[i], 0), con = !p.sin_semaforos && !q.sin_semaforos;
+  const tz = con ? entretiemposDistintos(antes.entretiempos, ahora.entretiempos) : [];
+  const mayor = tz.reduce((m, x) => Math.abs(x[2] - x[1]) > Math.abs((m?.[2] ?? 0) - (m?.[1] ?? 0)) ? x : m, null);
+  const cruce = i => r => Object.values(r.peatonal).map(x => x[i]).join('/');
   const pares = [['Demanda BRT', antes.brt, ahora.brt], ['X', antes.cruces, ahora.cruces], ['M', antes.convergencias, ahora.convergencias],
-    ['D', antes.divergencias, ahora.divergencias], ['ciclo', ciclo(p), ciclo(q)], ['fases', p.fases, q.fases], ['saturación', p.saturacion, q.saturacion],
-    ['demora', p.demora, q.demora], ['nivel', p.nivel, q.nivel], ['incumplimientos', p.incumple, q.incumple]];
+    ['D', antes.divergencias, ahora.divergencias],
+    ...(con ? [['amarillo total', suma(p, 0), suma(q, 0)], ['todo rojo total', suma(p, 1), suma(q, 1)], ['tiempo perdido', p.perdido, q.perdido]] : []),
+    ['ciclo', ciclo(p), ciclo(q)], ['fases', p.fases, q.fases], ['saturación', p.saturacion, q.saturacion],
+    ['demora', p.demora, q.demora], ['nivel', p.nivel, q.nivel], ['cruce peatonal (m)', cruce(0)(antes), cruce(0)(ahora)],
+    ['verde mínimo peatonal', cruce(1)(antes), cruce(1)(ahora)], ['despeje peatonal', cruce(2)(antes), cruce(2)(ahora)],
+    ['incumplimientos', p.incumple, q.incumple], ['advertencias', p.advierte, q.advierte]];
   const distintos = pares.filter(([, a, b]) => a !== b).map(([n, a, b]) => `${n} ${a} → ${b}`);
-  return `Último cambio, alternativa recomendada: ${distintos.join(', ') || 'recalculado, sin diferencias en el resumen'}.`;
+  if (mayor) distintos.unshift(`${tz.length} ${tz.length === 1 ? 'entretiempo distinto' : 'entretiempos distintos'} (${mayor[0]}: ${mayor[1]} → ${mayor[2]} s)`);
+  const movio = distanciasDistintas(antes.distancias, ahora.distancias);
+  return `Último cambio, alternativa recomendada: ${[...movio, ...distintos].join(', ') || 'recalculado, sin diferencias en el resumen'}.${
+    movio.length && !tz.length && con ? ' Los entretiempos no cambian: rige el mínimo de amarillo más 1 s, o el redondeo al segundo.' : ''}`;
 }

@@ -184,7 +184,14 @@ omisión, el diagnóstico lo advierte. El campo **De la línea al semáforo** lo
 - El Manual 2024, numeral 6.1.3.8 (págs. 528 y 529), recomienda la cebra a 20 m o más de la glorieta, y a 5 m o más en
   una miniglorieta. Es la distancia al crear una y se puede cambiar. Con menos, el diagnóstico lo advierte y dice
   cuántos vehículos caben entre la cebra y el anillo. El motivo del Manual es que el peatón no cruce donde se
-  encuentran los vehículos; el riesgo de que la cola bloquee el anillo es un criterio de HASIC.
+  encuentran los vehículos.
+- **Bloqueo del anillo por cola** es otra advertencia, una por acceso, y es un criterio de HASIC: el Manual no lo dice. Sale
+  con la cebra a menos de 20 m, o de 5 m en una miniglorieta, y cuenta un vehículo por carril de salida cada 6 m.
+- Al acercar la cebra, la línea de parada va con ella: bajan S0 y Se, y con ellos tr, te y el entretiempo. X, M y D no
+  cambian de número, porque los recorridos por el anillo son los mismos. El amarillo tampoco: depende de la velocidad.
+- La longitud del cruce peatonal cambia solo si la cebra entra en la curva del bordillo, donde la calzada se ensancha.
+- El ciclo queda entre 60 y 200 s, como en un cruce. Solo pasa de 200 s si los verdes mínimos y los entretiempos no caben, y
+  el diagnóstico lo dice.
 
 ### Medidas que se revisan
 

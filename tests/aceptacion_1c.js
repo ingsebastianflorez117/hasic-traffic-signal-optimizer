@@ -70,7 +70,8 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
   await elegir('cebra', 'E');
   await poner('offset_m', 7);
   const cebra = (await hallazgos('Advertencia')).find(h => /Este.*Cebra en la glorieta/.test(h));
-  assert.match(cebra, /A 7\.0 m del anillo.*20 m o más.*cabe 1 vehículo.*lo bloquea.*Manual de Señalización Vial de Colombia 2024, 6\.1\.3\.8/);
+  assert.match(cebra, /A 7\.0 m del anillo.*20 m o más.*Manual de Señalización Vial de Colombia 2024, 6\.1\.3\.8/);
+  assert((await hallazgos('Advertencia')).some(h => /Este.*Bloqueo del anillo por cola.*cabe 1 vehículo.*lo bloquea.*Criterio HASIC/.test(h)));
   informe.cebra_a_7_m = cebra;
   await foto('03_cebra_a_7_m');
 
