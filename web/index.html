@@ -13,7 +13,8 @@
   <div class="menu"><button id="b-archivo" aria-haspopup="true" aria-expanded="false">Archivo</button>
     <div id="m-archivo" class="flotante" hidden>
       <button id="b-nueva">Nueva intersección</button>
-      <button id="b-glorieta" class="solo-editor">Nueva glorieta</button>
+      <button id="b-glorieta" class="solo-editor">Nueva glorieta, 2 carriles por sentido</button>
+      <button id="b-glorieta-basica" class="solo-editor">Nueva glorieta básica, 1 carril por sentido</button>
       <button id="b-abrir">Abrir archivo…</button>
       <button id="b-guardar" class="descarga">Guardar archivo</button>
       <hr>
@@ -39,17 +40,28 @@
   </section>
   <section id="resultados" aria-label="Dibujo y resultados">
     <div id="resumen"><p class="suave">Preparando el cálculo…</p></div>
+    <div id="viejo" role="status" hidden>Hay cambios sin recalcular: los resultados son de antes del último cambio. <button id="b-recalcular">Recalcular ahora</button></div>
+    <div id="avisos" role="status" hidden></div>
     <div class="pestanas" id="p-resultados" role="tablist"></div>
     <div id="dibujo">
       <div class="barra">
         <label><input type="checkbox" id="ver-conflictos"> Trayectorias y puntos de conflicto</label>
         <label class="solo-editor">Ajuste <select id="paso-angulo" aria-label="Ajuste del ángulo"><option value="1">1°</option><option value="5">5°</option><option value="15" selected>15°</option></select>
           <select id="paso-metros" aria-label="Ajuste de la distancia"><option value="0.05">0,05 m</option><option value="0.1">0,10 m</option><option value="0.25" selected>0,25 m</option><option value="0.5">0,50 m</option><option value="1">1,00 m</option></select></label>
+        <button id="b-medir" class="solo-editor" aria-pressed="false">Medir</button>
         <span class="aire"></span>
         <button id="b-menos" aria-label="Alejar">−</button><button id="b-mas" aria-label="Acercar">+</button><button id="b-ajustar">Ajustar vista</button>
       </div>
+      <div class="barra" id="regla" hidden>
+        <label>Ajuste de la regla <select id="regla-paso"><option value="0.25">0,25 m</option><option value="1">1 m</option><option value="0">Sin ajuste</option></select></label>
+        <label><input type="checkbox" id="regla-iman" checked>Imán a bordes y vértices</label>
+        <label><input type="checkbox" id="regla-cadena">Encadenar</label>
+        <select id="regla-rapida" aria-label="Medida de un elemento"></select>
+        <button id="regla-limpiar">Limpiar mediciones</button>
+        <span id="regla-dato" role="status"></span>
+      </div>
       <svg id="plano" role="img" aria-label="Planta de la intersección"></svg>
-      <ul class="leyenda solo-editor"><li class="l-mixed">Mixto</li><li class="l-brt">BRT</li><li class="l-bici">Bicicleta</li><li class="l-island">Isla</li><li class="l-separator">Separador</li><li class="l-refuge">Refugio</li></ul>
+      <ul class="leyenda solo-editor"><li class="l-mixed">Mixto</li><li class="l-brt">BRT</li><li class="l-bici">Bicicleta</li><li class="l-island">Isla</li><li class="l-separator">Separador</li><li class="l-refuge">Refugio</li><li class="l-semaforo">Semáforo</li><li class="l-cebra">Cebra</li><li class="l-parada">Línea de parada</li><li class="l-punto l-x con-puntos">Cruce</li><li class="l-punto l-m con-puntos">Convergencia</li><li class="l-punto l-d con-puntos">Divergencia</li><li class="l-punto l-p con-puntos">Vehículo y peatón</li><li class="l-nucleo con-puntos">Borde del núcleo</li></ul>
       <p class="suave ayuda"></p>
     </div>
     <div id="pagina" hidden></div>
@@ -60,12 +72,15 @@
   <p id="carga-texto">Descargando el motor de cálculo. La primera vez tarda más.</p>
   <progress id="carga-barra" max="1" value="0"></progress>
 </div></div>
+<dialog id="impacto" aria-labelledby="impacto-titulo"></dialog>
 <div id="contexto" class="flotante" role="menu" hidden></div>
 <div id="nota" role="status" hidden></div>
 <script src="app.js"></script>
 <script src="editor/inspector.js"></script>
 <script src="editor/paneles.js"></script>
 <script src="editor/plano.js"></script>
+<script src="editor/impacto.js"></script>
+<script src="editor/medir.js"></script>
 <script src="editor/modo.js"></script>
 <script src="inicio.js"></script>
 </body>

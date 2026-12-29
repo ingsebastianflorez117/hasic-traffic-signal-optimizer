@@ -69,6 +69,11 @@ def exportar_pdf(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
         e += _seccion("Planeamiento por fase", _tabla(tablas.planeamiento(res, ev), ancho, {1: 3}))
         e += _seccion("Tiempos por grupo semafórico", _tabla(tablas.grupos(res, ev), ancho, {1: 3}))
         e += _seccion("Capacidad y nivel de servicio", _tabla(tablas.desempeno(res, ev), ancho))
+        if res.inter.complejo:
+            e += _seccion("Desglose de la demora por carril", Paragraph(tablas.explicar_nivel(res, ev), _TXT),
+                          _tabla(tablas.desglose_demora(res, ev), ancho, {1: 1.6}), Paragraph(tablas.NOTA_DEMORA, _TXT))
+            e += _seccion("Demora por fase", _tabla(tablas.demora_por_fase(res, ev), ancho / 2))
+            e += _seccion("Demora por movimiento", _tabla(tablas.demora_por_movimiento(res, ev), ancho / 1.6))
     e += _seccion("Alternativas evaluadas", _tabla(tablas.alternativas(res), ancho, {9: 6}))
     e += _seccion(
         "Matriz de conflictos",
@@ -76,6 +81,8 @@ def exportar_pdf(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
         _tabla(tablas.matriz_conflictos(res).reset_index(names="Grupo"), ancho),
     )
     if res.inter.complejo:
+        e += [Paragraph("Semáforos y líneas de parada", _T2), _tabla(tablas.semaforos(res), ancho, {3: 2, 6: 1.6}),
+              Spacer(1, 8)]
         e += _seccion("Conflictos por tipo de usuario",
                       _tabla(tablas.conflictos_por_usuario(res), ancho))
         e += _seccion("Puntos X, M y D entre grupos",

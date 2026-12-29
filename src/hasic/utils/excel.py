@@ -32,6 +32,7 @@ def exportar_excel(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None
     _hoja(libro, "Conflictos", tablas.matriz_conflictos(res), indice="Grupo",
           nota=tablas.nota_matriz(res))
     if res.inter.complejo:
+        _hoja(libro, "Semáforos", tablas.semaforos(res))
         _hoja(libro, "Conflictos X, M y D", tablas.puntos_conflicto(res), nota=tablas.nota_puntos(res))
         _hoja(libro, "Resumen X, M y D", tablas.resumen_puntos(res), nota=tablas.nota_puntos(res))
         _hoja(libro, "X, M y D entre grupos", tablas.puntos_entre_grupos(res), indice="Grupo")
@@ -49,6 +50,11 @@ def exportar_excel(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None
               nota=f"Ciclo total: {ev.plan.ciclo:.0f} s")
         _hoja(libro, "Grupos", tablas.grupos(res, ev))
         _hoja(libro, "Desempeño", tablas.desempeno(res, ev), nota=nota_bici)
+        if res.inter.complejo:
+            _hoja(libro, "Desglose de la demora", tablas.desglose_demora(res, ev),
+                  nota=f"{tablas.explicar_nivel(res, ev)} {tablas.NOTA_DEMORA}")
+            _hoja(libro, "Demora por fase", tablas.demora_por_fase(res, ev))
+            _hoja(libro, "Demora por movimiento", tablas.demora_por_movimiento(res, ev))
     _hoja(libro, "Alternativas", tablas.alternativas(res))
     _hoja(libro, "Diagnóstico", tablas.hallazgos(res.geometria + (ev.hallazgos if ev else [])))
 

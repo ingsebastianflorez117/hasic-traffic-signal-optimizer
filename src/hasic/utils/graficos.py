@@ -34,6 +34,8 @@ from .planta import (
     extremos_cebra,
     flechas_carril,
     franjas_cebra,
+    linea_de_detencion,
+    lineas_de_carril,
     lineas_del_anillo,
     posiciones_semaforos,
     puntos_isla,
@@ -56,7 +58,7 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
     inter = geo.inter
     for a, g in geo.accesos.items():
         acc, lejos = inter.accesos[a], g.lejos
-        for zona, color in carriles_exclusivos(g):
+        for zona, color in carriles_exclusivos(geo, g):
             ax.add_patch(Polygon(zona, fc=color, ec="none"))
         if g.carriles and g.salidas:
             medio = acc.separador / 2
@@ -70,19 +72,10 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
                     ))
             else:
                 _linea(ax, g.punto(g.detencion, 0), g.punto(lejos, 0), AMARILLO, 1.2)
-        for lista, tipos in ((g.carriles, g.tipos), (g.salidas, g.tipos_salida)):
-            for (d1, w1), (d2, _), t1, t2 in zip(lista, lista[1:], tipos, tipos[1:]):
-                # Junto a un carril exclusivo la línea es continua (Manual 3.11.2).
-                trazo = (0, (6, 5)) if t1 == t2 else "-"
-                borde = d1 + math.copysign(w1 / 2, d2 - d1)
-                _linea(ax, g.punto(g.detencion, borde), g.punto(lejos, borde), "white", 0.7, trazo)
+        for (p, q), discontinua in lineas_de_carril(geo, g):
+            _linea(ax, p, q, "white", 0.7, (0, (6, 5)) if discontinua else "-")
         if g.carriles:
-            ax.add_patch(Polygon(
-                esquinas_rectangulo(
-                    g, g.detencion, g.detencion + acc.ancho_linea_detencion,
-                    g.carriles[0][0] - g.carriles[0][1] / 2, g.borde_entrada,
-                ), fc="white", ec="none",
-            ))
+            ax.add_patch(Polygon(linea_de_detencion(g, acc), fc="white", ec="none"))
             for (desvio, _), carril in zip(g.carriles, acc.carriles):
                 for linea in flechas_carril(g, desvio, carril.giros, g.detencion + 3):
                     _flecha(ax, linea, "white", 1.0)

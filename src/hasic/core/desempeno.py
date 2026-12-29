@@ -22,6 +22,8 @@ class DesempenoCarril:
     saturacion: float  # x = q / c
     demora: float  # s por vehículo
     cola: float  # m al terminar el rojo
+    d1: float = 0.0  # demora uniforme: la espera por el rojo
+    d2: float = 0.0  # demora incremental: llegadas al azar y sobresaturación
 
     @property
     def nivel(self) -> str:
@@ -37,11 +39,15 @@ def nivel_de_servicio(demora: float, x: float = 0.0) -> str:
 
 def demora_hcm(ciclo: float, verde: float, capacidad: float, x: float) -> float:
     """Demora uniforme más incremental del HCM 2000, con llegadas aleatorias."""
+    return sum(partes_demora(ciclo, verde, capacidad, x))
+
+
+def partes_demora(ciclo: float, verde: float, capacidad: float, x: float) -> tuple[float, float]:
     lam = verde / ciclo
     d1 = 0.5 * ciclo * (1 - lam) ** 2 / (1 - min(1.0, x) * lam) if lam < 1 else 0.0
     a = x - 1
     d2 = 900 * PERIODO * (a + math.sqrt(a * a + 4 * x / (capacidad * PERIODO)))
-    return d1 + d2
+    return d1, d2
 
 
 def evaluar(plan: Plan, carriles: list[CarrilCargado], par: Parametros) -> list[DesempenoCarril]:
@@ -60,8 +66,8 @@ def evaluar(plan: Plan, carriles: list[CarrilCargado], par: Parametros) -> list[
         rojo = plan.ciclo - efectivo
         # Cola que se forma en rojo más el excedente si la demanda supera la capacidad
         cola = c.flujo * rojo / 3600 + max(0.0, c.flujo - cap) * PERIODO
-        demora = demora_hcm(plan.ciclo, efectivo, cap, x) if c.flujo else 0.0
-        salida.append(DesempenoCarril(c, efectivo, cap, x, demora, cola * ESPACIO_VEHICULO))
+        d1, d2 = partes_demora(plan.ciclo, efectivo, cap, x) if c.flujo else (0.0, 0.0)
+        salida.append(DesempenoCarril(c, efectivo, cap, x, d1 + d2, cola * ESPACIO_VEHICULO, d1, d2))
     return salida
 
 

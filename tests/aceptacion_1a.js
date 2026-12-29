@@ -60,6 +60,7 @@ const RUTA = 'intersections-0-accesses';
   // Paso 4: el carril BRT del acceso Norte pasa a mixto.
   await elegir('carril', 'N', 'in', 0);
   await p.selectOption('#tipo-carril', 'mixed');
+  await p.click('#impacto button:text-is("Aplicar y recalcular")');  // desde la 1B.1, pregunta por la demanda BRT
   await calculado();
   informe.brt_a_mixto = await datos();
   await foto('04_brt_a_mixto');

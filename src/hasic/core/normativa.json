@@ -10,6 +10,7 @@
     "caras_minimas": {"valor": 2, "unidad": "caras", "fuente": "manual", "numeral": "4.5.3"},
     "caras_peatonales": {"valor": 2, "unidad": "caras", "fuente": "manual", "numeral": "4.5.3 y 4.6.4"},
     "distancia_detencion_cebra": {"valor": 1.2, "unidad": "m", "fuente": "manual", "numeral": "3.18.3"},
+    "poste_a_detencion": {"valor": 3, "unidad": "m", "fuente": "manual", "numeral": "4.5.1"},
     "linea_detencion_min": {"valor": 0.4, "unidad": "m", "fuente": "manual", "numeral": "3.15.1.1 y 3.18.3"},
     "linea_detencion_min_rapida": {"valor": 0.5, "unidad": "m", "fuente": "manual", "numeral": "3.15.1.1"},
     "linea_detencion_velocidad": {"valor": 50, "unidad": "km/h", "fuente": "manual", "numeral": "3.15.1.1"},

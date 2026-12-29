@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+import zlib
 from dataclasses import asdict
 
 import numpy as np
@@ -54,6 +55,10 @@ _DESTINO_JSON = {  # controlador del dibujo -> campo del JSON que escribe
 }
 ANILLO = 990  # índice del controlador de la isla central
 SEPARADOR = 900  # los controladores del separador usan 900 más la posición de su acceso
+CABEZAS = 700  # zonas de los semáforos: 700 más 25 por acceso y la posición de la cabeza
+LINEAS = 600  # zonas de las líneas de parada: 600 más la posición del acceso
+CABEZAS_POR_ACCESO = 25
+USUARIOS = dict(zip(("vehicle", "brt", "bici"), TIPOS_CARRIL))
 NORMA = Normativa()
 _MEDIDAS_ISLA = ("largo_isla", "ancho_isla", "giro_isla")
 
@@ -97,6 +102,10 @@ class SesionCompleja(Sesion):
             geo, puntos_de_conflicto(geo))
         return json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
 
+    def _firma(self) -> int:
+        """Identifica el documento: los resultados de otra firma son de antes del último cambio."""
+        return zlib.crc32(self._texto().encode())
+
     def estado(self) -> str:
         cruce, inter = self._cruce, self.inter
         self._revisar_seleccion()
@@ -105,7 +114,9 @@ class SesionCompleja(Sesion):
                                 len(cruce["islands"]))
         n = len(cruce["islands"])
         return _json({
-            "version": __version__, "inter": self.doc, "acceso": self.acceso, "sel": self.sel,
+            "version": __version__, "firma": self._firma(), "huerfanos": self._huerfanos(),
+            "medidas": medidas(geo), "cabezas": {a: [[round(c.lateral, 2), c.lugar] for c in gr.cabezas(geo, a)] for a in geo.accesos},
+            "inter": self.doc, "acceso": self.acceso, "sel": self.sel,
             "indice": cruce["accesses"].index(self._datos(self.acceso)),
             "accesos": [[a, f"{NOMBRE_ACCESO[a]} ({a})"] for a in inter.accesos],
             "giros": {a: [[codigo(a, g), f"{codigo(a, g)}  {nombre_giro(a, g)}"
@@ -178,7 +189,9 @@ class SesionCompleja(Sesion):
         return self._confirmar()
 
     def nueva(self, tipo: str = "") -> str:
-        self.doc = esquema.documento_glorieta() if tipo == "glorieta" else esquema.documento_nuevo()
+        """Cruce nuevo o, según `tipo`, "glorieta" o "glorieta_basica"."""
+        self.doc = (esquema.documento_glorieta(tipo == "glorieta_basica") if tipo.startswith("glorieta")
+                    else esquema.documento_nuevo())
         self._reiniciar_seleccion()
         return self._confirmar()
 
@@ -204,7 +217,7 @@ class SesionCompleja(Sesion):
 
     # --- selección ------------------------------------------------------------------------
     # Una selección es ["acceso", "N"], ["carril", "N", "in", 0], ["cebra", "N"],
-    # ["separador", "N"], ["isla", 0] o ["anillo"].
+    # ["separador", "N"], ["linea", "N"], ["semaforos", "N"], ["isla", 0] o ["anillo"].
     def seleccionar(self, *sel) -> str:
         self.sel = list(sel)
         if sel[0] != "isla":
@@ -219,6 +232,7 @@ class SesionCompleja(Sesion):
         que, *resto = self.sel
         existe = {
             "acceso": lambda: resto[0] in ids, "cebra": lambda: resto[0] in ids,
+            "linea": lambda: resto[0] in ids, "semaforos": lambda: resto[0] in ids,
             "separador": lambda: resto[0] in ids,
             "carril": lambda: resto[0] in ids and resto[2] < len(self._carriles(*resto[:2])),
             "isla": lambda: resto[0] < len(self._cruce["islands"]),
@@ -237,6 +251,9 @@ class SesionCompleja(Sesion):
     def bajo(self, x: float, y: float) -> str:
         """Selección que corresponde a un punto del dibujo, o null."""
         geo, p = Geometria(self.inter), np.array([x, -y])
+        for a in geo.accesos:
+            if any(np.hypot(*(p - c.punto)) <= 1.2 for c in gr.cabezas(geo, a)):
+                return _json(["semaforos", a])
         for i in reversed(range(len(geo.islas))):
             if _dentro(p, geo.islas[i].vertices):
                 n = len(self._cruce["islands"])
@@ -248,6 +265,8 @@ class SesionCompleja(Sesion):
             if (g.cebra_ini is not None and g.cebra_ini - 0.2 <= t <= g.cebra_fin + 0.2
                     and g.lado_cebra[0] <= d <= g.lado_cebra[1]):
                 return _json(["cebra", a])
+            if g.carriles and _dentro(p, _zona_linea(g, geo.inter.accesos[a]).tolist()):
+                return _json(["linea", a])
         if geo.anillo and np.hypot(*p) <= geo.anillo.exterior:
             return _json(["anillo"])
         donde = acceso_en(geo, p)
@@ -345,12 +364,22 @@ class SesionCompleja(Sesion):
             raise ErrorDeDatos("Debe quedar al menos un acceso.")
         self._cruce["accesses"].remove(self._datos(a))
         self._cruce["islands"] = [i for i in self._cruce["islands"] if i.get("access") != a]
+        if g := self._cruce.get("roundabout"):
+            g["signalized_accesses"] = [x for x in g["signalized_accesses"] if x != a]
+            if g["signal_mode"] == "partial" and not g["signalized_accesses"]:
+                g["signal_mode"] = "per_access"
+        self._quitar_movimientos_sin_salida()
+
+    def _quitar_movimientos_sin_salida(self) -> None:
+        """Borra de los carriles los movimientos hacia un acceso eliminado o sin carriles de salida."""
+        salidas = {x["id"]: {c["type"] for c in x["lanes"] if c["direction"] == "out"}
+                   for x in self._cruce["accesses"]}
         for x in self._cruce["accesses"]:
-            sobra = codigo(x["id"], esquema.movimiento_hacia(x["id"], a))
+            de = {codigo(x["id"], g): destino(x["id"], g) for g in giros_de(x["id"])}
             for c in x["lanes"]:
-                if sobra in c["movements"]:
-                    c["movements"].remove(sobra)
-                    c["movements"] = c["movements"] or self._movimiento_usual(x["id"])
+                quedan = [m for m in c["movements"] if {c["type"], MIXTO} & salidas.get(de[m], set())]
+                if quedan != c["movements"]:
+                    c["movements"] = quedan or self._movimiento_usual(x["id"])
 
     def _op_agregar_carril(self, a, sentido, tipo):
         """El BRT entra junto al separador, la bicicleta junto al andén y el mixto entre los dos."""
@@ -363,6 +392,133 @@ class SesionCompleja(Sesion):
         carriles.insert(pos, esquema.carril(tipo, sentido, movimientos=movimientos))
         self._reemplazar_carriles(a, sentido, carriles)
         self.acceso, self.sel = a, ["carril", a, sentido, pos]
+
+    # --- efecto de eliminar carriles y accesos ---------------------------------------------------
+    def _corrientes(self) -> dict[tuple[str, str, str], dict]:
+        """Cada movimiento y usuario con carril o con volumen: por dónde entra, por dónde sale y cuánto."""
+        inter = self.inter
+        lista = {}
+        for x in self._cruce["accesses"]:
+            a = x["id"]
+            acc = inter.accesos[a]
+            for u, tipo in USUARIOS.items():
+                for g in giros_de(a):
+                    m = codigo(a, g)
+                    v = x["volumes"][u].get(m, {})
+                    volumen = sum(n for k, n in v.items() if k != "phf")
+                    propios = [i for i, c in enumerate(acc.carriles) if c.tipo == tipo and g in c.giros]
+                    if not volumen and not propios:
+                        continue
+                    entra = next((t for t in (tipo, MIXTO) if g in acc.giros_habilitados(t)), None)
+                    b = inter.accesos.get(destino(a, g))
+                    tipos = {c.tipo for c in b.salidas} if b else set()
+                    sale = next((t for t in (entra, MIXTO) if t in tipos), None)
+                    lista[a, u, m] = {"volumen": volumen, "entra": entra, "sale": sale, "carriles": propios,
+                                      "nombre": f"{codigo_flujo(a, g, tipo)}  {a}→{destino(a, g)}"}
+        return lista
+
+    def _huerfanos(self) -> list[list]:
+        """Movimientos con volumen que ningún carril atiende. Su demanda no entra en el cálculo."""
+        return [[a, u, m, x["nombre"], x["volumen"]] for (a, u, m), x in self._corrientes().items()
+                if x["volumen"] and not (x["entra"] and x["sale"])]
+
+    def impacto(self, nombre: str = "", *args) -> str:
+        """Qué movimientos pierden su carril con una operación, sin aplicarla, y qué se puede hacer.
+
+        Sin operación, revisa los movimientos que ya están sin carril.
+        """
+        doc, sel, acceso = copy.deepcopy(self.doc), self.sel, self.acceso
+        antes = self._corrientes()
+        try:
+            if nombre:
+                getattr(self, f"_op_{nombre}")(*args)
+                self.doc = esquema.normalizar(self.doc)
+            filas = self._filas_de_impacto(antes, self._corrientes(), not nombre)
+            if nombre == "movimiento":  # se quitó de ese carril a propósito: no se ofrece devolverlo a él
+                for f in filas:
+                    f["opciones"] = [o for o in f["opciones"] if o[0] != f"carril:{args[1]}"]
+                    f["elegida"] = f["elegida"] and "eliminar"
+            return _json(filas)
+        finally:
+            self.doc, self.sel, self.acceso = doc, sel, acceso
+
+    def _filas_de_impacto(self, antes, despues, revision) -> list[dict]:
+        ids, filas = {x["id"] for x in self._cruce["accesses"]}, []
+        for (a, u, m), x in antes.items():
+            y = despues.get((a, u, m))
+            fila = {"acceso": a, "usuario": u, "movimiento": m, "nombre": x["nombre"],
+                    "volumen": x["volumen"], "opciones": [], "elegida": ""}
+            if a not in ids:
+                filas.append(fila | {"efecto": "Se elimina con el acceso"})
+                continue
+            entra, sale = (y["entra"], y["sale"]) if y else (None, None)
+            if (entra, sale) == (x["entra"], x["sale"]) and not (revision and x["volumen"] and not (entra and sale)):
+                if y["carriles"] != x["carriles"] and len(y["carriles"]) < len(x["carriles"]):
+                    cuales = ", ".join(f"{a}{i + 1}" for i in y["carriles"])
+                    filas.append(fila | {"efecto": f"Sigue por el carril {cuales}"})
+                continue
+            filas.append(fila | self._opciones(a, u, m, x, entra, sale, despues))
+        return filas
+
+    def _opciones(self, a, u, m, x, entra, sale, despues) -> dict:
+        tipo, opciones, elegida = USUARIOS[u], [], "eliminar"
+        solo = [c for c in self._carriles(a, "in") if c["type"] == tipo and c["movements"] == [m]]
+        opciones.append(["eliminar", "Eliminar el movimiento" + (" y su volumen" if x["volumen"] else "")
+                         + (" y el carril que queda vacío" if solo and tipo != MIXTO else "")])
+        if entra and sale:
+            efecto = (f"Pierde el carril de salida {NOMBRE_TIPO[x['sale']]}" if entra == x["entra"]
+                      else f"Pierde el carril {NOMBRE_TIPO[tipo]}")
+            opciones.append(["mantener", "Conservarlo por carril mixto"])
+        else:
+            destino_vivo = any(codigo(a, g) == m and self._tiene_salida(a, g) for g in giros_de(a))
+            efecto = "Queda sin carril" if destino_vivo else "Queda sin salida"
+            if destino_vivo:
+                carriles = [c for c in self._carriles(a, "in") if c["type"] in (tipo, MIXTO)]
+                carriles.sort(key=lambda c: c["type"] != tipo)
+                opciones += [[f"carril:{c['index']}", f"Pasarlo al carril {a}{c['index'] + 1} ({NOMBRE_TIPO[c['type']]})"]
+                             for c in carriles]
+                if carriles and u == "vehicle":
+                    elegida = f"carril:{min(carriles, key=lambda c: abs(c['index'] - min(x['carriles'], default=0)))['index']}"
+        if x["volumen"]:
+            opciones += [[f"movimiento:{m2}", f"Sumar su volumen a {y['nombre'].split('  ')[0]}"]
+                         for (b, v, m2), y in despues.items()
+                         if (b, v) == (a, u) and m2 != m and y["entra"] and y["sale"]]
+        return {"efecto": efecto, "opciones": opciones, "elegida": elegida}
+
+    def operar_con(self, decisiones: str, nombre: str = "", *args) -> str:
+        """Aplica una operación junto con lo decidido para cada movimiento, en un solo paso del historial.
+
+        `decisiones` es una lista de [acceso, usuario, movimiento, opción], con las opciones de `impacto`.
+        """
+        try:
+            if nombre:
+                getattr(self, f"_op_{nombre}")(*args)
+            for a, u, m, opcion in json.loads(decisiones):
+                self._decidir(a, u, m, *opcion.split(":", 1))
+        except (ErrorDeDatos, KeyError, IndexError, ValueError):
+            self.doc = json.loads(self._historia[self._pos])
+            raise
+        return self._confirmar()
+
+    def _decidir(self, a, u, m, opcion, valor="") -> None:
+        dato, tipo = self._datos(a), USUARIOS[u]
+        volumenes = dato["volumes"][u]
+        if opcion == "carril":
+            c = self._carriles(a, "in")[int(valor)]
+            if m not in c["movements"]:
+                c["movements"].append(m)
+        elif opcion in ("eliminar", "movimiento"):
+            v = volumenes.pop(m, None)
+            if opcion == "movimiento" and v:
+                suma = volumenes.setdefault(valor, dict.fromkeys(v, 0) | {"phf": v.get("phf", 1)})
+                for k in v:
+                    if k != "phf":
+                        suma[k] = suma.get(k, 0) + v[k]
+            for c in [c for c in self._carriles(a, "in") if c["type"] == tipo and m in c["movements"]]:
+                if len(c["movements"]) > 1:
+                    c["movements"].remove(m)
+                elif tipo != MIXTO and len(dato["lanes"]) > 1:  # un carril exclusivo sin movimientos sobra
+                    self._reemplazar_carriles(a, "in", [x for x in self._carriles(a, "in") if x is not c])
 
     def _movimiento_usual(self, a) -> list[str]:
         """El directo o, si no hay salida por el frente, el primer giro que la tenga."""
@@ -383,6 +539,8 @@ class SesionCompleja(Sesion):
             raise ErrorDeDatos("El acceso debe tener al menos un carril.")
         carriles.pop(i)
         self._reemplazar_carriles(a, sentido, carriles)
+        if sentido == "out":
+            self._quitar_movimientos_sin_salida()
         self.sel = ["acceso", a]
 
     def _op_mover_carril(self, a, sentido, i, paso):
@@ -399,6 +557,8 @@ class SesionCompleja(Sesion):
         if c["width_m"] == esquema.ANCHO_USUAL[c["type"]]:
             c["width_m"] = esquema.ANCHO_USUAL[tipo]
         c["type"] = tipo
+        if sentido == "out":
+            self._quitar_movimientos_sin_salida()
 
     def _op_sentido_carril(self, a, sentido, i):
         """Invierte el sentido; queda junto al separador, en el otro lado."""
@@ -408,6 +568,8 @@ class SesionCompleja(Sesion):
         self._reemplazar_carriles(a, sentido, carriles)
         c |= {"direction": nuevo, "movements": self._movimiento_usual(a) if nuevo == "in" else []}
         self._reemplazar_carriles(a, nuevo, [c, *self._carriles(a, nuevo)])
+        if sentido == "out":
+            self._quitar_movimientos_sin_salida()
         self.sel = ["carril", a, nuevo, 0]
 
     def _op_movimiento(self, a, i, m):
@@ -481,6 +643,31 @@ class SesionCompleja(Sesion):
             raise ErrorDeDatos("Al menos un acceso debe tener semáforo.")
         else:
             lista.remove(a)
+
+    def _op_quitar_semaforo(self, a):
+        """Deja la entrada cediendo el paso. Solo en una glorieta: un cruce se calcula con todos sus semáforos."""
+        dato = self._cruce.get("roundabout")
+        if dato is None:
+            raise ErrorDeDatos("En un cruce todos los accesos llevan semáforo. Se pueden quitar en una glorieta.")
+        if dato["signal_mode"] != "partial":
+            dato |= {"signal_mode": "partial", "signalized_accesses": [x["id"] for x in self._cruce["accesses"]]}
+        if a in dato["signalized_accesses"]:
+            self._op_semaforo_acceso(a)
+        self.acceso, self.sel = a, ["acceso", a]
+
+    def _op_poner_semaforo(self, a):
+        dato = self._cruce["roundabout"]
+        if a not in dato["signalized_accesses"]:
+            dato["signalized_accesses"].append(a)
+        self.acceso, self.sel = a, ["semaforos", a]
+
+    def _op_lateral_semaforo(self, a, j, lateral):
+        laterales, n = self._datos(a)["signals"]["lateral_m"], len(gr.cabezas(Geometria(self.inter), a))
+        self._datos(a)["signals"]["lateral_m"] = nuevos = [*laterales, *[None] * n][:n]
+        nuevos[j] = lateral
+
+    def _op_semaforos_usuales(self, a):
+        self._datos(a)["signals"] |= {"ahead_m": 0, "lateral_m": []}
 
     def _op_cebra(self, a, existe):
         self._datos(a)["crosswalk"]["enabled"] = existe
@@ -599,6 +786,9 @@ class SesionCompleja(Sesion):
         if tipo in ("isla", "vertice", *_MEDIDAS_ISLA):
             self._mover_isla(tipo, indice, p, geo)
             return
+        if tipo in ("semaforo", "linea"):
+            self._mover_linea(tipo, indice, p, geo)
+            return
         a = self.acceso
         dato, g = self._datos(a), geo.accesos[a]
         t, d = float(p @ g.u), float(p @ g.r)
@@ -631,6 +821,25 @@ class SesionCompleja(Sesion):
             parte, campo = _DESTINO_JSON[tipo]
             dato[parte][campo] = {"retranqueo": acc.cebra.retranqueo, "cebra": acc.cebra.ancho,
                                   "detencion": acc.distancia_detencion}[tipo]
+
+    def _mover_linea(self, tipo, indice, p, geo) -> None:
+        """Mueve la línea de parada. Los semáforos van con ella; cada uno, además, se corre a los lados."""
+        k, j = divmod(indice - CABEZAS, CABEZAS_POR_ACCESO) if tipo == "semaforo" else (indice - LINEAS, 0)
+        a = TODOS_LOS_ACCESOS[k]
+        self.acceso, self.sel = a, ["semaforos" if tipo == "semaforo" else "linea", a]
+        dato, g, acc = self._datos(a), geo.accesos[a], geo.inter.accesos[a]
+        t = float(p @ g.u) - acc.ancho_linea_detencion / 2
+        if tipo == "semaforo":
+            t += acc.avance_semaforo
+            lista = gr.cabezas(geo, a)
+            d = float(p @ g.r)
+            if abs(d - lista[j].lateral) >= self.paso / 2:
+                laterales = [*acc.laterales_semaforo, *[None] * len(lista)][:len(lista)]
+                laterales[j] = _medida(d, self.paso, -60, 60)
+                dato["signals"]["lateral_m"] = laterales
+        base = g.cebra_fin if g.cebra_fin is not None else g.esquina
+        if abs(t - g.detencion) >= self.paso / 2:
+            dato["stop_line"]["offset_m"] = _medida(t - base, min(self.paso, 0.1), 0, 30)
 
     def _pieza(self) -> int | None:
         """Índice de la isla o el separador elegido, como lo usan sus controladores."""
@@ -694,7 +903,8 @@ class SesionCompleja(Sesion):
     def calcular(self) -> str:
         from ..utils import tablas as t
 
-        datos = json.loads(super().calcular())
+        firma = self._firma()
+        datos = json.loads(super().calcular()) | {"firma": firma}
         if self.resultado:
             res = self.resultado
             datos |= {
@@ -709,7 +919,13 @@ class SesionCompleja(Sesion):
                 "por_usuario": _tabla(t.conflictos_por_usuario(res)),
                 "demanda": _tabla(t.volumenes(res)),
                 "aviso": aviso_compartidos(carriles_compartidos(res.geo, NORMA)),
+                "brt": sum(v.total for acc in res.inter.accesos.values() for v in acc.volumenes_brt.values()),
+                "semaforos": _tabla(t.semaforos(res)), "nota_demora": t.NOTA_DEMORA,
             }
+            for p, (_, ev) in zip(datos["planes"], self._planes()):
+                p |= {"desglose": _tabla(t.desglose_demora(res, ev)), "por_fase": _tabla(t.demora_por_fase(res, ev)),
+                      "por_movimiento": _tabla(t.demora_por_movimiento(res, ev)),
+                      "explicacion": t.explicar_nivel(res, ev), "malo": p["malo"] or ev.nivel == "F"}
         return _json(datos)
 
 
@@ -733,7 +949,10 @@ class EscenaCompleja(Escena):
         elif que == "cebra" and g.cebra_ini is not None:
             ini, fin = gr.extremos_cebra(g, geo.inter.accesos[elegido].cebra)
             self._resaltar(gr.esquinas_rectangulo(g, g.cebra_ini, g.cebra_fin, ini, fin))
+        elif que == "linea" and g.carriles:
+            self._resaltar(gr.linea_de_detencion(g, geo.inter.accesos[elegido]))
         self.controles = []
+        self._zonas_de_semaforos(geo, sel)
         for i, x in enumerate(geo.islas):
             if i >= libres and not x.acceso:  # la isla central no se mueve; cambia de radio
                 if pieza == ANILLO:
@@ -744,15 +963,38 @@ class EscenaCompleja(Escena):
             k = i if i < libres else SEPARADOR + TODOS_LOS_ACCESOS.index(x.acceso)
             if k == pieza:
                 self._resaltar(x.vertices)
-            zona = [[round(a, 2), round(-b, 2)] for a, b in np.array(x.vertices).tolist()]
             self._control("isla", (x.x, x.y), _donde(x), k)
-            self.controles[-1]["zona"] = zona
+            self.controles[-1]["zona"] = _al_dibujo(np.array(x.vertices))
             if k == pieza:
+                self.controles[-1]["elegida"] = True
                 self._controles_de_isla(geo, x, k)
         if que in ("acceso", "carril", "cebra"):
             self._controles_de_acceso(geo, elegido)
         self.radio = max([*(min(x.lejos + 6, x.detencion + 36) for x in geo.accesos.values()),
                           *(float(np.abs(n.punto).max()) + 4 for n in geo.nacimientos)])
+
+    def _zonas_de_semaforos(self, geo, sel) -> None:
+        """Las líneas de parada y los semáforos se arrastran desde su superficie, sin elegirlos antes."""
+        for k, a in enumerate(TODOS_LOS_ACCESOS):
+            g = geo.accesos.get(a)
+            if g is None or not g.carriles:
+                continue
+            acc = geo.inter.accesos[a]
+            base = "la cebra" if g.cebra_fin is not None else "el borde del cruce"
+            ayuda = f"Línea de parada {a} a {acc.distancia_detencion:.2f} m de {base}"
+            medio = (g.carriles[0][0] + g.borde_entrada) / 2
+            t = g.detencion + acc.ancho_linea_detencion / 2
+            self._control("linea", g.punto(t, medio), ayuda, LINEAS + k)
+            if sel != ["linea", a]:
+                self.controles[-1]["zona"] = _al_dibujo(_zona_linea(g, acc))
+            for j, c in enumerate(gr.cabezas(geo, a)):
+                self._control("semaforo", c.punto, f"Semáforo {a}-{j + 1}, a {c.lateral:.2f} m del eje. {ayuda}",
+                              CABEZAS + CABEZAS_POR_ACCESO * k + j)
+                x, y = c.punto
+                self.controles[-1]["zona"] = _al_dibujo(
+                    np.array([[x - 1.2, y - 1.2], [x + 1.2, y - 1.2], [x + 1.2, y + 1.2], [x - 1.2, y + 1.2]]))
+                if sel == ["semaforos", a]:
+                    self.formas.append(["c", round(float(x), 3), round(-float(y), 3), 1.6, "none", "#ffc20e"])
 
     def _resaltar(self, puntos) -> None:
         puntos = list(puntos)
@@ -803,6 +1045,65 @@ class EscenaCompleja(Escena):
     def _control(self, tipo, p, ayuda, indice=0) -> None:
         self.controles.append({"tipo": tipo, "indice": indice, "x": round(float(p[0]), 3),
                                "y": round(-float(p[1]), 3), "ayuda": ayuda})
+
+
+def _al_dibujo(puntos, dec=2) -> list[list[float]]:
+    return [[round(float(x), dec), round(-float(y), dec)] for x, y in puntos]
+
+
+def _zona_linea(g, acc) -> np.ndarray:
+    """Superficie de la línea de parada, con 0,3 m más a cada lado para poder tomarla."""
+    return gr.esquinas_rectangulo(g, g.detencion - 0.3, g.detencion + acc.ancho_linea_detencion + 0.3,
+                                  g.carriles[0][0] - g.carriles[0][1] / 2, g.borde_entrada)
+
+
+def medidas(geo: Geometria) -> list[list]:
+    """Medidas usuales del dibujo para la regla: [grupo, nombre, punto A, punto B]."""
+    lista = []
+
+    def poner(grupo, nombre, p, q):
+        lista.append([grupo, nombre, *_al_dibujo([p, q], 4)])
+
+    def isla(grupo, nombre, x):
+        v, c, a = np.array(x.vertices), np.array([x.x, x.y]), math.radians(x.rotacion)
+        g = geo.accesos.get(x.acceso)
+        u, r = (g.u, g.r) if g else np.eye(2)
+        u, r = u * math.cos(a) + r * math.sin(a), r * math.cos(a) - u * math.sin(a)
+        for que, e in (("longitud", u), ("ancho", r)):
+            s = (v - c) @ e
+            poner(grupo, f"{nombre}, {que}", c + e * s.min(), c + e * s.max())
+
+    if geo.anillo:
+        e = np.array([math.cos(math.pi / 4), math.sin(math.pi / 4)])
+        r0 = geo.inter.glorieta.radio_isla
+        poner("Glorieta", "Radio de la isla central", 0 * e, r0 * e)
+        poner("Glorieta", "Ancho del anillo", r0 * e, geo.anillo.exterior * e)
+        for i, (r, c) in enumerate(zip(geo.anillo.radios, geo.inter.glorieta.carriles), 1):
+            poner("Glorieta", f"Ancho del carril {i} del anillo", (r - c.ancho / 2) * e, (r + c.ancho / 2) * e)
+    separadores = {x.acceso: x for x in geo.islas if x.nombre.startswith("Separador ")}
+    for a, g in geo.accesos.items():
+        grupo, acc = NOMBRE_ACCESO[a], geo.inter.accesos[a]
+        for sentido, carriles in (("entrada", g.carriles), ("salida", g.salidas)):
+            for i, (d, w) in enumerate(carriles):
+                poner(grupo, f"Ancho del carril de {sentido} {a}{i + 1}", g.punto(g.detencion + 6, d - w / 2),
+                      g.punto(g.detencion + 6, d + w / 2))
+        if g.cebra_ini is not None:
+            ini, fin = gr.extremos_cebra(g, acc.cebra)
+            medio = (g.cebra_ini + g.cebra_fin) / 2
+            poner(grupo, f"Cebra {a}, longitud de borde a borde", g.punto(medio, ini), g.punto(medio, fin))
+            poner(grupo, f"Cebra {a}, ancho", g.punto(g.cebra_ini, fin), g.punto(g.cebra_fin, fin))
+            if g.carriles:
+                poner(grupo, f"Cebra {a} a línea de parada", g.punto(g.cebra_fin, g.borde_entrada),
+                      g.punto(g.detencion, g.borde_entrada))
+        if a in separadores:
+            isla(grupo, f"Separador {a}", separadores[a])
+        puntos = gr.cabezas(geo, a)
+        for i, (p, q) in enumerate(zip(puntos, puntos[1:]), 1):
+            poner(grupo, f"Entre los semáforos {a}-{i} y {a}-{i + 1}", p.punto, q.punto)
+    for x in geo.islas:
+        if x.vertices and x.nombre != esquema.ISLA_CENTRAL and separadores.get(x.acceso) is not x:
+            isla("Islas", x.nombre, x)
+    return lista
 
 
 def _donde(isla) -> str:

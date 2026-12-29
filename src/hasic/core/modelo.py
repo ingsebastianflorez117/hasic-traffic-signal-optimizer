@@ -33,7 +33,8 @@ LARGO_TRAMO = 45.0  # largo dibujado de cada acceso, desde la línea de detenci�
 # que las versiones anteriores los sigan abriendo.
 SOLO_COMPLEJO = {
     "interseccion": ("complejo", "glorieta"),
-    "acceso": ("salidas", "volumenes_brt", "volumenes_bici", "largo", "separador_dibujado"),
+    "acceso": ("salidas", "volumenes_brt", "volumenes_bici", "largo", "separador_dibujado",
+               "avance_semaforo", "laterales_semaforo"),
     "carril": ("tipo", "largo"),
     "isla": ("vertices", "clase", "nombre", "acceso", "estacion", "lateral", "radio"),
     "parametros": ("longitud_brt", "eq_brt", "saturacion_bici", "v_entrada_bicicleta",
@@ -116,6 +117,9 @@ class Acceso:
     volumenes_bici: dict[str, Volumen] = field(default_factory=dict)
     largo: float = LARGO_TRAMO
     separador_dibujado: bool = False  # el separador se dibuja aparte, como isla
+    avance_semaforo: float = 0.0  # m de la línea de detención a los semáforos, hacia el cruce
+    # Distancia de cada cabeza al eje del acceso; None o lista corta: la ubicación usual
+    laterales_semaforo: list[float | None] = field(default_factory=list)
 
     def giros_habilitados(self, tipo: str | None = None) -> set[str]:
         return {g for c in self.carriles if tipo in (None, c.tipo) for g in c.giros}

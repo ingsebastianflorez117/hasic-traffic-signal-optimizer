@@ -34,6 +34,12 @@ async function menuEditor(e, lista, boton) {
     return;
   }
   const acc = accesoActual();
+  if (que === 'semaforos' || que === 'linea') {
+    titulo(que === 'linea' ? `Línea de parada ${a}` : `Semáforos ${a}`);
+    boton('Volver a la ubicación usual', ['semaforos_usuales', a]);
+    if (cruce().roundabout && est.cabezas[a].length) boton('Quitar el semáforo del acceso', ['quitar_semaforo', a]);
+    return;
+  }
   if (que === 'separador') {
     titulo(`Separador ${a}`);
     boton('Volver a la posición usual', ['separador_usual', a]);
