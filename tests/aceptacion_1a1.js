@@ -81,11 +81,13 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
   // 3. Quitar y volver a poner un giro que converge con otros movimientos.
   await cargar();
   await elegir('carril', 'N', 'in', 1);
-  await p.uncheck('[id="m-9(1)"]');
+  await p.click('[id="m-9(1)"]');
+  // Desde la 1B.1 el diálogo pregunta por su volumen; Deshacer lo recupera.
+  await p.click('#impacto button:text-is("Aplicar y recalcular")');
   await calculado();
   informe.sin_derecha = await datos();
   await foto('06_sin_derecha_norte');
-  await p.check('[id="m-9(1)"]');
+  await p.click('#b-deshacer');
   await calculado();
   informe.con_derecha = await datos();
   assert(informe.sin_derecha.M < informe.con_derecha.M);
@@ -118,6 +120,7 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
   assert.strictEqual((await acceso('NE')).lanes.length, 3);
   await elegir('acceso', 'SO');
   await operar('quitar_acceso', 'SO');
+  await p.click('#impacto button:text-is("Aplicar y recalcular")');
   await calculado();
   assert.strictEqual(await p.evaluate(() => est.accesos.length), 5);
 

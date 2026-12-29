@@ -14,3 +14,26 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest -q
+
+  # Abre web/hasic.html en Windows, como archivo local, en Microsoft Edge y sin red.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - run: node tests/aceptacion_1b1.js salida_windows
+        env:
+          HASIC_NAVEGADOR: msedge
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aceptacion-windows
+          path: salida_windows

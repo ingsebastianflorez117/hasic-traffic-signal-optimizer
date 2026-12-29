@@ -10,7 +10,8 @@ const RAIZ = path.join(__dirname, '..');
 
 async function iniciar(salida) {
   fs.mkdirSync(salida, {recursive: true});
-  const navegador = await chromium.launch();
+  // HASIC_NAVEGADOR=msedge usa el Edge instalado, como en Windows.
+  const navegador = await chromium.launch({channel: process.env.HASIC_NAVEGADOR || undefined});
   const contexto = await navegador.newContext({
     viewport: {width: 1500, height: 950}, deviceScaleFactor: 2, offline: true, acceptDownloads: true});
   const errores = [], red = [];

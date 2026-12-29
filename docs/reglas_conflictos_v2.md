@@ -122,6 +122,8 @@ recomendado, que está en `core/normativa.json`.
 | Agregar un acceso | Agrega sus trayectorias y los giros de los demás accesos hacia él |
 | Isla o refugio | No agrega X ni M. Cambia los tiempos peatonales si divide una cebra, y el diagnóstico si invade un carril o una trayectoria |
 | Abrir o ampliar un separador | Corre los carriles: desplaza puntos, distancias de despeje y longitud de la cebra |
+| Línea de parada, o semáforo a lo largo de la vía | No cambia los pares; cambia las distancias de despeje y de entrada, y con ellas los entretiempos |
+| Semáforo de lado | Nada en el cálculo; solo su ubicación |
 | Volumen | No cambia los puntos; cambia el ciclo, los verdes y a veces las fases |
 
 ## 10. Glorieta
@@ -160,6 +162,20 @@ Con dos carriles en el anillo y en cada ramal, cuatro ramales dan 8 lugares de c
 | `per_access` | Uno por acceso. BRT y bici conservan su propio semáforo, como en un cruce |
 | `per_lane` | Uno por carril de entrada |
 | `partial` | Uno por acceso semaforizado. Los demás ceden el paso (SR-02): no entran en las fases |
+
+Cabezas semafóricas de cada acceso, todas a la altura de la línea de parada, justo antes de la cebra:
+
+| Cabeza | Lugar usual |
+|---|---|
+| Primera | Poste en el andén derecho |
+| Segunda | Poste en el separador. Si mide menos de 0,60 m, en ménsula sobre el carril interior |
+| Las demás | En ménsula, repartidas sobre los carriles mixtos |
+| Una por cada carril BRT o bici | Sobre su carril |
+| Peatonales | Una en cada extremo de la cebra |
+
+El mínimo es de dos cabezas, y una más por cada carril mixto que pase de dos (Manual 2024, 4.5.3). Con `per_lane` va
+una sobre cada carril. El Manual pone el poste a 3 m o más de la línea de parada (4.5.1); sobre la línea, como sale por
+omisión, el diagnóstico lo advierte. El campo **De la línea al semáforo** lo corrige sin cambiar los entretiempos.
 
 - Todos los movimientos despejan a la velocidad de giro, incluso el equivalente al directo.
 - La capacidad de una entrada sin semáforo es `1380·e^(-0,00102·v)` ADE/h por carril, con `v` el flujo que circula

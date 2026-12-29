@@ -6,11 +6,11 @@ Es el mismo dibujo de gui/lienzo.py. Las coordenadas van en metros, con el eje y
     ["l", puntos, color, ancho, discontinua]         línea
     ["c", x, y, radio, relleno, borde]               círculo
     ["t", x, y, texto, alto, negrita, acceso, color] texto; acceso si rotula una vía
+    ["r", x, y, dx, dy, texto, alto, negrita, acceso] texto junto al punto (x, y), hacia (dx, dy)
+    ["s", x, y]                                      semáforo
 """
 
 from __future__ import annotations
-
-import math
 
 import numpy as np
 
@@ -33,7 +33,7 @@ class Escena:
         for linea in gr.lineas_del_anillo(geo):
             self._linea(linea, BLANCO, 0.12, True)
         for n in geo.nacimientos:
-            self._poligono(n.sobrante, gr.SEPARADOR, gr.TINTA)
+            self._poligono(n.sobrante, gr.COLOR_ISLA["separator"], gr.TINTA)
         for isla in geo.islas:
             self._poligono(gr.puntos_isla(isla), gr.COLOR_ISLA[isla.clase], gr.TINTA)
         if ver_conflictos:
@@ -61,7 +61,7 @@ class Escena:
 
     def _acceso(self, a, g, acc) -> None:
         lejos = g.lejos
-        for zona, color in gr.carriles_exclusivos(g):
+        for zona, color in gr.carriles_exclusivos(self.geo, g):
             self._poligono(zona, color)
         if g.carriles and g.salidas:
             if acc.separador_dibujado:  # el espacio entre calzadas; el separador es una isla
@@ -73,16 +73,10 @@ class Escena:
                     self._poligono(gr.esquinas_rectangulo(g, t0, t1, -m, m), gr.SEPARADOR, gr.TINTA)
             else:
                 self._linea([g.punto(g.detencion, 0), g.punto(lejos, 0)], gr.AMARILLO, 0.15)
-        for lista, tipos in ((g.carriles, g.tipos), (g.salidas, g.tipos_salida)):
-            for (d1, w1), (d2, _), t1, t2 in zip(lista, lista[1:], tipos, tipos[1:]):
-                igual = t1 == t2  # junto a un carril exclusivo la línea es continua (Manual 3.11.2)
-                b = d1 + math.copysign(w1 / 2, d2 - d1)
-                self._linea([g.punto(g.detencion, b), g.punto(lejos, b)], BLANCO, 0.12, igual)
+        for linea, discontinua in gr.lineas_de_carril(self.geo, g):
+            self._linea(linea, BLANCO, 0.12, discontinua)
         if g.carriles:
-            ini = g.carriles[0][0] - g.carriles[0][1] / 2
-            self._poligono(gr.esquinas_rectangulo(
-                g, g.detencion, g.detencion + acc.ancho_linea_detencion, ini, g.borde_entrada
-            ), BLANCO)
+            self._poligono(gr.linea_de_detencion(g, acc), BLANCO)
             for (desvio, _), carril in zip(g.carriles, acc.carriles):
                 for linea in gr.flechas_carril(g, desvio, carril.giros, g.detencion + 3):
                     self._flecha(linea)
@@ -93,8 +87,17 @@ class Escena:
         if g.cebra_ini is not None:
             for f in gr.franjas_cebra(g, gr.extremos_cebra(g, acc.cebra) if complejo else None):
                 self._poligono(f, BLANCO)
-            self._texto(g.punto((g.cebra_ini + g.cebra_fin) / 2, g.lado_cebra[1] + (7 if complejo else 5)),
-                        gr.rotulo_cebra(self.geo, a), 1.5)
+            t = (g.cebra_ini + g.cebra_fin) / 2
+            if complejo:
+                fin = max(g.lado_cebra[1], gr.extremos_cebra(g, acc.cebra)[1])
+                self._rotulo(g.punto(t, fin + 0.8), g.r, gr.rotulo_cebra(self.geo, a), 1.5)
+            else:
+                self._texto(g.punto(t, g.lado_cebra[1] + 5), gr.rotulo_cebra(self.geo, a), 1.5)
+        if complejo:
+            for p in gr.posiciones_semaforos(self.geo, a):
+                self.formas.append(["s", _r(p[0]), _r(-p[1])])
+            self._rotulo(g.punto(g.detencion + 20, g.borde_entrada + 1.5), g.r, NOMBRE_ACCESO[a], 2.6, True, a)
+            return
         for p in gr.posiciones_semaforos(self.geo, a):
             self._circulo(p, 0.8, gr.TINTA, BLANCO)
             self._circulo(p, 0.4, gr.VERDE)
@@ -115,6 +118,10 @@ class Escena:
         d = d / np.linalg.norm(d)
         n = np.array([-d[1], d[0]])
         self._poligono([linea[-1] + d * 0.7, linea[-1] + n * 0.4, linea[-1] - n * 0.4], BLANCO)
+
+    def _rotulo(self, p, hacia, s, alto, negrita=False, acceso=None) -> None:
+        """Texto junto a un borde: la página lo pone del lado `hacia` y lo separa de los demás."""
+        self.formas.append(["r", _r(p[0]), _r(-p[1]), _r(hacia[0]), _r(-hacia[1]), s, alto, negrita, acceso])
 
     def _texto(self, p, s, alto, negrita=False, acceso=None) -> None:
         self.formas.append(["t", _r(p[0]), _r(-p[1]), s, alto, negrita, acceso])

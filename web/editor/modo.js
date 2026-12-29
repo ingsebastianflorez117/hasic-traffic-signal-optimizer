@@ -11,10 +11,14 @@ const PAGINAS_EDITOR = {
     h2('Puntos de cruce, convergencia y divergencia') + tabla(r.puntos) +
     h2('Vehículo y peatón, y proximidad') + tabla(r.otros_puntos) +
     h2('Planta') + figura('planta', 'Planta con los puntos de conflicto', 'media'),
-  Desempeño: (r, p) => p && parrafo(esc(r.nota_bici)) + PAGINAS.Desempeño(r, p) + h2('Demanda por carril') + tabla(r.demanda),
+  Fases: (r, p) => (PAGINAS.Fases(r, p) || '') + h2('Semáforos y líneas de parada') + tabla(r.semaforos, [3, 6]),
+  Desempeño: (r, p) => p && h2(`Por qué el nivel es ${p.nivel}`) + `<p id="explicacion">${esc(p.explicacion)}</p>` +
+    h2('Desglose de la demora por carril') + tabla(p.desglose) + parrafo(esc(r.nota_demora)) +
+    h2('Demora por fase') + tabla(p.por_fase) + h2('Demora por movimiento') + tabla(p.por_movimiento) +
+    parrafo(esc(r.nota_bici)) + PAGINAS.Desempeño(r, p) + h2('Demanda por carril') + tabla(r.demanda),
 };
 
-const paraFirma = a => [a.id, a.crosswalk.enabled, a.splitter_island.enabled, a.splitter_island.refuge, a.splitter_island.shape,
+const paraFirma = a => [a.id, a.crosswalk.enabled, a.splitter_island.enabled, a.splitter_island.refuge, a.splitter_island.shape, est.cabezas[a.id].map(c => c[1]),
   a.lanes.map(c => [c.direction, c.type])];
 const paraFirmaAnillo = g => g && [g.ring_lanes.length, g.signal_mode, g.signalized_accesses];
 
@@ -31,8 +35,11 @@ MODOS.complejo = {
   resumen: r => [['Cruces X', r.cruces], ['Convergencias M', r.convergencias], ['Divergencias D', r.divergencias]],
   nombre: () => est.inter.project.name,
   longitudCebra: () => rutaAcceso('crosswalk', 'length_m'),
-  ayuda: 'Clic en un acceso, carril, cebra, separador o isla para ver sus datos en el inspector. Arrastre las islas y los controles azules: cambian el JSON y todo se recalcula. Clic derecho, o toque sostenido, para agregar y eliminar.',
+  ayuda: 'Clic en un elemento para ver sus datos en el inspector. Arrastre las islas, los semáforos, las líneas de parada y los controles azules: cambian el JSON y todo se recalcula. Clic derecho, o toque sostenido, para agregar y eliminar.',
   elegir: elegirEnPlano,
   menu: menuEditor,
   cambio: cambioEditor,
+  operar: operarEditor,
+  avisos: avisosEditor,
+  comparar: compararResultados,
 };

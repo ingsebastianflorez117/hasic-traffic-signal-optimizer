@@ -177,6 +177,11 @@ Niveles: A ≤ 10, B ≤ 20, C ≤ 35, D ≤ 55, E ≤ 80 s; F por encima o con 
 acumula durante el rojo, a 6 m por automóvil equivalente, más el excedente si x > 1. Es un promedio,
 no un percentil 95.
 
+La demora de la intersección es el promedio ponderado por el flujo de cada carril, `Σ(q·d) / Σq`. El nivel sale de esa
+demora, no de la saturación. Por eso puede haber nivel F con x = 0,80: la demanda cabe, pero con un ciclo largo y
+muchas fases el primer término, la espera por el rojo, ya es alto. **Desempeño** da los dos términos (d1 y d2) por
+carril y el aporte de cada fase y movimiento.
+
 ## 10. Diagnóstico
 
 Los umbrales y su fuente están en `core/normativa.json`. Estos son los del Manual 2024:
@@ -185,6 +190,7 @@ Los umbrales y su fuente están en `core/normativa.json`. Estos son los del Manu
 |---|---|---|
 | Caras vehiculares | 2, y una más por cada carril que pase de dos | 4.5.3 |
 | Caras peatonales | 2 enfrentadas por cruce | 4.5.3, 4.6.4 |
+| Poste del semáforo | A 3 m o más de la línea de detención | 4.5.1 |
 | Línea de detención | 0,40 a 0,60 m de ancho; 0,50 m o más si la velocidad supera 50 km/h | 3.15.1.1, 3.18.3 |
 | Línea de detención a cebra | 1,20 m o más | 3.18.3 |
 | Línea de detención a borde de la vía que cruza | 7 a 12 m; nunca más de 15 m | 4.5.3 |
@@ -207,8 +213,8 @@ Notas de interpretación:
   informa como advertencia.
 - La Resolución 20253040037925 de 2025 publicó una fe de erratas del Manual. Según su texto corrige
   errores tipográficos y pictográficos sin cambiar el contenido. Su anexo no se revisó.
-- No se evalúan las condiciones que justifican instalar un semáforo (4.3.3), ni la altura y ubicación
-  de los postes (4.5.1 y 4.5.2).
+- No se evalúan las condiciones que justifican instalar un semáforo (4.3.3), ni la altura de los
+  postes (4.5.1 y 4.5.2).
 
 ## 11. Pruebas
 
@@ -217,8 +223,9 @@ Notas de interpretación:
 - Se generan 60 intersecciones al azar y se comprueba cada plan segundo a segundo, con código
   independiente del que lo creó.
 - `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`,
-  `aceptacion_1a1.js`, `aceptacion_1a2.js` y `aceptacion_1b.js` hacen en el navegador las pruebas de aceptación
-  [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md), [1A.2](prueba_aceptacion_1a2.md) y [1B](prueba_aceptacion_1b.md).
+  `aceptacion_1a1.js`, `aceptacion_1a2.js`, `aceptacion_1b.js` y `aceptacion_1b1.js` hacen en el navegador las pruebas de aceptación
+  [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md), [1A.2](prueba_aceptacion_1a2.md), [1B](prueba_aceptacion_1b.md) y
+  [1B.1](prueba_aceptacion_1b1.md). La última corre también en Windows, con Edge y sin red, en cada cambio del repositorio.
 
 ## 12. Límites
 

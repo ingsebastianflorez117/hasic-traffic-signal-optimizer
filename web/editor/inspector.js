@@ -30,6 +30,8 @@ function elementos() {
     [['acceso', a.id], `Acceso ${a.id}`, ''],
     ...a.lanes.map(c => [['carril', a.id, c.direction, c.index], `Carril de ${SENTIDO[c.direction]} ${a.id}${c.index + 1}`, `tipo-${c.type}`]),
     ...(a.crosswalk.enabled ? [[['cebra', a.id], `Cebra ${a.id}`, '']] : []),
+    ...(a.lanes.some(c => c.direction === 'in') ? [[['linea', a.id], `Línea de parada ${a.id}`, '']] : []),
+    ...(est.cabezas[a.id].length ? [[['semaforos', a.id], `Semáforos ${a.id}`, '']] : []),
     ...(tieneSeparador(a) ? [[['separador', a.id], `${a.splitter_island.refuge ? 'Separador con refugio' : 'Separador'} ${a.id}`, '']] : []),
   ]]);
   if (cruce().roundabout) grupos.unshift(['Glorieta', [[['anillo'], 'Isla central y anillo', '']]]);
@@ -75,10 +77,8 @@ const FICHAS = {
       num('Velocidad', r('speed_kmh'), 5, 120, 0, 'km/h') +
       num('Pendiente', r('grade_pct'), -15, 15, 1, '%', 'Positiva si el vehículo sube al llegar') +
       num('Radio de esquina', r('corner_radius_m'), 0, 40, 1, 'm', 'Esquina a la derecha de quien entra') +
-      num('Línea de detención a cebra', r('stop_line', 'offset_m'), 0, 30, 2, 'm') +
-      num('Ancho de la línea', r('stop_line', 'width_m'), 0.1, 1, 2, 'm') +
-      num('Caras vehiculares', r('signals', 'faces'), 0, 8, 0) +
-      num('Distancia de la señal SP-23', r('signals', 'sp23_m'), 0, 500, 0, 'm', 'Déjela vacía si no hay señal');
+      (hay('in') ? `<div class="fila chica">${irA('Ver línea de parada', 'linea', a)}${est.cabezas[a].length ? irA('Ver semáforos', 'semaforos', a)
+        : cruce().roundabout?.signal_mode === 'partial' && !cruce().roundabout.signalized_accesses.includes(a) ? accion('+ Semáforo', 'poner_semaforo', a) : ''}</div>` : '');
   },
   carril(a, s, i) {
     const x = accesoActual(), k = x.lanes.findIndex(c => c.direction === s && c.index === i);
@@ -104,6 +104,23 @@ const FICHAS = {
       num('Caras peatonales', r('signal_faces'), 0, 8, 0) +
       `<div class="fila chica">${doble && !(tieneSeparador(x) && x.splitter_island.refuge) ? accion('+ Refugio', 'agregar_separador', a, true) : ''}${
         accion('Eliminar cebra', 'cebra', a, false)}</div>`;
+  },
+  linea(a) {
+    const r = (...x) => rutaAcceso('stop_line', ...x);
+    return num(accesoActual().crosswalk.enabled ? 'Distancia a la cebra' : 'Distancia al borde del cruce', r('offset_m'), 0, 30, 2, 'm', 'Mínimo 1,20 m a la cebra (Manual 2024, 3.18.3)') +
+      num('Ancho', r('width_m'), 0.1, 1, 2, 'm') +
+      parrafo('Es la línea de detención del Manual. De ella parten las distancias de despeje y de entrada: al alejarla del cruce cambian los entretiempos, el ciclo y la demora. Los semáforos se mueven con ella.') +
+      `<div class="fila chica">${est.cabezas[a].length ? irA('Ver semáforos', 'semaforos', a) : ''}${accesoActual().crosswalk.enabled ? irA('Ver cebra', 'cebra', a) : ''}</div>`;
+  },
+  semaforos(a) {
+    const r = rutaAcceso;
+    if (!est.cabezas[a].length) return num('Cabezas para carriles mixtos', r('signals', 'faces'), 0, 8, 0) + parrafo('Este acceso no tiene cabezas semafóricas.');
+    return num('Cabezas para carriles mixtos', r('signals', 'faces'), 0, 8, 0, '', 'Mínimo 2, y una más por cada carril que pase de dos (Manual 2024, 4.5.3). Cada carril BRT o bici suma la suya') +
+      num('Línea de parada a la cebra', r('stop_line', 'offset_m'), 0, 30, 2, 'm', 'Mover los semáforos a lo largo del acceso mueve su línea de parada y cambia los entretiempos') +
+      num('De la línea al semáforo', r('signals', 'ahead_m'), 0, 30, 2, 'm', 'Hacia el cruce; 0 lo deja sobre la línea. El Manual pide 3 m o más (4.5.1). No cambia los entretiempos') +
+      est.cabezas[a].map(([, lugar], j) => numOp(`Cabeza ${a}-${j + 1}, al eje`, ['cabezas', a, j, 0], -60, 60, 2, 'm', ['lateral_semaforo', a, j], esc(lugar))).join('') +
+      num('Distancia de la señal SP-23', r('signals', 'sp23_m'), 0, 500, 0, 'm', 'Déjela vacía si no hay señal') +
+      `<div class="fila chica">${accion('Volver a la ubicación usual', 'semaforos_usuales', a)}${cruce().roundabout ? accion('Quitar el semáforo del acceso', 'quitar_semaforo', a) : ''}</div>`;
   },
   separador(a) {
     const r = (...x) => rutaAcceso('splitter_island', ...x), x = accesoActual();
@@ -169,9 +186,9 @@ function leerEditor(ruta) {
 function cambioEditor(c) {
   const d = c.dataset;
   if (c.id === 'elemento') cambiar('seleccionar', ...JSON.parse(c.value));
-  else if (d.opsel) cambiar('operar', ...JSON.parse(d.opsel), c.value || null);
+  else if (d.opsel) operar(...JSON.parse(d.opsel), c.value || null);
   else if (d.semaforo) cambiar('operar', 'semaforo_acceso', d.semaforo).then(ok => { if (!ok) c.checked = true; });
-  else if (d.mov) cambiar('operar', 'movimiento', ...JSON.parse(d.mov));
+  else if (d.mov) operar('movimiento', ...JSON.parse(d.mov));
   else if (d.numop) {
     const {min, max, dec, op} = JSON.parse(d.numop), n = aNumero(c.value);
     if (n === null || n < min || n > max) {

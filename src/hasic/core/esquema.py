@@ -192,7 +192,10 @@ _ACCESS = _objeto({
         "median_width_m": _num(0, 60, None, True),
     }),
     "stop_line": _objeto({"offset_m": _num(0, 30, 1.2), "width_m": _num(0.1, 1, 0.5)}),
-    "signals": _objeto({"faces": _num(0, 8, 2), "sp23_m": _num(0, 500, 80, True)}),
+    "signals": _objeto({
+        "faces": _num(0, 8, 2), "sp23_m": _num(0, 500, 80, True), "ahead_m": _num(0, 30, 0),
+        "lateral_m": _lista(_num(-60, 60, None, True), 0, 24),
+    }),
     "volumes": _objeto({
         "vehicle": _por_movimiento({k: _conteo for k in list(_VOLUMEN)[:-1]} | {"phf": _fhp}),
         "brt": _por_movimiento({"buses": _conteo, "phf": _fhp}),
@@ -388,18 +391,24 @@ def documento_nuevo() -> dict:
 RETRANQUEO_GLORIETA = 20  # m del anillo a la cebra (Manual 2024, 6.1.3.8)
 
 
-def documento_glorieta() -> dict:
-    """Glorieta de cuatro ramales, con dos carriles en el anillo y dos por sentido en cada ramal."""
+def documento_glorieta(basica=False) -> dict:
+    """Glorieta de cuatro ramales y dos carriles en el anillo.
+
+    Cada ramal tiene dos carriles por sentido o, en la básica, uno.
+    """
     accesos = []
     for a in ACCESOS:
         izquierda, directo, derecha = (
             codigo(a, g) for clase in ("izquierda", "directo", "derecha") for g in giros_de(a)
             if g == clase)
+        carriles = [carril(movimientos=[izquierda, directo]),
+                    carril(indice=1, movimientos=[directo, derecha]),
+                    carril(sentido="out"), carril(sentido="out", indice=1)]
+        if basica:
+            carriles = [carril(movimientos=[izquierda, directo, derecha]), carril(sentido="out")]
         accesos.append(_ACCESS({
             "id": a, "angle_deg": angulo_de(RUMBO_ESTANDAR[a]), "corner_radius_m": 12,
-            "lanes": [carril(movimientos=[izquierda, directo]),
-                      carril(indice=1, movimientos=[directo, derecha]),
-                      carril(sentido="out"), carril(sentido="out", indice=1)],
+            "lanes": carriles,
             "crosswalk": {"offset_m": RETRANQUEO_GLORIETA},
             "splitter_island": {"enabled": True, "length_m": 26, "width_m": 2, "station_m": 14},
         }, a))
@@ -462,6 +471,7 @@ def _acceso(a: dict) -> Acceso:
         distancia_detencion=a["stop_line"]["offset_m"],
         ancho_linea_detencion=a["stop_line"]["width_m"],
         caras_semaforo=a["signals"]["faces"], distancia_sp23=a["signals"]["sp23_m"],
+        avance_semaforo=a["signals"]["ahead_m"], laterales_semaforo=a["signals"]["lateral_m"],
     )
 
 

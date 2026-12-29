@@ -24,9 +24,11 @@ from ..core.conflictos import (
     lugares,
 )
 from ..core.demanda import asignar_demanda, flujo_de_demanda, flujo_equivalente
+from ..core.desempeno import LIMITES_NIVEL, nivel_de_servicio
 from ..core.entretiempos import despeje_peatonal, largos_de_tramos, longitud_cruce
 from ..core.modelo import TIPOS_VEHICULO, Volumen
 from ..core.motor import PlanEvaluado, Resultado
+from .planta import cabezas
 
 
 def _num(x: float, dec: int = 1):
@@ -264,6 +266,115 @@ def desempeno(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
         "Capacidad (ADE/h)": _num(r.capacidad, 0), "Saturación x": _num(r.saturacion, 2),
         "Demora (s/veh)": _num(r.demora), "Nivel de servicio": r.nivel, "Cola (m)": _num(r.cola, 0),
     } for r in ev.desempeno])
+
+
+NOTA_DEMORA = (
+    "Demora de cada carril (HCM 2000): d = d1 + d2. d1 = 0,5·C·(1 - g/C)² / (1 - mín(1; x)·g/C) es la espera por el "
+    "rojo. d2 = 900·T·[(x - 1) + raíz((x - 1)² + 4·x/(c·T))] es la de las llegadas al azar, con T = 0,25 h. "
+    "Capacidad c = s·g/C y saturación x = q/c. La demora de la intersección es el promedio ponderado por el flujo, "
+    "Σ(q·d)/Σq. Nivel de servicio: A hasta 10 s, B 20, C 35, D 55, E 80 y F más de 80 s o x mayor que 1.")
+
+
+def _fase_de(ev: PlanEvaluado, grupo: int) -> str:
+    return ", ".join(str(k) for k, f in enumerate(ev.plan.fases, 1) if grupo in f.grupos)
+
+
+def _total_demora(ev: PlanEvaluado) -> float:
+    return sum(r.demora * r.carril.flujo for r in ev.desempeno if r.carril.flujo) or 1.0
+
+
+def desglose_demora(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
+    """De dónde sale la demora de cada carril y cuánto pesa en la de la intersección."""
+    total, filas = _total_demora(ev), []
+    for r in ev.desempeno:
+        c = r.carril
+        semaforo = res.grupos[c.grupo].semaforo
+        filas.append({
+            "Carril": f"{c.acceso}{c.indice + 1}", "Movimientos": ", ".join(c.flujos),
+            "Fase": _fase_de(ev, c.grupo) if semaforo else "Cede el paso", "q": _num(c.flujo, 0),
+            "s": _num(c.saturacion, 0), "Verde g (s)": _num(r.verde_efectivo, 0),
+            "g/C": _num(r.verde_efectivo / ev.plan.ciclo, 3), "c = s·g/C": _num(r.capacidad, 0),
+            "x = q/c": _num(r.saturacion, 2), "d1 (s)": _num(r.d1), "d2 (s)": _num(r.d2),
+            "d (s/veh)": _num(r.demora), "Nivel": r.nivel,
+            "Aporte (%)": _num(100 * r.demora * c.flujo / total) if c.flujo else 0.0,
+        })
+    return pd.DataFrame(filas)
+
+
+def _agrupar_demora(ev: PlanEvaluado, claves) -> dict:
+    """Flujo, flujo por demora y saturación mayor de cada clave que devuelve `claves(carril)`."""
+    suma: dict = {}
+    for r in ev.desempeno:
+        for clave, q in claves(r.carril):
+            f, d, x = suma.get(clave, (0.0, 0.0, 0.0))
+            suma[clave] = (f + q, d + (q * r.demora if q else 0.0), max(x, r.saturacion if q else 0.0))
+    return suma
+
+
+def _filas_demora(suma: dict, total: float) -> list[dict]:
+    return [{"Flujo q": _num(q, 0), "Saturación x": _num(x, 2), "Demora (s/veh)": _num(d / q if q else 0.0),
+             "Nivel": nivel_de_servicio(d / q, x) if q else "", "Aporte (%)": _num(100 * d / total)}
+            for q, d, x in suma.values()]
+
+
+def demora_por_movimiento(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
+    suma = _agrupar_demora(ev, lambda c: c.flujos.items())
+    fase = {m: _fase_de(ev, c.grupo) for c in res.carriles for m in c.flujos}
+    return pd.DataFrame([{"Movimiento": m, "Fase": fase[m], **f}
+                         for m, f in zip(suma, _filas_demora(suma, _total_demora(ev)))])
+
+
+def demora_por_fase(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
+    """Un grupo que cruza varias fases aparece con todas ellas."""
+    suma = _agrupar_demora(ev, lambda c: [(_fase_de(ev, c.grupo), c.flujo)])
+    filas = zip(suma, _filas_demora(suma, _total_demora(ev)))
+    return pd.DataFrame([{"Fase": k, **f} for k, f in sorted(filas, key=lambda x: x[0])])
+
+
+def explicar_nivel(res: Resultado, ev: PlanEvaluado) -> str:
+    """Por qué el plan tiene ese nivel de servicio, con sus propios números."""
+    con_flujo = [r for r in ev.desempeno if r.carril.flujo]
+    if not con_flujo:
+        return "No hay volúmenes: sin demanda no hay demora."
+    if not math.isfinite(ev.demora):
+        return "Hay demanda en un carril sin verde: la demora no tiene límite y el nivel es F."
+    texto = f"Nivel {ev.nivel}: la demora media es de {ev.demora:.1f} s por vehículo"
+    if ev.saturacion > 1:
+        return (f"{texto} y la saturación crítica, {ev.saturacion:.2f}, pasa de 1. La demanda no cabe en el verde "
+                "disponible y por eso el nivel es F.")
+    tope = next((lim for lim, n in LIMITES_NIVEL if n == ev.nivel), None)
+    texto += f"; ese nivel llega hasta {tope} s." if tope else ", más de los 80 s del nivel E."
+    flujo = sum(r.carril.flujo for r in con_flujo)
+    d1 = sum(r.d1 * r.carril.flujo for r in con_flujo) / flujo
+    verdes = [r.verde_efectivo for r in con_flujo]
+    texto += (f" La saturación crítica es {ev.saturacion:.2f}: la demanda cabe en el verde disponible, y la demora no "
+              f"viene de falta de capacidad. {d1:.1f} s ({100 * d1 / (ev.demora or 1):.0f} %) son la espera por el rojo: con un "
+              f"ciclo de {ev.plan.ciclo:.0f} s, cada carril tiene entre {min(verdes):.0f} y {max(verdes):.0f} s de verde.")
+    perdido = 100 * ev.plan.tiempo_perdido / ev.plan.ciclo
+    return texto + f" Los entretiempos ocupan {ev.plan.tiempo_perdido:.0f} s del ciclo ({perdido:.0f} %)."
+
+
+def semaforos(res: Resultado) -> pd.DataFrame:
+    """Cabezas semafóricas vehiculares y peatonales de cada acceso, y dónde van."""
+    filas = []
+    for a, g in res.geo.accesos.items():
+        acc = res.inter.accesos[a]
+        desde = "la cebra" if g.cebra_fin is not None else "el borde del cruce"
+        for k, c in enumerate(cabezas(res.geo, a), 1):
+            grupo = [x.nombre for x in res.grupos if x.acceso == a and not x.peatonal and x.tipo == c.tipo]
+            filas.append({
+                "Acceso": NOMBRE_ACCESO[a], "Cabeza": f"{a}-{k}", "Controla": ", ".join(grupo), "Ubicación": c.lugar,
+                "Al eje (m)": _num(c.lateral, 2), "De la línea al semáforo (m)": _num(acc.avance_semaforo, 2),
+                "Línea de parada": f"A {acc.distancia_detencion:.2f} m de {desde}",
+            })
+        if g.cebra_ini is not None and acc.cebra.caras_peatonales and not res.inter.sin_semaforo(a):
+            filas.append({
+                "Acceso": NOMBRE_ACCESO[a], "Cabeza": f"Peatonales: {acc.cebra.caras_peatonales}",
+                "Controla": next(x.nombre for x in res.grupos if x.acceso == a and x.peatonal),
+                "Ubicación": "Extremos de la cebra", "Al eje (m)": "", "De la línea al semáforo (m)": "",
+                "Línea de parada": "",
+            })
+    return pd.DataFrame(filas)
 
 
 def alternativas(res: Resultado) -> pd.DataFrame:

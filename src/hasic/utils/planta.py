@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
-from ..core.codificacion import BICI, BRT, clase_giro
+from ..core.codificacion import BICI, BRT, MIXTO, NOMBRE_TIPO, clase_giro
 from ..core.entretiempos import largos_de_tramos, longitud_cruce
 from ..core.geometria import Geometria
 
@@ -14,6 +15,8 @@ TINTA, TINTA_SUAVE, GUIA = "#1f2328", "#59636e", "#d9dde2"
 CALZADA, ANDEN, SEPARADOR = "#6b7178", "#eef0ea", "#b9c6a7"
 VERDE, AMARILLO, ROJO, DESPEJE = "#2e9e5b", "#f2b705", "#cf4040", "#e9a3a3"
 VERDE_CLARO = "#a9d9bc"
+REMATE = 4.0  # m de la punta en que termina un carril exclusivo antes del cruce
+PREVIO_MINIMO = 6.0  # m entre la cebra y el cruce para prolongar ahí los carriles
 INTERMITENTE = 2  # s al final del verde peatonal; máximo del Manual 2024, 4.6.5
 COLOR_CARRIL = {BRT: "#c62828", BICI: "#1565c0"}  # los mixtos conservan el color de la calzada
 COLOR_ISLA = {"island": "#b9c6a7", "separator": "#9a9489", "refuge": "#f0d48a"}
@@ -31,15 +34,47 @@ def esquinas_rectangulo(g, t0, t1, d0, d1) -> np.ndarray:
     return np.array([g.punto(t0, d0), g.punto(t0, d1), g.punto(t1, d1), g.punto(t1, d0)])
 
 
-def carriles_exclusivos(g) -> list[tuple[np.ndarray, str]]:
-    """Superficie y color de los carriles BRT y bici de un acceso, de entrada y de salida."""
-    lista = []
-    for carriles, tipos in ((g.carriles, g.tipos), (g.salidas, g.tipos_salida)):
+def tramo_previo(geo: Geometria, g) -> tuple[float, float] | None:
+    """Calzada recta entre el cruce y la cebra, si es larga: en las glorietas suele medir 20 m."""
+    if not geo.inter.complejo or g.cebra_ini is None or g.cebra_ini - g.tangente < PREVIO_MINIMO:
+        return None
+    return g.tangente, g.cebra_ini
+
+
+def carriles_exclusivos(geo: Geometria, g) -> list[tuple[np.ndarray, str]]:
+    """Superficie y color de los carriles BRT y bici de un acceso, de entrada y de salida.
+
+    Si hay calzada recta entre la cebra y el cruce, el carril sigue por ella y termina en punta.
+    """
+    lista, previo = [], tramo_previo(geo, g)
+    junto = g.cebra_fin if geo.inter.complejo and g.cebra_fin is not None else g.detencion
+    for carriles, tipos, ini in ((g.carriles, g.tipos, g.detencion), (g.salidas, g.tipos_salida, junto)):
         for (d, ancho), tipo in zip(carriles, tipos):
-            if tipo in COLOR_CARRIL:
-                zona = esquinas_rectangulo(g, g.detencion, g.lejos, d - ancho / 2, d + ancho / 2)
-                lista.append((zona, COLOR_CARRIL[tipo]))
+            if tipo not in COLOR_CARRIL:
+                continue
+            m = ancho / 2
+            lista.append((esquinas_rectangulo(g, ini, g.lejos, d - m, d + m), COLOR_CARRIL[tipo]))
+            if previo:
+                t0, t1 = previo
+                lista.append((np.array([g.punto(t1, d - m), g.punto(t1, d + m), g.punto(t0 + REMATE, d + m),
+                                        g.punto(t0, d), g.punto(t0 + REMATE, d - m)]), COLOR_CARRIL[tipo]))
     return lista
+
+
+def lineas_de_carril(geo: Geometria, g) -> list[tuple[np.ndarray, bool]]:
+    """Líneas entre carriles del mismo sentido, y si son discontinuas.
+
+    Junto a un carril exclusivo la línea es continua (Manual 3.11.2).
+    """
+    lineas, previo = [], tramo_previo(geo, g)
+    for lista, tipos in ((g.carriles, g.tipos), (g.salidas, g.tipos_salida)):
+        for (d1, w1), (d2, _), t1, t2 in zip(lista, lista[1:], tipos, tipos[1:]):
+            b = d1 + math.copysign(w1 / 2, d2 - d1)
+            lineas.append((np.array([g.punto(g.detencion, b), g.punto(g.lejos, b)]), t1 == t2))
+            if previo:
+                ini = previo[0] + (0 if t1 == t2 else REMATE)
+                lineas.append((np.array([g.punto(ini, b), g.punto(previo[1], b)]), t1 == t2))
+    return lineas
 
 
 def lineas_del_anillo(geo: Geometria) -> list[np.ndarray]:
@@ -117,10 +152,66 @@ def puntos_isla(isla) -> np.ndarray:
     ]
 
 
+@dataclass
+class Cabeza:
+    """Cabeza semafórica vehicular de un acceso."""
+
+    punto: np.ndarray
+    lateral: float  # m al eje del acceso, positivo hacia la entrada
+    tipo: str  # del carril que controla
+    lugar: str
+
+
+def cabezas(geo: Geometria, a: str) -> list[Cabeza]:
+    """Cabezas de un acceso del editor geométrico, a la altura de la línea de detención.
+
+    Las `faces` del acceso son de los carriles mixtos: la primera en el andén derecho, la segunda al otro lado
+    de la calzada y las demás en ménsula. Con señal por carril va una sobre cada carril. Cada
+    carril BRT o bici tiene además la suya.
+    """
+    g, acc = geo.accesos[a], geo.inter.accesos[a]
+    n = acc.caras_semaforo
+    if not g.carriles or n < 1 or geo.inter.sin_semaforo(a):
+        return []
+    mixtos = [(i, d) for i, (d, _) in enumerate(g.carriles) if g.tipos[i] == MIXTO]
+    lista: list[tuple[float, str, str]] = []
+    if mixtos:
+        anden = (g.borde_entrada + 1.2, MIXTO, "Poste en el andén derecho")
+        por_carril = geo.inter.glorieta is not None and geo.inter.glorieta.modo == "per_lane"
+        if por_carril:
+            lista = [(d, MIXTO, f"Ménsula, sobre el carril {a}{i + 1}") for i, d in mixtos][:n]
+            lista += [anden] if n > len(lista) else []
+        else:
+            borde = g.carriles[0][0] - g.carriles[0][1] / 2
+            otro = ((borde - acc.separador / 2, MIXTO, "Poste en el separador") if acc.separador >= 0.6
+                    else (mixtos[0][1], MIXTO, "Ménsula, sobre el carril interior"))
+            lista = [anden, otro][:n]
+        faltan = n - len(lista)
+        ini, fin = mixtos[0][1], mixtos[-1][1]
+        lista += [(ini + (fin - ini) * (k + 1) / (faltan + 1), MIXTO, "Ménsula, sobre la calzada")
+                  for k in range(faltan)]
+    lista += [(d, t, f"Propia del carril {NOMBRE_TIPO[t]} {a}{i + 1}")
+              for i, ((d, _), t) in enumerate(zip(g.carriles, g.tipos)) if t != MIXTO]
+    t = g.detencion + acc.ancho_linea_detencion / 2 - acc.avance_semaforo
+    salida = []
+    for (d, tipo, lugar), propio in zip(lista, [*acc.laterales_semaforo, *[None] * len(lista)]):
+        if propio is not None:
+            d, lugar = propio, f"{lugar} (movida)"
+        salida.append(Cabeza(g.punto(t, d), d, tipo, lugar))
+    return salida
+
+
+def linea_de_detencion(g, acc) -> np.ndarray:
+    ini = g.carriles[0][0] - g.carriles[0][1] / 2
+    return esquinas_rectangulo(g, g.detencion, g.detencion + acc.ancho_linea_detencion, ini, g.borde_entrada)
+
+
 def posiciones_semaforos(geo: Geometria, a: str) -> list[np.ndarray]:
     """Ubicación esquemática de las caras: junto a la línea de detención y sobre ménsula."""
+    if geo.inter.complejo:
+        return [c.punto for c in cabezas(geo, a)]
     g, n = geo.accesos[a], geo.inter.accesos[a].caras_semaforo
-    if not g.carriles or n < 1 or geo.inter.sin_semaforo(a):
+    if not g.carriles or n < 1:
         return []
     dentro = g.carriles[0][0] - g.carriles[0][1] / 2
     fuera = g.borde_entrada + 1.2

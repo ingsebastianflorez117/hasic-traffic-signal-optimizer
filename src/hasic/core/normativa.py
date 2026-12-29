@@ -207,6 +207,7 @@ def diagnosticar_geometria(geo: Geometria, puntos, norma: Normativa) -> list[Hal
             "no_bloquear",
         )
     if inter.complejo:
+        h += _semaforos(geo, norma)
         for (a, i), m in carriles_compartidos(geo, norma).items():
             h.append(Hallazgo(ADVERTENCIA, f"Acceso {NOMBRE_ACCESO[a]}", "Carril compartido",
                               aviso_compartidos({(a, i): m}), norma.cita("carril_compartido")))
@@ -216,6 +217,21 @@ def diagnosticar_geometria(geo: Geometria, puntos, norma: Normativa) -> list[Hal
         h += _tipos_de_carril(geo, norma) + _demanda_sin_carril(geo) + _islas(geo, norma)
     h += _parametros(inter.parametros, norma)
     return h
+
+
+def _semaforos(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
+    """Un solo hallazgo con los accesos cuyos postes quedan muy cerca de la línea de detención."""
+    minimo = norma.valor("poste_a_detencion")
+    cerca = [f"{a} ({acc.avance_semaforo:.1f} m)" for a, acc in geo.inter.accesos.items()
+             if acc.carriles and acc.caras_semaforo and not geo.inter.sin_semaforo(a)
+             and acc.avance_semaforo < minimo - 1e-9]
+    if not cerca:
+        return []
+    return [Hallazgo(
+        ADVERTENCIA, "Intersección", "Poste del semáforo",
+        f"Distancia de la línea de detención al semáforo, por acceso: {', '.join(cerca)}. El Manual pide el "
+        f"poste a {minimo:.0f} m o más, después de la línea, para que el conductor vea la señal. Cámbielo en el "
+        "elemento Semáforos de cada acceso; no altera los entretiempos.", norma.cita("poste_a_detencion"))]
 
 
 def _nucleo(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo]:
@@ -303,6 +319,12 @@ def _tipos_de_carril(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
                     f"{NOMBRE_ACCESO[salida]}, que no tiene carril {NOMBRE_TIPO[tipo]} de salida.",
                     norma.cita("continuidad_carril"),
                 ))
+            llegan = any(t.salida == a and t.tipo == tipo for t in geo.trayectorias)
+            if not llegan and any(s == "salida" for s, _ in anchos):
+                h.append(Hallazgo(
+                    ADVERTENCIA, lugar, "Continuidad del carril exclusivo",
+                    f"Su carril {NOMBRE_TIPO[tipo]} de salida no recibe ningún movimiento {NOMBRE_TIPO[tipo]}.",
+                    norma.cita("continuidad_carril")))
         if any(c.tipo == BICI for c in acc.carriles):
             h.append(Hallazgo(
                 ADVERTENCIA, lugar, "Semáforo para ciclistas",

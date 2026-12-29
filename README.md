@@ -27,12 +27,14 @@ datos no salen del equipo. Lo que edite queda guardado en ese navegador; para co
 El botón **Intersección compleja** de la barra superior abre el editor geométrico. El modo anterior
 sigue igual en **Intersección sencilla**.
 
-![Editor geométrico](docs/img/aceptacion_1a1/04_refugio.png)
+![Editor geométrico](docs/img/aceptacion_1b1/01_antes.png)
 
 - De 2 a 8 accesos (6 por omisión) en cualquier ángulo, carriles mixtos, BRT (rojo) y bici (azul), cebras, islas, separadores y
   refugios, que se editan sobre el dibujo o con números.
 - El proyecto es un JSON y es la única fuente de verdad. El SVG, los conflictos X y M, el diagnóstico,
   las fases, el ciclo y los verdes se obtienen de él.
+- Al eliminar un carril o un acceso, pregunta qué hacer con sus movimientos y volúmenes, y recalcula todo.
+- Los semáforos y la línea de parada se arrastran y cambian los entretiempos. **Medir** toma distancias sin tocar el proyecto.
 - Se guarda y se abre como archivo `.json`, y se exporta a PDF y Excel con la tabla de conflictos por
   movimiento y tipo de usuario.
 
@@ -60,7 +62,7 @@ Forma general del archivo:
 
 `conflicts` es un resultado: se escribe al guardar y se recalcula al abrir. El detalle está en el
 [esquema JSON 2.0](docs/esquema_json_v2.md), las [reglas de X y M](docs/reglas_conflictos_v2.md) y la
-[prueba de aceptación](docs/prueba_aceptacion_1a2.md). Con `"type": "roundabout"` la intersección es una glorieta
+[prueba de aceptación](docs/prueba_aceptacion_1b1.md). Con `"type": "roundabout"` la intersección es una glorieta
 semaforizada; hay un caso en [`glorieta_semaforizada.json`](data/v2/glorieta_semaforizada.json).
 
 ### Respaldo
@@ -127,7 +129,7 @@ hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xls
 - [Documentación técnica](docs/documentacion_tecnica.md): fórmulas, fuentes y límites
 - [Esquema JSON 2.0](docs/esquema_json_v2.md)
 - [Reglas de los conflictos X y M](docs/reglas_conflictos_v2.md)
-- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md), [1A.1](docs/prueba_aceptacion_1a1.md), [1A.2](docs/prueba_aceptacion_1a2.md) y [1B, glorieta](docs/prueba_aceptacion_1b.md)
+- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md), [1A.1](docs/prueba_aceptacion_1a1.md), [1A.2](docs/prueba_aceptacion_1a2.md), [1B, glorieta](docs/prueba_aceptacion_1b.md) y [1B.1, reactividad y semáforos](docs/prueba_aceptacion_1b1.md)
 - [Caso de estudio](docs/caso_estudio.md)
 
 ## Base normativa

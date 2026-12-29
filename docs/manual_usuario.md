@@ -165,8 +165,10 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 | Mover una isla, un separador o un refugio | Arrástrelo, o escriba su posición longitudinal y lateral. El ajuste va de 0,05 a 1 m |
 | Cambiar su largo, ancho o ángulo | Arrastre sus cuadros y su círculo, o escriba los números |
 | Dar forma libre a una isla | Elija **Polígono libre** y arrastre sus vértices |
-| Crear una glorieta | **Archivo**, **Nueva glorieta**. Para convertir un cruce: Parámetros, **Tipo** |
+| Crear una glorieta | **Archivo**, **Nueva glorieta**, o **Nueva glorieta básica** con un carril por sentido. Para convertir un cruce: Parámetros, **Tipo** |
 | Cambiar la isla central, el anillo o los semáforos de la glorieta | Clic en el centro, y use el panel. El cuadro azul cambia el radio |
+| Mover un semáforo o la línea de parada | Arrástrelo. A lo largo de la vía se mueven juntos y cambian los entretiempos; de lado solo se mueve el semáforo |
+| Medir | Botón **Medir**: clic en A y clic en B |
 | Hacer que un carril empiece a mitad del acceso | Elija el carril y escriba su **Longitud** |
 | Ver las X, las M y las D | Marque **Trayectorias y puntos de conflicto** |
 
@@ -177,8 +179,16 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 - Una isla no puede quedar fuera de la intersección.
 - Una isla que invade un carril aparece en el diagnóstico como «No cumple». Para correr un separador sin
   invadir, amplíe el **Espacio entre calzadas**.
-- **Volúmenes** tiene una tabla por usuario. Si quita el carril BRT o bici de un movimiento, su volumen pasa a
-  los carriles mixtos y el diagnóstico lo avisa.
+- **Volúmenes** tiene una tabla por usuario.
+- Al eliminar un carril o un acceso, cambiar su tipo o quitar un movimiento, una ventana lista los movimientos que se
+  quedan sin carril, con su volumen. En cada uno elija eliminarlo, pasarlo a otro carril o sumar su volumen a otro
+  movimiento. En BRT y bici lo usual es eliminar; también puede conservarlos por carril mixto. **Deshacer** lo
+  devuelve todo en un paso.
+- Si un volumen no tiene carril, un aviso rojo lo dice y **Resolver** abre la misma ventana.
+- Cada cambio recalcula todo, y la línea bajo el resumen dice qué cambió. Mientras llega el resultado nuevo, un aviso
+  amarillo indica que los números son de antes.
+- El número rojo de **Incumplimientos** abre el Diagnóstico con solo los «No cumple».
+- **Desempeño** explica el nivel de servicio y desglosa la demora por carril, fase y movimiento.
 - En la glorieta, los semáforos van **Por acceso**, **Por carril** o en modo **Parcial**: los accesos que desmarque
   ceden el paso.
 - **Conflictos** lista cada X, M y D con sus movimientos y usuarios. El PDF y el Excel incluyen esa tabla.
@@ -186,3 +196,10 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
   exportarlo. Los cambios solo entran con **Aplicar cambios**, y si hay un error dice cuál es. Está descrito en el
   [esquema JSON 2.0](esquema_json_v2.md).
 - Este modo no diagnostica el plan que opera hoy.
+
+### Medir
+
+**Medir** da la distancia entre dos puntos y sus componentes Δx y Δy, en metros. La regla se ajusta cada 0,25 m o 1 m, o
+sin ajuste, y con **Imán a bordes y vértices** toma los bordes del dibujo. **Encadenar** suma tramos seguidos; Esc termina.
+**Medir un elemento** da de una vez el radio de la isla central, el anillo, un carril, un separador, una cebra o la
+distancia entre semáforos. **Limpiar mediciones** las borra. Las mediciones no se guardan ni cambian el cálculo.

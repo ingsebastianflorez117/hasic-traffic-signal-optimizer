@@ -69,6 +69,8 @@ async function cambiar(metodo, ...args) {
     return false;
   }
 }
+// Operación que cambia la estructura. El editor pregunta antes si deja movimientos sin carril.
+const operar = (...op) => MODOS[modo].operar ? MODOS[modo].operar(op) : cambiar('operar', ...op);
 const fijar = (...cambios) => cambiar('fijar', JSON.stringify(cambios));
 
 let previo = '';
@@ -79,6 +81,7 @@ function recibir(nuevo) {
   $('b-rehacer').disabled = !est.rehacer;
   pintarPlano();
   pintarPanel();
+  pintarAvisos();
   if (doc !== previo) {
     previo = doc;
     recordar(MODOS[modo].clave, doc);
@@ -88,29 +91,42 @@ function recibir(nuevo) {
 
 // --- cálculo ----------------------------------------------------------------------------
 let relojCalculo, version = 0;
+let otroDocumento = false, cambio = '';  // no se comparan los resultados de dos documentos distintos
+// Avisos entre el resumen y las pestañas: datos por corregir y resultados que no son del dibujo actual.
+function pintarAvisos() {
+  const lista = MODOS[modo].avisos?.() ?? [];
+  $('viejo').hidden = !res || !est || res.firma === est.firma;
+  $('avisos').innerHTML = lista.join('');
+  $('avisos').hidden = !lista.length;
+}
+$('b-recalcular').onclick = () => calcular();
 function programarCalculo() {
   version++;
   $('resumen').classList.add('viejo');
   $('pagina').classList.add('viejo');
   clearTimeout(relojCalculo);
-  relojCalculo = setTimeout(calcular, 400);
+  relojCalculo = setTimeout(calcular, 150);
 }
 async function calcular() {
   clearTimeout(relojCalculo);
-  const v = version, nombre = res?.planes[plan]?.nombre;
+  const v = version, nombre = res?.planes[plan]?.nombre, antes = res;
   try {
     const r = JSON.parse(await pedir('calcular'));
     if (v !== version) return;
     res = r;
   } catch (e) {
     if (v !== version) return;
-    res = {error: e.message, planes: []};
+    res = {error: e.message, planes: [], firma: est.firma};
   }
   plan = Math.max(0, res.planes.findIndex(p => p.nombre === nombre));
+  if (otroDocumento) cambio = '';
+  else if (antes?.firma !== res.firma) cambio = MODOS[modo].comparar?.(antes, res) ?? '';
+  otroDocumento = false;
   $('b-pdf').disabled = $('b-xlsx').disabled = !!res.error;
   $('resumen').classList.remove('viejo');
   $('pagina').classList.remove('viejo');
   olvidarFiguras();
+  pintarAvisos();
   pintarResumen();
   pintarPagina();
 }
@@ -126,8 +142,10 @@ function pintarResumen() {
     `<option value="${i}"${i === plan ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select><dl>` +
     MODOS[modo].resumen(res).map(x => dato(...x)).join('') + dato('Ciclo', `${p.ciclo} s`) + dato('Fases', p.fases) + dato('Saturación', p.saturacion, p.saturacion > 1) +
     dato('Demora', `${p.demora} s/veh`) + dato('Nivel', p.nivel, p.malo) +
-    dato('Incumplimientos', p.incumple, p.incumple) + '</dl>' +
+    `<div><dt>Incumplimientos</dt><dd${p.incumple ? ' class="mal"' : ''}><button id="b-incumple" title="Ver el detalle en Diagnóstico">${p.incumple}</button></dd></div></dl>` +
+    (MODOS[modo].comparar ? `<p class="suave" id="cambio" title="${esc(cambio)}">${esc(cambio) || '&nbsp;'}</p>` : '') +
     (res.aviso ? `<p class="mal">${esc(res.aviso)}</p>` : '');
+  $('b-incumple').onclick = () => { filtro = p.incumple ? 'No cumple' : ''; verPagina('Diagnóstico'); };
   $('plan').onchange = e => { plan = +e.target.value; pintarResumen(); pintarPagina(); };
 }
 
@@ -144,7 +162,13 @@ const parrafo = t => `<p class="suave">${t}</p>`;
 const figura = (nombre, texto, clase = '') => `<div data-figura="${nombre}" data-texto="${texto}" class="${clase}"><div class="hueco">Preparando la figura…</div></div>`;
 const PAGINAS = {
   Dibujo: null,
-  Diagnóstico: (r, p) => tabla(p ? p.hallazgos : r.hallazgos, [3, 4]),
+  Diagnóstico: (r, p) => {
+    const t = p ? p.hallazgos : r.hallazgos, n = x => t.filas.filter(f => f[0] === x).length;
+    const filas = t.filas.filter(f => !filtro || f[0] === filtro);
+    return `<div class="fila" role="group" aria-label="Resultado">${[['', 'Todos', t.filas.length], ['No cumple', 'No cumple', n('No cumple')], ['Advertencia', 'Advertencias', n('Advertencia')], ['Cumple', 'Cumple', n('Cumple')]].map(([v, r, c]) =>
+      `<button data-filtro="${v}" aria-pressed="${v === filtro}">${r} (${c})</button>`).join('')}</div>` +
+      (filas.length ? tabla({...t, filas}, [3, 4]) : parrafo('No hay ninguno.'));
+  },
   Conflictos: r => parrafo('X exige fases separadas. P se permite cediendo el paso.') + tabla(r.conflictos) +
     h2('Puntos de conflicto') + figura('planta', 'Planta con los puntos de conflicto', 'media'),
   Entretiempos: r => parrafo('Segundos desde el fin del verde de la fila hasta el verde de la columna.') + tabla(r.entretiempos) +
@@ -156,6 +180,11 @@ const PAGINAS = {
   Desempeño: (r, p) => p && h2('Capacidad y nivel de servicio') + tabla(p.desempeno) + h2('Carga por carril') + tabla(r.carriles),
   Alternativas: r => tabla(r.alternativas, [9]),
 };
+let filtro = '';  // del Diagnóstico: un resultado, o todos
+const verPagina = n => $('p-resultados').querySelector(`[data-tab="${n}"]`).click();
+$('pagina').addEventListener('click', e => {
+  if (e.target.dataset.filtro !== undefined) { filtro = e.target.dataset.filtro; pintarPagina(); }
+});
 function pintarPagina() {
   const enDibujo = tab.resultados === 'Dibujo';
   $('dibujo').hidden = !enDibujo;
@@ -406,7 +435,7 @@ $('panel').addEventListener('change', e => {
 });
 $('panel').addEventListener('click', e => {
   const b = e.target.closest('[data-op]');
-  if (b) cambiar('operar', ...JSON.parse(b.dataset.op));
+  if (b) operar(...JSON.parse(b.dataset.op));
 });
 $('panel').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || !e.target.matches('input')) return;
@@ -432,12 +461,14 @@ $('panel').addEventListener('paste', e => {
 
 // --- dibujo ----------------------------------------------------------------------------------
 const plano = $('plano');
+let regla = null;  // herramienta Medir, mientras está activa (editor/medir.js)
 let vista = null;  // {x, y, r}: centro y media anchura visible, en metros
 let ajustada = true;
 const escala = () => Math.min(plano.clientWidth, plano.clientHeight) / (2 * vista.r) || 1;  // píxeles por metro
 function encuadrar() {
   if (!est) return;
-  if (ajustada || !vista) vista = {x: 0, y: 0, r: est.radio};
+  // Durante un arrastre la vista no se ajusta: si no, el elemento se escaparía del cursor.
+  if ((ajustada && !gesto?.control) || !vista) vista = {x: 0, y: 0, r: est.radio};
   const k = escala(), w = plano.clientWidth / k, h = plano.clientHeight / k;
   if (w && h) plano.setAttribute('viewBox', `${vista.x - w / 2} ${vista.y - h / 2} ${w} ${h}`);
 }
@@ -447,15 +478,36 @@ const FORMA = {
   p: ([, pts, relleno, borde]) => `<polygon points="${pts.join(' ')}" fill="${relleno}"${borde ? ` stroke="${borde}" stroke-width=".12"` : ''}/>`,
   l: ([, pts, color, ancho, trazos]) => `<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${ancho}"${trazos ? ' stroke-dasharray="1.7 1.4"' : ''}/>`,
   c: ([, x, y, r, relleno, borde]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${relleno}"${borde ? ` stroke="${borde}" stroke-width=".15"` : ''}/>`,
+  s: ([, x, y]) => {  // tres luces, con un tamaño mínimo en pantalla
+    const h = Math.max(2.4, 17 / escala()), r = h * 0.12;
+    return `<rect x="${x - h * 0.21}" y="${y - h / 2}" width="${h * 0.42}" height="${h}" rx="${h * 0.1}" fill="#1f2328" stroke="#fff" stroke-width="${h * 0.05}"/>${
+      ['#e5484d', '#ffc20e', '#30a46c'].map((c, i) => `<circle cx="${x}" cy="${y + (i - 1) * h * 0.29}" r="${r}" fill="${c}"/>`).join('')}`;
+  },
   t: ([, x, y, s, alto, negrita, acceso, color]) => `<text x="${x}" y="${y}" font-size="${alto * 1.25}"${color ? '' : HALO} fill="${color ?? (acceso === est.acceso ? '#1f66bd' : '#1f2328')}"${negrita ? ' font-weight="800"' : ''}>${esc(s)}</text>`,
 };
+// Rótulos junto a un borde: nunca más pequeños de lo legible, y separados entre sí.
+function rotulos(formas) {
+  const k = escala(), cajas = [], choca = (a, b) => Math.abs(a[0] - b[0]) < (a[2] + b[2]) / 2 && Math.abs(a[1] - b[1]) < (a[3] + b[3]) / 2;
+  for (const f of formas) if (f[0] === 's') { const h = Math.max(2.4, 17 / k); cajas.push([f[1], f[2], h * 0.5, h]); }
+  return formas.filter(f => f[0] === 'r').map(([, x, y, dx, dy, s, alto, negrita, acceso]) => {
+    const t = Math.max(alto * 1.25, (negrita ? 15 : 13) / k), w = s.length * t * 0.56, h = t * 1.15, m = 5 / k;
+    let d = m + Math.abs(dx) * w / 2 + Math.abs(dy) * h / 2;
+    const caja = () => [x + dx * d, y + dy * d, w + m, h + m / 2];
+    for (let i = 0; i < 12 && cajas.some(c => choca(c, caja())); i++) d += t / 2;
+    const c = caja();
+    cajas.push(c);
+    return `<text class="rotulo" x="${c[0]}" y="${c[1]}" font-size="${t}"${HALO.replace('.5"', `${t * 0.22}"`)} fill="${acceso === est.acceso ? '#1f66bd' : '#1f2328'}"${negrita ? ' font-weight="800"' : ''}>${esc(s)}</text>`;
+  }).join('');
+}
 function pintarPlano() {
   encuadrar();
   const r = Math.max(0.65, 6 / escala());
-  plano.innerHTML = est.formas.map(f => FORMA[f[0]](f)).join('') + est.controles.filter(c => !c.zona).map(c => {
+  const pintar = l => l.map(f => FORMA[f[0]]?.(f) ?? '').join(''), cabeza = f => f[0] === 's';
+  // Los semáforos van encima de las islas y de los puntos de conflicto.
+  plano.innerHTML = pintar(est.formas.filter(f => !cabeza(f))) + pintar(est.formas.filter(cabeza)) + rotulos(est.formas) + est.controles.filter(c => !c.zona).map(c => {
     const redondo = ['rumbo', 'isla', 'vertice'].includes(c.tipo);
     return `<rect class="control ${c.tipo}" x="${c.x - r}" y="${c.y - r}" width="${2 * r}" height="${2 * r}" rx="${redondo ? r : 0}" stroke-width="${r / 4}"><title>${esc(c.ayuda)}</title></rect>`;
-  }).join('');
+  }).join('') + (regla?.dibujo() ?? '');
 }
 new ResizeObserver(() => { if (est && plano.clientWidth) pintarPlano(); }).observe(plano);
 
@@ -466,7 +518,9 @@ function mundo(e) {
 function controlEn(e) {
   const [x, y] = mundo(e), limite = (e.pointerType === 'touch' ? 24 : 12) / escala();
   const d = c => Math.hypot(c.x - x, c.y - y);
-  const cerca = est.controles.filter(c => d(c) <= limite).sort((a, b) => d(a) - d(b))[0];
+  // Sobre la isla elegida, sus controles y ella misma van antes que un semáforo o una línea de parada.
+  const tomada = est.controles.some(c => c.elegida && dentro(x, y, c.zona));
+  const cerca = est.controles.filter(c => d(c) <= limite && !(tomada && ['semaforo', 'linea'].includes(c.tipo))).sort((a, b) => d(a) - d(b))[0];
   if (cerca) return cerca;
   // La superficie de una isla también se arrastra, desde donde se tome.
   const isla = est.controles.findLast(c => c.zona && dentro(x, y, c.zona));
@@ -500,7 +554,7 @@ async function mover(args) {  // un solo envío a la vez; si llegan más, queda 
     const a = pendiente;
     pendiente = null;
     try { est = JSON.parse(await pedir('mover', ...a)); } catch (e) { nota(e.message); break; }
-    pintarPlano(); pintarPanel();
+    pintarPlano(); pintarPanel(); pintarAvisos();
     const c = est.controles.find(c => c.tipo === a[0] && c.indice === a[1]);
     if (c) nota(c.ayuda, 1500);
   }
@@ -513,17 +567,18 @@ plano.addEventListener('pointerdown', e => {
   dedos.set(e.pointerId, e);
   clearTimeout(relojToque);
   if (dedos.size > 1) { if (!gesto?.control) gesto = {pellizco: true}; return; }
-  const control = controlEn(e);
+  const control = regla ? null : controlEn(e);
   gesto = control ? {control} : {pan: e, movido: false};
   if (e.pointerType === 'touch') {
     relojToque = setTimeout(() => {
-      if (gesto && !gesto.movido) { gesto = null; menuDibujo(e); }
+      if (gesto && !gesto.movido && !regla) { gesto = null; menuDibujo(e); }
     }, 550);
   }
 });
 plano.addEventListener('pointermove', e => {
   if (!est) return;
   const antes = dedos.get(e.pointerId);
+  if (!antes && regla) { regla.mover(...mundo(e)); return; }
   if (!antes) { plano.style.cursor = controlEn(e) ? 'move' : ''; return; }
   if (!gesto) return;
   if (gesto.pellizco && dedos.size === 2) {
@@ -557,7 +612,8 @@ async function levantar(e) {
   if (g?.control && g.movido) {
     while (enviando) await new Promise(r => setTimeout(r, 10));
     cambiar('soltar');
-  } else if ((g?.pan || g?.control?.zona) && !g.movido && e.type === 'pointerup') {
+  } else if (regla && g?.pan && !g.movido && e.type === 'pointerup') regla.clic(...mundo(e));
+  else if ((g?.pan || g?.control?.zona) && !g.movido && e.type === 'pointerup') {
     const donde = JSON.parse(await pedir('bajo', ...mundo(e)));
     if (donde) MODOS[modo].elegir(donde);
   }
@@ -571,7 +627,7 @@ plano.addEventListener('wheel', e => {
 $('b-mas').onclick = () => est && acercar(1.3);
 $('b-menos').onclick = () => est && acercar(1 / 1.3);
 $('b-ajustar').onclick = () => { ajustada = true; if (est) pintarPlano(); };
-$('ver-conflictos').onchange = e => cambiar('conflictos', e.target.checked);
+$('ver-conflictos').onchange = e => { document.body.classList.toggle('puntos', e.target.checked); cambiar('conflictos', e.target.checked); };
 
 // --- menús ------------------------------------------------------------------------------------
 function cerrarMenus() {
@@ -622,7 +678,7 @@ $('contexto').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
   cerrarMenus();
-  if (b.dataset.op) cambiar('operar', ...JSON.parse(b.dataset.op));
+  if (b.dataset.op) operar(...JSON.parse(b.dataset.op));
   else if (b.dataset.cebra) fijar([['accesos', b.dataset.cebra, 'cebra', 'existe'], b.getAttribute('aria-checked') !== 'true']);
   else fijar([JSON.parse(b.dataset.alternar), b.getAttribute('aria-checked') !== 'true']);
 };
@@ -638,10 +694,12 @@ addEventListener('pointerdown', e => { if (!e.target.closest('.flotante, .menu, 
 async function reemplazar(metodo, mensaje, ...args) {
   cerrarMenus();
   ajustada = true;
+  otroDocumento = true;
   if (await cambiar(metodo, ...args)) nota(`${mensaje} Deshacer recupera la anterior.`);
 }
 $('b-nueva').onclick = () => reemplazar('nueva', 'Intersección nueva.');
 $('b-glorieta').onclick = () => reemplazar('nueva', 'Glorieta nueva.', 'glorieta');
+$('b-glorieta-basica').onclick = () => reemplazar('nueva', 'Glorieta básica nueva.', 'glorieta_basica');
 document.querySelectorAll('[data-ejemplo]').forEach(b => {
   b.onclick = () => abrirTexto(ejemplos[b.dataset.ejemplo], 'Ejemplo abierto.');
 });
@@ -693,7 +751,7 @@ $('b-xlsx').onclick = () => exportar('xlsx');
 $('b-deshacer').onclick = () => cambiar('historia', -1);
 $('b-rehacer').onclick = () => cambiar('historia', 1);
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') cerrarMenus();
+  if (e.key === 'Escape') { if (regla && $('contexto').hidden) regla.escapar(); cerrarMenus(); }
   if (!est || !(e.ctrlKey || e.metaKey) || e.target.dataset?.sucio) return;
   const k = e.key.toLowerCase(), paso = k === 'z' && !e.shiftKey ? -1 : k === 'y' || k === 'z' ? 1 : 0;
   if (paso) { e.preventDefault(); cambiar('historia', paso); }
@@ -716,13 +774,17 @@ function prepararModo() {
 }
 async function cambiarModo(nuevo) {
   if (nuevo === modo || !est) return;
-  const estado = await pedir('entrar', nuevo, recordado(MODOS[nuevo].clave));
+  document.body.inert = true;  // un clic a mitad del cambio iría al modo anterior
+  const estado = await pedir('entrar', nuevo, recordado(MODOS[nuevo].clave)).finally(() => { document.body.inert = false; });
   modo = nuevo;
   recordar('hasic.modo', modo);
   previo = '';
+  otroDocumento = true;
+  regla?.cerrar();
   vista = null;
   ajustada = true;
   $('ver-conflictos').checked = false;
+  document.body.classList.remove('puntos');
   prepararModo();
   recibir(JSON.parse(estado));
   await cambiar('conflictos', false);
