@@ -115,9 +115,11 @@ def test_recorridos_con_la_cebra_cerca(retranqueo):
     assert len([p for p in res.puntos if p.tipo == "peatonal"]) == 32
     (norte, *_) = hallazgos(res, "Cebra en la glorieta")
     assert norte.estado == ("Cumple" if retranqueo >= 20 else "Advertencia")
-    assert ("la cola llega al anillo" in norte.detalle) == (retranqueo < 20)
-    if retranqueo < 20:
-        assert f" {retranqueo // 6} vehículo" in norte.detalle
+    colas = hallazgos(res, "Bloqueo del anillo por cola")
+    assert len(colas) == (4 if retranqueo < 20 else 0)
+    for h in colas:
+        assert f" {retranqueo // 6} vehículo" in h.detalle
+        assert h.estado == "Advertencia" and h.fuente.startswith("Criterio HASIC") and h.grupo == "Operación"
 
 
 def test_miniglorieta_nueva():

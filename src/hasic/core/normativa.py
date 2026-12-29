@@ -43,6 +43,9 @@ from .geometria import Geometria, recortar
 
 RUTA = Path(__file__).resolve().parent / "normativa.json"
 CUMPLE, ADVERTENCIA, INCUMPLE = "Cumple", "Advertencia", "No cumple"
+GEOMETRIA_INVIAS = "Geometría INVIAS"
+TEMAS_OPERATIVOS = ("Bloqueo del anillo por cola", "Cebra en la glorieta", "Capacidad de entrecruzamiento",
+                    "Entrada sin semáforo", "Control sin semáforos", "Bicicletas mezcladas con el tráfico")
 
 
 @dataclass
@@ -52,6 +55,16 @@ class Hallazgo:
     tema: str
     detalle: str
     fuente: str = ""
+
+    @property
+    def grupo(self) -> str:
+        """Separa lo que incumple la geometría de lo que depende de la operación."""
+        if "INVIAS" in self.fuente and "Capacidad" not in self.tema and "Bicicletas" not in self.tema:
+            return GEOMETRIA_INVIAS
+        if self.lugar == "Parámetros":
+            return "Parámetros de cálculo"
+        operativo = self.lugar == "Plan" or self.lugar.startswith("Carril ") or self.tema in TEMAS_OPERATIVOS
+        return "Operación" if operativo else "Geometría y señalización"
 
 
 class Normativa:
@@ -275,13 +288,15 @@ def _glorieta(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo]:
             detalle = (f"A {d:.1f} m del anillo; el Manual recomienda {lejos:.0f} m o más"
                        f"{' en una miniglorieta' if mini else ''}, para que el peatón no cruce donde los "
                        "vehículos entran y salen.")
-            if corta and acc.lista_salidas():
-                detalle += (f" Riesgo de bloqueo: entre el anillo y la cebra {'cabe' if caben == 1 else 'caben'} "
-                            f"{caben} {'vehículo' if caben == 1 else 'vehículos'} por carril de salida, de "
-                            f"{largo:.0f} m cada uno. Si se detienen más ante el peatón o el semáforo, la cola llega "
-                            "al anillo y lo bloquea (criterio HASIC; el Manual no lo menciona).")
             h.append(Hallazgo(ADVERTENCIA if corta else CUMPLE, lugar, "Cebra en la glorieta", detalle,
                               norma.cita(clave)))
+            if d < (lejos if mini else norma.valor("cola_glorieta")) - 0.01 and acc.lista_salidas():
+                h.append(Hallazgo(
+                    ADVERTENCIA, lugar, "Bloqueo del anillo por cola",
+                    f"Entre el anillo y la cebra, a {d:.1f} m, {'cabe' if caben == 1 else 'caben'} {caben} "
+                    f"{'vehículo' if caben == 1 else 'vehículos'} por carril de salida, de {largo:.0f} m cada uno. Si se "
+                    "detienen más ante el peatón o el semáforo, la cola llega al anillo y lo bloquea.",
+                    norma.cita("cola_glorieta")))
         entran = sum(c.tipo != BICI for c in acc.carriles)
         if entran > len(geo.anillo.radios):
             h.append(Hallazgo(

@@ -1,0 +1,2440 @@
+{
+  "project": {
+    "name": "Glorieta de dos carriles, bicicletas en el tráfico",
+    "version": "2.0",
+    "city": "Caso hipotético",
+    "analyst": "",
+    "date": "",
+    "period": "Hora pico",
+    "notes": "Datos inventados para las pruebas de aceptación. No corresponden a un aforo real."
+  },
+  "intersections": [
+    {
+      "id": "G1",
+      "type": "roundabout",
+      "level": 0,
+      "max_accesses": 6,
+      "accesses": [
+        {
+          "id": "N",
+          "angle_deg": 90,
+          "length_m": 60,
+          "speed_kmh": 50,
+          "grade_pct": 0,
+          "corner_radius_m": 12,
+          "entry_radius_m": null,
+          "exit_radius_m": null,
+          "lanes": [
+            {
+              "index": 0,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "5",
+                "1"
+              ],
+              "length_m": null
+            },
+            {
+              "index": 1,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "1",
+                "9(1)"
+              ],
+              "length_m": null
+            },
+            {
+              "index": 0,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null
+            },
+            {
+              "index": 1,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null
+            }
+          ],
+          "crosswalk": {
+            "enabled": true,
+            "width_m": 2,
+            "length_m": null,
+            "offset_m": 20,
+            "pedestrians_per_hour": 150,
+            "signal_faces": 2
+          },
+          "splitter_island": {
+            "enabled": true,
+            "length_m": 26,
+            "width_m": 2,
+            "refuge": true,
+            "shape": "rectangle",
+            "station_m": 14,
+            "lateral_m": 0,
+            "angle_deg": 0,
+            "radius_m": 0,
+            "median_width_m": null
+          },
+          "stop_line": {
+            "offset_m": 1.2,
+            "width_m": 0.5
+          },
+          "signals": {
+            "faces": 2,
+            "sp23_m": 80,
+            "ahead_m": 0,
+            "lateral_m": []
+          },
+          "volumes": {
+            "vehicle": {
+              "5": {
+                "cars": 45,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 27,
+                "bicycles": 20,
+                "phf": 0.95
+              },
+              "1": {
+                "cars": 125,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 75,
+                "bicycles": 20,
+                "phf": 0.95
+              },
+              "9(1)": {
+                "cars": 40,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 24,
+                "bicycles": 20,
+                "phf": 0.95
+              }
+            },
+            "brt": {},
+            "bici": {}
+          }
+        },
+        {
+          "id": "S",
+          "angle_deg": 270,
+          "length_m": 60,
+          "speed_kmh": 50,
+          "grade_pct": 0,
+          "corner_radius_m": 12,
+          "entry_radius_m": null,
+          "exit_radius_m": null,
+          "lanes": [
+            {
+              "index": 0,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "6",
+                "2"
+              ],
+              "length_m": null
+            },
+            {
+              "index": 1,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "2",
+                "9(2)"
+              ],
+              "length_m": null
+            },
+            {
+              "index": 0,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null
+            },
+            {
+              "index": 1,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null
+            }
+          ],
+          "crosswalk": {
+            "enabled": true,
+            "width_m": 2,
+            "length_m": null,
+            "offset_m": 20,
+            "pedestrians_per_hour": 150,
+            "signal_faces": 2
+          },
+          "splitter_island": {
+            "enabled": true,
+            "length_m": 26,
+            "width_m": 2,
+            "refuge": true,
+            "shape": "rectangle",
+            "station_m": 14,
+            "lateral_m": 0,
+            "angle_deg": 0,
+            "radius_m": 0,
+            "median_width_m": null
+          },
+          "stop_line": {
+            "offset_m": 1.2,
+            "width_m": 0.5
+          },
+          "signals": {
+            "faces": 2,
+            "sp23_m": 80,
+            "ahead_m": 0,
+            "lateral_m": []
+          },
+          "volumes": {
+            "vehicle": {
+              "6": {
+                "cars": 40,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 24,
+                "bicycles": 20,
+                "phf": 0.95
+              },
+              "2": {
+                "cars": 120,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 72,
+                "bicycles": 20,
+                "phf": 0.95
+              },
+              "9(2)": {
+                "cars": 45,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 27,
+                "bicycles": 20,
+                "phf": 0.95
+              }
+            },
+            "brt": {},
+            "bici": {}
+          }
+        },
+        {
+          "id": "O",
+          "angle_deg": 180,
+          "length_m": 60,
+          "speed_kmh": 50,
+          "grade_pct": 0,
+          "corner_radius_m": 12,
+          "entry_radius_m": null,
+          "exit_radius_m": null,
+          "lanes": [
+            {
+              "index": 0,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "7",
+                "3"
+              ],
+              "length_m": null
+            },
+            {
+              "index": 1,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "3",
+                "9(3)"
+              ],
+              "length_m": null
+            },
+            {
+              "index": 0,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null
+            },
+            {
+              "index": 1,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null
+            }
+          ],
+          "crosswalk": {
+            "enabled": true,
+            "width_m": 2,
+            "length_m": null,
+            "offset_m": 20,
+            "pedestrians_per_hour": 150,
+            "signal_faces": 2
+          },
+          "splitter_island": {
+            "enabled": true,
+            "length_m": 26,
+            "width_m": 2,
+            "refuge": true,
+            "shape": "rectangle",
+            "station_m": 14,
+            "lateral_m": 0,
+            "angle_deg": 0,
+            "radius_m": 0,
+            "median_width_m": null
+          },
+          "stop_line": {
+            "offset_m": 1.2,
+            "width_m": 0.5
+          },
+          "signals": {
+            "faces": 2,
+            "sp23_m": 80,
+            "ahead_m": 0,
+            "lateral_m": []
+          },
+          "volumes": {
+            "vehicle": {
+              "7": {
+                "cars": 35,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 21,
+                "bicycles": 20,
+                "phf": 0.95
+              },
+              "3": {
+                "cars": 95,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 57,
+                "bicycles": 20,
+                "phf": 0.95
+              },
+              "9(3)": {
+                "cars": 35,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 21,
+                "bicycles": 20,
+                "phf": 0.95
+              }
+            },
+            "brt": {},
+            "bici": {}
+          }
+        },
+        {
+          "id": "E",
+          "angle_deg": 0,
+          "length_m": 60,
+          "speed_kmh": 50,
+          "grade_pct": 0,
+          "corner_radius_m": 12,
+          "entry_radius_m": null,
+          "exit_radius_m": null,
+          "lanes": [
+            {
+              "index": 0,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "8",
+                "4"
+              ],
+              "length_m": null
+            },
+            {
+              "index": 1,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "4",
+                "9(4)"
+              ],
+              "length_m": null
+            },
+            {
+              "index": 0,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null
+            },
+            {
+              "index": 1,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null
+            }
+          ],
+          "crosswalk": {
+            "enabled": true,
+            "width_m": 2,
+            "length_m": null,
+            "offset_m": 20,
+            "pedestrians_per_hour": 150,
+            "signal_faces": 2
+          },
+          "splitter_island": {
+            "enabled": true,
+            "length_m": 26,
+            "width_m": 2,
+            "refuge": true,
+            "shape": "rectangle",
+            "station_m": 14,
+            "lateral_m": 0,
+            "angle_deg": 0,
+            "radius_m": 0,
+            "median_width_m": null
+          },
+          "stop_line": {
+            "offset_m": 1.2,
+            "width_m": 0.5
+          },
+          "signals": {
+            "faces": 2,
+            "sp23_m": 80,
+            "ahead_m": 0,
+            "lateral_m": []
+          },
+          "volumes": {
+            "vehicle": {
+              "8": {
+                "cars": 40,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 24,
+                "bicycles": 20,
+                "phf": 0.95
+              },
+              "4": {
+                "cars": 100,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 60,
+                "bicycles": 20,
+                "phf": 0.95
+              },
+              "9(4)": {
+                "cars": 40,
+                "buses": 4,
+                "trucks": 3,
+                "motorcycles": 24,
+                "bicycles": 20,
+                "phf": 0.95
+              }
+            },
+            "brt": {},
+            "bici": {}
+          }
+        }
+      ],
+      "islands": [],
+      "conflicts": [
+        {
+          "type": "D",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": -13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": 13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": -9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": -13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": 9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": -9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": -13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "x_m": 20.57,
+          "y_m": -4.25,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": -9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": -9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": -9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": 13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": -13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": 13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": 9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": -4.25,
+          "y_m": 20.57,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "24",
+            "user": "ped"
+          },
+          "x_m": 44.0,
+          "y_m": -2.65,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "5",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "21",
+            "user": "ped"
+          },
+          "x_m": -2.65,
+          "y_m": 44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": 13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": 9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": -13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": -9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": -13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": -9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": -4.25,
+          "y_m": -20.57,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": 13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": 13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": 9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": -4.25,
+          "y_m": 20.57,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "21",
+            "user": "ped"
+          },
+          "x_m": -2.65,
+          "y_m": 44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 0
+          },
+          "b": {
+            "movement": "22",
+            "user": "ped"
+          },
+          "x_m": -2.65,
+          "y_m": -44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "9(1)",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "x_m": -17.31,
+          "y_m": 11.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": -20.57,
+          "y_m": 4.25,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": -20.57,
+          "y_m": -4.25,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": -20.57,
+          "y_m": -4.25,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": -11.88,
+          "y_m": -17.32,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": -17.31,
+          "y_m": -11.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "9(3)",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": -17.31,
+          "y_m": -11.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -20.57,
+          "y_m": 4.25,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": -11.88,
+          "y_m": 17.32,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": -17.31,
+          "y_m": 11.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "21",
+            "user": "ped"
+          },
+          "x_m": -5.95,
+          "y_m": 44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "1",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "22",
+            "user": "ped"
+          },
+          "x_m": -5.95,
+          "y_m": -44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "9(1)",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": -11.88,
+          "y_m": 17.32,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "9(1)",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "21",
+            "user": "ped"
+          },
+          "x_m": -5.95,
+          "y_m": 44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "9(1)",
+            "user": "vehicle",
+            "access": "N",
+            "lane": 1
+          },
+          "b": {
+            "movement": "23",
+            "user": "ped"
+          },
+          "x_m": -44.0,
+          "y_m": 5.95,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": 13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": -13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": 13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": -13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": -9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": 4.25,
+          "y_m": -20.57,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": 9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": 9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": 9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "23",
+            "user": "ped"
+          },
+          "x_m": -44.0,
+          "y_m": 2.65,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "6",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "22",
+            "user": "ped"
+          },
+          "x_m": 2.65,
+          "y_m": -44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": -13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": -13.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": -9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": 4.25,
+          "y_m": -20.57,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": 13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": 9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": 13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": 9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": 4.25,
+          "y_m": 20.57,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "21",
+            "user": "ped"
+          },
+          "x_m": 2.65,
+          "y_m": 44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 0
+          },
+          "b": {
+            "movement": "22",
+            "user": "ped"
+          },
+          "x_m": 2.65,
+          "y_m": -44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "9(2)",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "x_m": 17.31,
+          "y_m": -11.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 20.57,
+          "y_m": -4.25,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": 11.88,
+          "y_m": -17.32,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": 17.31,
+          "y_m": -11.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 20.57,
+          "y_m": 4.25,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 20.57,
+          "y_m": 4.25,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": 11.88,
+          "y_m": 17.32,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": 17.31,
+          "y_m": 11.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "9(4)",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": 17.31,
+          "y_m": 11.88,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "21",
+            "user": "ped"
+          },
+          "x_m": 5.95,
+          "y_m": 44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "2",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "22",
+            "user": "ped"
+          },
+          "x_m": 5.95,
+          "y_m": -44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "9(2)",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": 11.88,
+          "y_m": -17.32,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "9(2)",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "24",
+            "user": "ped"
+          },
+          "x_m": 44.0,
+          "y_m": -5.95,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "9(2)",
+            "user": "vehicle",
+            "access": "S",
+            "lane": 1
+          },
+          "b": {
+            "movement": "22",
+            "user": "ped"
+          },
+          "x_m": 5.95,
+          "y_m": -44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": -9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": -9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": 13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": 9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": -13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 9.81,
+          "y_m": 13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": 13.88,
+          "y_m": 9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": 4.25,
+          "y_m": 20.57,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "21",
+            "user": "ped"
+          },
+          "x_m": 2.65,
+          "y_m": 44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "7",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "23",
+            "user": "ped"
+          },
+          "x_m": -44.0,
+          "y_m": -2.65,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "M",
+          "a": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": -9.81,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -9.81,
+          "y_m": -13.88,
+          "treatment": "compatible"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "24",
+            "user": "ped"
+          },
+          "x_m": 44.0,
+          "y_m": -2.65,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 0
+          },
+          "b": {
+            "movement": "23",
+            "user": "ped"
+          },
+          "x_m": -44.0,
+          "y_m": -2.65,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "b": {
+            "movement": "9(3)",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "x_m": -11.88,
+          "y_m": -17.31,
+          "treatment": "compatible"
+        },
+        {
+          "type": "X",
+          "a": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "b": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -4.25,
+          "y_m": -20.57,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "b": {
+            "movement": "24",
+            "user": "ped"
+          },
+          "x_m": 44.0,
+          "y_m": -5.95,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "3",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "b": {
+            "movement": "23",
+            "user": "ped"
+          },
+          "x_m": -44.0,
+          "y_m": -5.95,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "9(3)",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "b": {
+            "movement": "23",
+            "user": "ped"
+          },
+          "x_m": -44.0,
+          "y_m": -5.95,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "9(3)",
+            "user": "vehicle",
+            "access": "O",
+            "lane": 1
+          },
+          "b": {
+            "movement": "22",
+            "user": "ped"
+          },
+          "x_m": -5.95,
+          "y_m": -44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "b": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "x_m": -13.88,
+          "y_m": 9.81,
+          "treatment": "compatible"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "b": {
+            "movement": "24",
+            "user": "ped"
+          },
+          "x_m": 44.0,
+          "y_m": 2.65,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "8",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "b": {
+            "movement": "22",
+            "user": "ped"
+          },
+          "x_m": -2.65,
+          "y_m": -44.0,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "b": {
+            "movement": "24",
+            "user": "ped"
+          },
+          "x_m": 44.0,
+          "y_m": 2.65,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 0
+          },
+          "b": {
+            "movement": "23",
+            "user": "ped"
+          },
+          "x_m": -44.0,
+          "y_m": 2.65,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "D",
+          "a": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "b": {
+            "movement": "9(4)",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "x_m": 11.88,
+          "y_m": 17.31,
+          "treatment": "compatible"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "b": {
+            "movement": "24",
+            "user": "ped"
+          },
+          "x_m": 44.0,
+          "y_m": 5.95,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "4",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "b": {
+            "movement": "23",
+            "user": "ped"
+          },
+          "x_m": -44.0,
+          "y_m": 5.95,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "9(4)",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "b": {
+            "movement": "24",
+            "user": "ped"
+          },
+          "x_m": 44.0,
+          "y_m": 5.95,
+          "treatment": "separate_phases"
+        },
+        {
+          "type": "ped",
+          "a": {
+            "movement": "9(4)",
+            "user": "vehicle",
+            "access": "E",
+            "lane": 1
+          },
+          "b": {
+            "movement": "21",
+            "user": "ped"
+          },
+          "x_m": 5.95,
+          "y_m": 44.0,
+          "treatment": "separate_phases"
+        }
+      ],
+      "signs": {
+        "keep_clear": false,
+        "sr47": false
+      },
+      "parameters": {},
+      "roundabout": {
+        "central_island_radius_m": 15,
+        "ring_lanes": [
+          {
+            "index": 0,
+            "width_m": 4
+          },
+          {
+            "index": 1,
+            "width_m": 4
+          }
+        ],
+        "signal_mode": "per_access",
+        "signalized_accesses": [],
+        "kind": "conventional",
+        "bike_treatment": "mixed",
+        "capacity_model": "hcm2010"
+      }
+    }
+  ],
+  "connections": []
+}

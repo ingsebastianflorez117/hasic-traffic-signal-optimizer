@@ -131,11 +131,9 @@ class Anillo:
                 self.angulos[c, lado] = angulo
         for a, g in geo.accesos.items():
             g.curvas = tuple(curvas[a])
-            g.tangente = g.anden = max(self.exterior, *(c[0] + c[1] for c in g.curvas))
-            acc = geo.inter.accesos[a]
-            if acc.radio_entrada is not None or acc.radio_salida is not None:
-                # Con los radios del INVIAS la curva es larga: la cebra puede quedar dentro de ella.
-                g.anden = min(g.anden, self.exterior + CEBRA_MAS_CERCANA)
+            g.tangente = max(self.exterior, *(c[0] + c[1] for c in g.curvas))
+            # La cebra puede quedar dentro de la curva: siempre va a la distancia que dice el JSON.
+            g.anden = min(g.tangente, self.exterior + CEBRA_MAS_CERCANA)
 
     def radio_pedido(self, a: str, lado: int) -> float:
         """Radio de la entrada (0) o la salida (1) de un acceso, antes de comprobar si cabe."""

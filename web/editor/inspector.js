@@ -49,9 +49,18 @@ const camposDePosicion = r =>
   num('Desplazamiento lateral', r('lateral_m'), -50, 50, 2, 'm', 'Desde el eje; positivo hacia la entrada');
 
 const MODO_SEMAFORO = {per_access: 'Por acceso', per_lane: 'Por carril', partial: 'Parcial', yield: 'Sin semáforos'};
-const CLASE_GLORIETA = {conventional: 'Convencional', mini: 'Miniglorieta'};
+const CLASE_GLORIETA = {conventional: 'Carretera (INVIAS)', mini: 'Urbana o miniglorieta'};
 const TRATO_BICI = {mixed: 'En el tráfico', segregated: 'Senda aparte'};
 const MODELO_CAPACIDAD = {hcm2010: 'HCM 2010', hcm6: 'HCM 6'};
+// En una glorieta, la cebra, la línea de parada y los semáforos se mueven juntos: su distancia al anillo es un solo dato.
+function distanciaAlAnillo(a) {
+  const conCebra = accesoActual().crosswalk.enabled;
+  if (!est.distancias[a]) return '';
+  return num('Distancia al anillo', rutaAcceso(conCebra ? 'crosswalk' : 'stop_line', 'offset_m'), conCebra ? 1 : 0, 30, 2, 'm',
+    conCebra ? 'Del anillo a la cebra. La línea de parada y los semáforos se mueven con ella. El Manual recomienda 20 m, o 5 m en una miniglorieta' : 'Del anillo a la línea de parada') +
+    `<p id="distancias" class="suave"></p>
+    <div class="fila chica">${accion('Igualar en todos los accesos', 'igualar_distancia', a)}</div>`;
+}
 const TIPO_CRUCE = {orthogonal: 'Cruce', roundabout: 'Glorieta'};
 
 const FICHAS = {
@@ -104,11 +113,11 @@ const FICHAS = {
     const r = (...x) => rutaAcceso('crosswalk', ...x), x = accesoActual();
     if (!x.crosswalk.enabled) return `<div class="fila">${accion('+ Cebra', 'cebra', a, true)}</div>`;
     const doble = new Set(x.lanes.map(c => c.direction)).size === 2;
-    return num('Ancho', r('width_m'), 0.5, 15, 2, 'm', 'Mínimo 2,00 m (Manual 2024, 3.18.5.1 y tabla 6-2)') +
+    return distanciaAlAnillo(a) + num('Ancho', r('width_m'), 0.5, 15, 2, 'm', 'Mínimo 2,00 m (Manual 2024, 3.18.5.1 y tabla 6-2)') +
       num('Longitud', r('length_m'), 1, 120, 2, 'm') +
       `<label class="marca"><input type="checkbox" id="medir">Medir la longitud sobre el dibujo</label>
       <p id="tramos" class="suave"></p>` +
-      num('Retranqueo', r('offset_m'), 0, 30, 2, 'm', 'Del borde de la calzada que se cruza al inicio de la cebra. En esquinas muy cerradas la cebra se corre hasta donde empieza el andén') +
+      (cruce().roundabout ? '' : num('Retranqueo', r('offset_m'), 0, 30, 2, 'm', 'Del borde de la calzada que se cruza al inicio de la cebra. En esquinas muy cerradas la cebra se corre hasta donde empieza el andén')) +
       num('Volumen peatonal', r('pedestrians_per_hour'), 0, 20000, 0, 'peat/h') +
       num('Caras peatonales', r('signal_faces'), 0, 8, 0) +
       `<div class="fila chica">${doble && !(tieneSeparador(x) && x.splitter_island.refuge) ? accion('+ Refugio', 'agregar_separador', a, true) : ''}${
@@ -116,7 +125,9 @@ const FICHAS = {
   },
   linea(a) {
     const r = (...x) => rutaAcceso('stop_line', ...x);
-    return num(accesoActual().crosswalk.enabled ? 'Distancia a la cebra' : 'Distancia al borde del cruce', r('offset_m'), 0, 30, 2, 'm', 'Mínimo 1,20 m a la cebra (Manual 2024, 3.18.3)') +
+    const conCebra = accesoActual().crosswalk.enabled, glorieta = !!cruce().roundabout;
+    return distanciaAlAnillo(a) +
+      (glorieta && !conCebra ? '' : num(conCebra ? 'De la cebra a la línea' : 'Distancia al borde del cruce', r('offset_m'), 0, 30, 2, 'm', 'Mínimo 1,20 m a la cebra (Manual 2024, 3.18.3)')) +
       num('Ancho', r('width_m'), 0.1, 1, 2, 'm') +
       parrafo('Es la línea de detención del Manual. De ella parten las distancias de despeje y de entrada: al alejarla del cruce cambian los entretiempos, el ciclo y la demora. Los semáforos se mueven con ella.') +
       `<div class="fila chica">${est.cabezas[a].length ? irA('Ver semáforos', 'semaforos', a) : ''}${accesoActual().crosswalk.enabled ? irA('Ver cebra', 'cebra', a) : ''}</div>`;
@@ -124,8 +135,8 @@ const FICHAS = {
   semaforos(a) {
     const r = rutaAcceso;
     if (!est.cabezas[a].length) return num('Cabezas para carriles mixtos', r('signals', 'faces'), 0, 8, 0) + parrafo('Este acceso no tiene cabezas semafóricas.');
-    return num('Cabezas para carriles mixtos', r('signals', 'faces'), 0, 8, 0, '', 'Mínimo 2, y una más por cada carril que pase de dos (Manual 2024, 4.5.3). Cada carril BRT o bici suma la suya') +
-      num('Línea de parada a la cebra', r('stop_line', 'offset_m'), 0, 30, 2, 'm', 'Mover los semáforos a lo largo del acceso mueve su línea de parada y cambia los entretiempos') +
+    return distanciaAlAnillo(a) + num('Cabezas para carriles mixtos', r('signals', 'faces'), 0, 8, 0, '', 'Mínimo 2, y una más por cada carril que pase de dos (Manual 2024, 4.5.3). Cada carril BRT o bici suma la suya') +
+      (cruce().roundabout && !accesoActual().crosswalk.enabled ? '' : num('De la cebra a la línea', r('stop_line', 'offset_m'), 0, 30, 2, 'm', cruce().roundabout ? 'Mínimo 1,20 m (Manual 2024, 3.18.3)' : 'Mover los semáforos a lo largo del acceso mueve su línea de parada y cambia los entretiempos')) +
       num('De la línea al semáforo', r('signals', 'ahead_m'), 0, 30, 2, 'm', 'Hacia el cruce; 0 lo deja sobre la línea. El Manual pide 3 m o más (4.5.1). No cambia los entretiempos') +
       est.cabezas[a].map(([, lugar], j) => numOp(`Cabeza ${a}-${j + 1}, al eje`, ['cabezas', a, j, 0], -60, 60, 2, 'm', ['lateral_semaforo', a, j], esc(lugar))).join('') +
       num('Distancia de la señal SP-23', r('signals', 'sp23_m'), 0, 500, 0, 'm', 'Déjela vacía si no hay señal') +
@@ -174,6 +185,11 @@ function valoresEditor(p, poner) {
     e.checked = accesoActual().lanes.find(c => c.direction === 'in' && c.index === i)?.movements.includes(m);
   });
   if ($('medir')) $('medir').checked = accesoActual().crosswalk.length_m === null;
+  if ($('distancias')) {
+    const d = est.distancias[est.acceso], m = x => x.toFixed(2);
+    $('distancias').textContent = `Desde el anillo: ${d.cebra === null ? '' : `cebra a ${m(d.cebra)} m, `}línea de parada a ${m(d.linea)} m${
+      est.cabezas[est.acceso].length ? ` y semáforos a ${m(d.semaforos)} m` : ''}.`;
+  }
   if ($('tramos')) {
     const t = est.tramos[est.acceso];
     $('tramos').textContent = t.length > 1 ? `Un refugio la divide en tramos de ${t.map(x => x.toFixed(2)).join(' y ')} m.` : 'Se cruza en un solo tramo.';

@@ -5,6 +5,12 @@ const PAGINAS_EDITOR = {
   ...PAGINAS,
   Entretiempos: (r, p) => p?.sin_semaforos ? sinSemaforos : PAGINAS.Entretiempos(r, p),
   Planeamiento: (r, p) => p?.sin_semaforos ? sinSemaforos : PAGINAS.Planeamiento(r, p),
+  Diagnóstico: (r, p) => {
+    const lista = (t, l) => l.length ? `<p><b>${t}:</b> ${esc(l.map(f => `${f[2]} (${f[1]}, ${f[0].toLowerCase()})`).join('; '))}.</p>` : '';
+    const u = plan === 0 && ultimoDiagnostico;
+    return (p ? `<div id="por-grupo">${tabla(p.por_grupo)}</div>` : '') + (u && (u.aparecen.length || u.desaparecen.length) ?
+      `<div id="diagnostico-cambio">${lista('Aparecen con el último cambio', u.aparecen)}${lista('Desaparecen con el último cambio', u.desaparecen)}</div>` : '') + PAGINAS.Diagnóstico(r, p);
+  },
   Conflictos: r => `<p><b>${r.cruces}</b> cruces (X), <b>${r.convergencias}</b> convergencias (M) y <b>${r.divergencias}</b> divergencias (D), calculados desde el JSON.</p>` +
     tabla(r.resumen_puntos) + parrafo(esc(r.nota_puntos)) +
     h2('Por tipo de usuario') + tabla(r.por_usuario) +

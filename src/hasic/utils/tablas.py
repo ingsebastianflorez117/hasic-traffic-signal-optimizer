@@ -472,6 +472,14 @@ def alternativas(res: Resultado) -> pd.DataFrame:
     return pd.DataFrame(filas)
 
 
+def hallazgos_por_grupo(lista) -> pd.DataFrame:
+    """Cuántos incumplimientos y advertencias son de geometría y cuántos de operación."""
+    grupos = ("Geometría INVIAS", "Geometría y señalización", "Operación", "Parámetros de cálculo")
+    return pd.DataFrame([{"Grupo": g, **{e: sum(h.grupo == g and h.estado == e for h in lista)
+                                         for e in ("No cumple", "Advertencia", "Cumple")}}
+                         for g in grupos if any(h.grupo == g for h in lista)])
+
+
 def hallazgos(lista) -> pd.DataFrame:
     return pd.DataFrame(
         [{"Resultado": h.estado, "Lugar": h.lugar, "Tema": h.tema, "Detalle": h.detalle,

@@ -119,7 +119,7 @@ async function calcular() {
     res = {error: e.message, planes: [], firma: est.firma};
   }
   plan = Math.max(0, res.planes.findIndex(p => p.nombre === nombre));
-  if (otroDocumento) cambio = '';
+  if (otroDocumento) { cambio = ''; MODOS[modo].comparar?.(null, res); }
   else if (antes?.firma !== res.firma) cambio = MODOS[modo].comparar?.(antes, res) ?? '';
   otroDocumento = false;
   $('b-pdf').disabled = $('b-xlsx').disabled = !!res.error;
@@ -142,10 +142,12 @@ function pintarResumen() {
     `<option value="${i}"${i === plan ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select><dl>` +
     MODOS[modo].resumen(res).map(x => dato(...x)).join('') + (p.sin_semaforos ? dato('Control', 'Ceda el paso') : dato('Ciclo', `${p.ciclo} s`) + dato('Fases', p.fases)) + dato('Saturación', p.saturacion, p.saturacion > 1) +
     dato('Demora', `${p.demora} s/veh`) + dato('Nivel', p.nivel, p.malo) +
-    `<div><dt>Incumplimientos</dt><dd${p.incumple ? ' class="mal"' : ''}><button id="b-incumple" title="Ver el detalle en Diagnóstico">${p.incumple}</button></dd></div></dl>` +
+    `<div><dt>Incumplimientos</dt><dd${p.incumple ? ' class="mal"' : ''}><button id="b-incumple" title="Ver el detalle en Diagnóstico">${p.incumple}</button></dd></div>` +
+    (p.advierte === undefined ? '' : `<div><dt>Advertencias</dt><dd><button id="b-advierte" title="Ver el detalle en Diagnóstico">${p.advierte}</button></dd></div>`) + '</dl>' +
     (MODOS[modo].comparar ? `<p class="suave" id="cambio" title="${esc(cambio)}">${esc(cambio) || '&nbsp;'}</p>` : '') +
     (res.aviso ? `<p class="mal">${esc(res.aviso)}</p>` : '');
   $('b-incumple').onclick = () => { filtro = p.incumple ? 'No cumple' : ''; verPagina('Diagnóstico'); };
+  if ($('b-advierte')) $('b-advierte').onclick = () => { filtro = p.advierte ? 'Advertencia' : ''; verPagina('Diagnóstico'); };
   $('plan').onchange = e => { plan = +e.target.value; pintarResumen(); pintarPagina(); };
 }
 

@@ -129,7 +129,7 @@ hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xls
 - [Documentación técnica](docs/documentacion_tecnica.md): fórmulas, fuentes y límites
 - [Esquema JSON 2.0](docs/esquema_json_v2.md)
 - [Reglas de los conflictos X y M](docs/reglas_conflictos_v2.md)
-- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md), [1A.1](docs/prueba_aceptacion_1a1.md), [1A.2](docs/prueba_aceptacion_1a2.md), [1B, glorieta](docs/prueba_aceptacion_1b.md), [1B.1, reactividad y semáforos](docs/prueba_aceptacion_1b1.md) y [1C, glorietas según la norma](docs/prueba_aceptacion_1c.md)
+- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md), [1A.1](docs/prueba_aceptacion_1a1.md), [1A.2](docs/prueba_aceptacion_1a2.md), [1B, glorieta](docs/prueba_aceptacion_1b.md), [1B.1, reactividad y semáforos](docs/prueba_aceptacion_1b1.md), [1C, glorietas según la norma](docs/prueba_aceptacion_1c.md) y [1C.1, distancia al anillo](docs/prueba_aceptacion_1c1.md)
 - [Caso de estudio](docs/caso_estudio.md)
 
 ## Base normativa

@@ -223,9 +223,9 @@ Notas de interpretación:
 - Se generan 60 intersecciones al azar y se comprueba cada plan segundo a segundo, con código
   independiente del que lo creó.
 - `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`,
-  `aceptacion_1a1.js`, `aceptacion_1a2.js`, `aceptacion_1b.js`, `aceptacion_1b1.js` y `aceptacion_1c.js` hacen en el navegador las pruebas de aceptación
+  `aceptacion_1a1.js`, `aceptacion_1a2.js`, `aceptacion_1b.js`, `aceptacion_1b1.js`, `aceptacion_1c.js` y `aceptacion_1c1.js` hacen en el navegador las pruebas de aceptación
   [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md), [1A.2](prueba_aceptacion_1a2.md), [1B](prueba_aceptacion_1b.md),
-  [1B.1](prueba_aceptacion_1b1.md) y [1C](prueba_aceptacion_1c.md). Las dos últimas corren también en Windows, con Edge y sin red, en cada cambio del repositorio.
+  [1B.1](prueba_aceptacion_1b1.md), [1C](prueba_aceptacion_1c.md) y [1C.1](prueba_aceptacion_1c1.md). Las tres últimas corren también en Windows, con Edge y sin red, en cada cambio del repositorio.
 
 ## 12. Límites
 

@@ -124,7 +124,7 @@ body:not(.puntos) .con-puntos{display:none}
 #resultados{position:relative}
 #viejo{position:absolute;z-index:5;top:6px;right:12px;padding:6px 12px;border:1px solid #c99a1a;border-radius:6px;background:#fce8b2;color:#1f2328}
 #viejo button{min-height:30px;padding:2px 10px;background:#fff;color:#1f2328}
-#resumen #cambio{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#resumen #cambio{max-height:4.2em;overflow-y:auto;font-size:14px}
 [data-filtro][aria-pressed=true],#b-medir[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #regla{border-top:1px solid var(--linea);background:var(--alza)}
 #regla-dato{font-weight:600;font-variant-numeric:tabular-nums}
