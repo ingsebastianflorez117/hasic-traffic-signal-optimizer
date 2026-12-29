@@ -32,9 +32,9 @@ LARGO_TRAMO = 45.0  # largo dibujado de cada acceso, desde la línea de detenci�
 # Datos que solo usa el editor geométrico. No se escriben en los archivos del modo sencillo, para
 # que las versiones anteriores los sigan abriendo.
 SOLO_COMPLEJO = {
-    "interseccion": ("complejo",),
+    "interseccion": ("complejo", "glorieta"),
     "acceso": ("salidas", "volumenes_brt", "volumenes_bici", "largo", "separador_dibujado"),
-    "carril": ("tipo",),
+    "carril": ("tipo", "largo"),
     "isla": ("vertices", "clase", "nombre", "acceso", "estacion", "lateral", "radio"),
     "parametros": ("longitud_brt", "eq_brt", "saturacion_bici", "v_entrada_bicicleta",
                    "giro_con_bicicletas"),
@@ -69,6 +69,19 @@ class Carril:
     ancho: float = 3.5
     giros: list[str] = field(default_factory=lambda: ["directo"])
     tipo: str = MIXTO
+    largo: float | None = None  # m desde la línea de detención; None: todo el acceso
+
+
+@dataclass
+class Glorieta:
+    """Anillo alrededor de una isla central, con semáforos en las entradas."""
+
+    radio_isla: float = 15.0
+    carriles: list[Carril] = field(default_factory=lambda: [Carril(4.0, []), Carril(4.0, [])])
+    # "per_access": una señal por acceso; "per_lane": una por carril; "partial": solo los accesos de
+    # `semaforizados`, y los demás ceden el paso al anillo.
+    modo: str = "per_access"
+    semaforizados: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -226,6 +239,12 @@ class Interseccion:
     plan_existente: list[FaseManual] = field(default_factory=list)
     version: int = VERSION_FORMATO
     complejo: bool = False  # viene del editor geométrico
+    glorieta: Glorieta | None = None
+
+    def sin_semaforo(self, a: str) -> bool:
+        """Accesos de una glorieta parcialmente semaforizada que solo ceden el paso."""
+        g = self.glorieta
+        return g is not None and g.modo == "partial" and a not in g.semaforizados
 
     def movimientos(self) -> list[tuple[str, str]]:
         """Pares (acceso, giro) que tienen al menos un carril."""
@@ -285,6 +304,8 @@ class Interseccion:
                 errores.append("Hay dos accesos separados por menos de 30 grados.")
         if self.accesos and not self.movimientos():
             errores.append("Ningún carril de entrada tiene movimientos.")
+        if self.accesos and all(self.sin_semaforo(a) for a, x in self.accesos.items() if x.carriles):
+            errores.append("En una glorieta parcialmente semaforizada, al menos un acceso debe tener semáforo.")
         if errores:
             raise ErrorDeDatos("\n".join(errores))
 
@@ -347,6 +368,8 @@ def _construir(tipo, valor):
         return {k: _construir(args[1], v) for k, v in valor.items()}
     if tipo is float:
         return float(valor)
+    if type(None) in args and valor is not None and is_dataclass(args[0]):
+        return _construir(args[0], valor)
     return valor
 
 

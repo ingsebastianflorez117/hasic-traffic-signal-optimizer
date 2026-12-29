@@ -30,6 +30,10 @@ class Escena:
         self._poligono(geo.contorno(), gr.CALZADA, gr.TINTA)
         for a, g in geo.accesos.items():
             self._acceso(a, g, inter.accesos[a])
+        for linea in gr.lineas_del_anillo(geo):
+            self._linea(linea, BLANCO, 0.12, True)
+        for n in geo.nacimientos:
+            self._poligono(n.sobrante, gr.SEPARADOR, gr.TINTA)
         for isla in geo.islas:
             self._poligono(gr.puntos_isla(isla), gr.COLOR_ISLA[isla.clase], gr.TINTA)
         if ver_conflictos:
@@ -38,11 +42,14 @@ class Escena:
                 self._linea([*nucleo, nucleo[0]], gr.AMARILLO, 0.25, True)
             for t in geo.trayectorias:
                 self._linea(t.puntos, BLANCO, 0.12)
+            for n in geo.nacimientos:
+                self._linea(n.linea, BLANCO, 0.12)
             for p in puntos_de_conflicto(geo):
-                letra = {"cruce": "X", "convergencia": "M"}.get(p.tipo) if inter.complejo else None
-                self._circulo((p.x, p.y), 0.55 if letra else 0.45, gr.COLOR_PUNTO[p.tipo], BLANCO)
+                letra = {"cruce": "X", "convergencia": "M", "divergencia": "D"}.get(p.tipo) if inter.complejo else None
+                k = 1.6 if geo.anillo else 1.0  # la glorieta es más grande y se ve más pequeña
+                self._circulo((p.x, p.y), 0.55 * k if letra else 0.45 * k, gr.COLOR_PUNTO[p.tipo], BLANCO)
                 if letra:
-                    self.formas.append(["t", _r(p.x), _r(-p.y), letra, 0.62, True, None, BLANCO])
+                    self.formas.append(["t", _r(p.x), _r(-p.y), letra, 0.62 * k, True, None, BLANCO])
         controles = controles_de_islas(inter)
         if elegido in geo.accesos:
             controles += controles_de_acceso(geo, elegido)

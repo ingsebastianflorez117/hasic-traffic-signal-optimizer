@@ -9,6 +9,7 @@ import numpy as np
 from .codificacion import (
     BICI,
     BRT,
+    CODIGOS_PEATONALES,
     DERECHA,
     DIRECTO,
     GIRO_U,
@@ -46,7 +47,7 @@ class PuntoConflicto:
 
     a: str
     b: str
-    tipo: str  # "cruce", "convergencia", "proximidad" o "peatonal"
+    tipo: str  # "cruce", "convergencia", "divergencia", "proximidad" o "peatonal"
     x: float
     y: float
     sa: float
@@ -54,6 +55,12 @@ class PuntoConflicto:
     tray_a: Trayectoria | None = None
     tray_b: Trayectoria | None = None
     franja: tuple[float, float] = (0.0, 0.0)
+    en_acceso: bool = False  # divergencia donde nace un carril, antes de la línea de detención
+
+    @property
+    def claves(self) -> tuple[str, str]:
+        """Carril de cada corriente (N1) o código de la cebra: identifican el grupo semafórico."""
+        return self.tray_a.clave, self.tray_b.clave if self.tray_b else self.b
 
     @property
     def usuarios(self) -> tuple[str, str]:
@@ -71,9 +78,18 @@ class Grupo:
     peatonal: bool = False
     giros: list[str] = field(default_factory=list)
     tipo: str = MIXTO
+    carriles: list[int] = field(default_factory=list)
+    semaforo: bool = True  # False en la entrada de una glorieta que solo cede el paso
+
+    @property
+    def claves(self) -> list[str]:
+        return self.codigos if self.peatonal else [f"{self.acceso}{i + 1}" for i in self.carriles]
 
     @property
     def descripcion(self) -> str:
+        return self._descripcion() + ("" if self.semaforo else " (sin semáforo)")
+
+    def _descripcion(self) -> str:
         lado = NOMBRE_ACCESO[self.acceso]
         if self.peatonal:
             return f"Peatones, cruce del acceso {lado}"
@@ -92,18 +108,88 @@ def puntos_de_conflicto(geo: Geometria) -> list[PuntoConflicto]:
         for tb in tray[i + 1 :]:
             # Dentro de un acceso solo se comparan usuarios distintos, que tienen señal propia: por
             # ejemplo, la izquierda mixta que cruza el carril BRT central.
-            if ta.acceso != tb.acceso or ta.tipo != tb.tipo:
+            if ta.arco:
+                puntos += _en_el_anillo(ta, tb)
+            elif ta.acceso != tb.acceso or ta.tipo != tb.tipo:
                 puntos += _entre_vehiculos(ta, tb, geo.inter.complejo)
+            elif geo.inter.complejo and ta.carril == tb.carril:
+                puntos += _divergencia(ta, tb)
         puntos += _con_peatones(geo, ta)
+    return puntos + _nacen_en_el_acceso(geo)
+
+
+def _punto(tipo, ta: Trayectoria, tb: Trayectoria, sa: float, sb: float) -> PuntoConflicto:
+    x, y = ta.en(sa)
+    return PuntoConflicto(ta.codigo, tb.codigo, tipo, float(x), float(y), float(sa), float(sb), ta, tb)
+
+
+def _divergencia(ta: Trayectoria, tb: Trayectoria) -> list[PuntoConflicto]:
+    """Donde se separan dos movimientos que salen del mismo carril, como la derecha y el directo."""
+    largo = min(ta.s[-1], tb.s[-1])
+    s = np.linspace(0, largo, int(largo / 0.1) + 2)
+    lejos = np.linalg.norm(ta.en(s) - tb.en(s), axis=-1) > SEPARACION_CONVERGENCIA
+    if not lejos.any():
+        return []
+    donde = s[int(lejos.argmax())]
+    return [_punto("divergencia", ta, tb, donde, donde)]
+
+
+def _nacen_en_el_acceso(geo: Geometria) -> list[PuntoConflicto]:
+    """Donde un carril (BRT, bici o de giro) se separa de otro antes de la línea de detención."""
+    puntos = []
+    for n in geo.nacimientos:
+        a, b = (_principal(geo, n.acceso, i) for i in (n.carril, n.origen))
+        if a and b:
+            x, y = (float(v) for v in n.punto)
+            s = -float(np.linalg.norm(n.punto - n.linea[-1]))
+            puntos.append(PuntoConflicto(a.codigo, b.codigo, "divergencia", x, y, s, s, a, b,
+                                         en_acceso=True))
     return puntos
+
+
+def _principal(geo: Geometria, a: str, i: int) -> Trayectoria | None:
+    """Movimiento que representa a un carril: el directo o, si no lo tiene, el primero."""
+    lista = [t for t in geo.trayectorias if (t.acceso, t.carril) == (a, i)]
+    return min(lista, key=lambda t: t.clase != DIRECTO, default=None)
+
+
+def _en_el_anillo(ta: Trayectoria, tb: Trayectoria) -> list[PuntoConflicto]:
+    """Conflictos entre dos recorridos de una glorieta.
+
+    Por el mismo carril del anillo: una M donde se incorpora el que llega después y una D donde sale
+    el primero. Por carriles distintos: una X donde el recorrido de uno corta el del otro y una M
+    si terminan en el mismo carril de salida.
+    """
+    mismo_carril = (ta.acceso, ta.carril) == (tb.acceso, tb.carril)
+    misma_salida = (ta.salida, ta.carril_salida) == (tb.salida, tb.carril_salida)
+    if ta.arco.carril != tb.arco.carril:
+        if mismo_carril:
+            return _divergencia(ta, tb)
+        return _entre_vehiculos(ta, tb, True) if misma_salida else [
+            _punto("cruce", ta, tb, sa, sb) for sa, sb in _intersecciones(ta, tb)]
+    puntos = []
+    for x, y in ((ta, tb), (tb, ta)):
+        entra = y.arco.avance(x.arco.inicio)  # el recorrido `x` se incorpora delante de `y`
+        if not mismo_carril and entra < y.arco.giro and (entra or x is ta):
+            puntos.append(("convergencia", x, x.arco.s_ini, y, y.arco.distancia(entra)))
+        sale = y.arco.avance(x.arco.fin)
+        if not misma_salida and 1e-6 < sale < y.arco.giro - 1e-6:
+            puntos.append(("divergencia", x, x.arco.s_fin, y, y.arco.distancia(sale)))
+    return [_punto(tipo, ta, tb, *((sx, sy) if x is ta else (sy, sx))) for tipo, x, sx, y, sy in puntos]
+
+
+def lugares(puntos: list[PuntoConflicto], tipo: str, radio: float = 1.5) -> int:
+    """Sitios distintos de la calzada donde hay puntos de un tipo: varios pares coinciden en cada uno."""
+    centros: list[tuple[float, float]] = []
+    for p in puntos:
+        if p.tipo == tipo and all(np.hypot(p.x - x, p.y - y) > radio for x, y in centros):
+            centros.append((p.x, p.y))
+    return len(centros)
 
 
 def _entre_vehiculos(ta: Trayectoria, tb: Trayectoria, complejo=False) -> list[PuntoConflicto]:
     def punto(tipo, sa, sb):
-        x, y = ta.en(sa)
-        return PuntoConflicto(
-            ta.codigo, tb.codigo, tipo, float(x), float(y), float(sa), float(sb), ta, tb
-        )
+        return _punto(tipo, ta, tb, sa, sb)
 
     puntos = [punto("cruce", sa, sb) for sa, sb in _intersecciones(ta, tb)]
     sa = np.linspace(0, ta.s[-1], int(ta.s[-1] / 0.25) + 2)
@@ -198,39 +284,68 @@ def _con_peatones(geo: Geometria, tr: Trayectoria) -> list[PuntoConflicto]:
 def formar_grupos(geo: Geometria) -> list[Grupo]:
     """Los movimientos que comparten un carril quedan en el mismo grupo semafórico.
 
-    Cada tipo de carril (mixto, BRT, bici) tiene su propia señal y por tanto su propio grupo.
+    Cada tipo de carril (mixto, BRT, bici) tiene su propia señal y por tanto su propio grupo. En una
+    glorieta la señal es una por acceso o una por carril, según su modo.
     """
     grupos = []
+    modo = geo.inter.glorieta.modo if geo.inter.glorieta else ""
     for a in TODOS_LOS_ACCESOS:
         if a not in geo.accesos:
             continue
         orden = (DIRECTO, IZQUIERDA, DERECHA, GIRO_U)
         for tipo in TIPOS_CARRIL:
-            conjuntos: list[set[str]] = []
-            for carril in geo.inter.accesos[a].carriles:
+            conjuntos: list[tuple[set[str], list[int]]] = []  # movimientos y carriles
+            for i, carril in enumerate(geo.inter.accesos[a].carriles):
                 if carril.tipo != tipo:
                     continue
-                nuevo = set(carril.giros)
-                for c in [c for c in conjuntos if c & nuevo]:
-                    nuevo |= c
+                nuevo, propios = set(carril.giros), [i]
+                for c in [c for c in conjuntos if _misma_senal(modo, c[0], nuevo)]:
+                    nuevo |= c[0]
+                    propios = c[1] + propios
                     conjuntos.remove(c)
-                conjuntos.append(nuevo)
-            for c in conjuntos:
+                conjuntos.append((nuevo, propios))
+            for c, propios in conjuntos:
                 giros = sorted(c, key=lambda g: (orden.index(clase_giro(a, g)), g))
                 cods = [codigo_flujo(a, g, tipo) for g in giros]
-                grupos.append(Grupo(nombre_grupo(cods), cods, a, False, giros, tipo))
+                nombre = nombre_grupo(cods)
+                if modo == "per_lane":
+                    nombre += f" ({a}{propios[0] + 1})"
+                grupos.append(Grupo(nombre, cods, a, False, giros, tipo, propios, not geo.inter.sin_semaforo(a)))
     grupos.sort(key=lambda g: [TODOS_LOS_ACCESOS.index(g.acceso), TIPOS_CARRIL.index(g.tipo), g.nombre])
     for a in TODOS_LOS_ACCESOS:
         if a in geo.accesos and geo.accesos[a].cebra_ini is not None:
             cod = codigo_peatonal(a)
-            grupos.append(Grupo(cod, [cod], a, True))
+            grupos.append(Grupo(cod, [cod], a, True, semaforo=not geo.inter.sin_semaforo(a)))
     return grupos
 
 
+def _misma_senal(modo: str, giros: set[str], otros: set[str]) -> bool:
+    if modo == "per_lane":
+        return False
+    return bool(modo) or bool(giros & otros)
+
+
+def indice_de_grupos(grupos: list[Grupo]) -> dict[str, int]:
+    """Grupo de cada carril de entrada (N1, N2...) y de cada cebra (21, 22...)."""
+    return {c: i for i, g in enumerate(grupos) for c in g.claves}
+
+
 def clasificar(geo: Geometria, p: PuntoConflicto) -> int:
-    """Decide si el conflicto exige fases separadas o puede resolverse cediendo el paso."""
+    """Decide si el conflicto exige fases separadas o puede resolverse cediendo el paso.
+
+    La divergencia no exige nada: los dos vehículos van uno detrás del otro.
+    """
     par = geo.inter.parametros
     ta, tb = p.tray_a, p.tray_b
+    if p.tipo == "divergencia":
+        return COMPATIBLE
+    if any(map(geo.inter.sin_semaforo, (ta.acceso, tb.acceso if tb else CODIGOS_PEATONALES[p.b]))):
+        return PERMITIDO  # señal SR-02: cede el paso a quien circula por el anillo y al peatón
+    if ta.arco and p.tipo == "peatonal":
+        # Del anillo siempre se sale girando a la derecha. RILSA pide fase propia si sale por dos carriles.
+        cede = (par.giro_con_peatones and not par.fase_peatonal_exclusiva
+                and p.sa > ta.arco.s_fin and len(geo.accesos[ta.salida].salidas) == 1)
+        return PERMITIDO if cede else INCOMPATIBLE
     if p.tipo == "peatonal":
         cruza_al_salir = p.b == codigo_peatonal(ta.salida) and ta.clase != GIRO_U
         if not par.giro_con_peatones or par.fase_peatonal_exclusiva or not cruza_al_salir:
@@ -251,7 +366,7 @@ def clasificar(geo: Geometria, p: PuntoConflicto) -> int:
         return PERMITIDO  # se incorpora al carril mixto al salir; lo informa el diagnóstico
     if BRT in (ta.tipo, tb.tipo):
         return INCOMPATIBLE
-    enfrentados = son_opuestos(ta.acceso, tb.acceso)
+    enfrentados = son_opuestos(ta.acceso, tb.acceso) and not ta.arco
     if par.izquierda_permisiva and enfrentados and {ta.clase, tb.clase} & {IZQUIERDA, GIRO_U}:
         return PERMITIDO
     return INCOMPATIBLE
@@ -270,14 +385,16 @@ def matriz_de_conflictos(
     geo: Geometria, grupos: list[Grupo], puntos: list[PuntoConflicto]
 ) -> np.ndarray:
     """Matriz simétrica con COMPATIBLE, PERMITIDO o INCOMPATIBLE para cada par de grupos."""
-    de = {c: i for i, g in enumerate(grupos) for c in g.codigos}
+    de = indice_de_grupos(grupos)
     m = np.zeros((len(grupos), len(grupos)), dtype=int)
     for p in puntos:
-        i, j = de[p.a], de[p.b]
+        i, j = (de[c] for c in p.claves)
+        if i == j:
+            continue
         m[i, j] = m[j, i] = max(m[i, j], clasificar(geo, p))
     if geo.inter.parametros.fase_peatonal_exclusiva:
         for i, a in enumerate(grupos):
             for j, b in enumerate(grupos):
-                if a.peatonal != b.peatonal:
+                if a.peatonal != b.peatonal and a.semaforo and b.semaforo:
                     m[i, j] = INCOMPATIBLE
     return m

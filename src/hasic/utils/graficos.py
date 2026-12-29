@@ -34,6 +34,7 @@ from .planta import (
     extremos_cebra,
     flechas_carril,
     franjas_cebra,
+    lineas_del_anillo,
     posiciones_semaforos,
     puntos_isla,
     rotulo_cebra,
@@ -43,6 +44,7 @@ from .planta import (
 NOMBRE_PUNTO = {
     "cruce": "Cruce",
     "convergencia": "Convergencia",
+    "divergencia": "Divergencia",
     "proximidad": "Proximidad",
     "peatonal": "Vehículo y peatón",
 }
@@ -94,12 +96,18 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
             ax.add_patch(Circle(p, 0.75, fc=TINTA, ec="white", lw=0.5, zorder=5))
             ax.add_patch(Circle(p, 0.35, fc=VERDE, ec="none", zorder=6))
         _texto(ax, g.punto(g.detencion + 27, g.borde_entrada + 5), f"{NOMBRE_ACCESO[a]}", 9, True)
+    for linea in lineas_del_anillo(geo):
+        ax.plot(*linea.T, color="white", lw=0.7, ls=(0, (6, 5)))
+    for n in geo.nacimientos:
+        ax.add_patch(Polygon(n.sobrante, fc=SEPARADOR, ec=TINTA, lw=0.4))
     for isla in geo.islas:
         ax.add_patch(Polygon(puntos_isla(isla), fc=COLOR_ISLA[isla.clase], ec=TINTA, lw=0.5))
     if puntos is not None:
         for t in geo.trayectorias:
             ax.plot(*t.puntos.T, color="white", lw=0.6, alpha=0.7)
-        letra = {"cruce": "X: ", "convergencia": "M: "} if inter.complejo else {}
+        for n in geo.nacimientos:
+            ax.plot(*n.linea.T, color="white", lw=0.6, alpha=0.7)
+        letra = {"cruce": "X: ", "convergencia": "M: ", "divergencia": "D: "} if inter.complejo else {}
         for tipo, color in COLOR_PUNTO.items():
             xy = [(p.x, p.y) for p in puntos if p.tipo == tipo]
             if xy:
@@ -107,6 +115,7 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
                            label=f"{letra.get(tipo, '')}{NOMBRE_PUNTO[tipo]} ({len(xy)})")
         ax.legend(loc="upper left", fontsize=7, framealpha=1)
     lim = max(g.detencion for g in geo.accesos.values()) + 32
+    lim = max([lim, *(np.abs(n.punto).max() + 5 for n in geo.nacimientos)])
     ax.set(xlim=(-lim, lim), ylim=(-lim, lim), aspect="equal", xticks=[], yticks=[])
     ax.annotate("N", (0.95, 0.97), (0.95, 0.88), xycoords="axes fraction", ha="center",
                 color=TINTA, fontsize=9, arrowprops={"arrowstyle": "-|>", "color": TINTA})
@@ -132,24 +141,26 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
     """Movimientos con verde en la fase k; en línea discontinua los que ceden el paso."""
     geo, fase = res.geo, plan.fases[k]
     ax.add_patch(Polygon(geo.contorno(), closed=True, fc="#e6e8eb", ec="#b5bac0", lw=0.6))
+    if geo.anillo:
+        ax.add_patch(Circle((0, 0), geo.inter.glorieta.radio_isla, fc="white", ec="#b5bac0", lw=0.6))
     ceden = {
         c
         for i in fase.grupos
         for j in fase.grupos
         if res.conflictos[i, j] == PERMITIDO and not res.grupos[i].peatonal
         for c in res.grupos[i].codigos
-        if any(
+        if (res.grupos[i].semaforo and res.grupos[j].semaforo or not res.grupos[i].semaforo) and any(
             {p.a, p.b} & {c} and ({p.a, p.b} - {c}) & set(res.grupos[j].codigos)
             for p in res.puntos
         )
     }
-    activos = {c for g in fase.grupos for c in res.grupos[g].codigos}
+    activos = {c for g in fase.grupos for c in res.grupos[g].claves}
     vistos = set()
     for t in geo.trayectorias:
-        if t.codigo not in activos:
+        if t.clave not in activos:
             continue
         corte = t.s <= t.s[-1] - 6
-        cede = t.codigo in ceden and t.clase != "directo"
+        cede = t.codigo in ceden and (t.clase != "directo" or geo.inter.sin_semaforo(t.acceso))
         color = {BRT: COLOR_CARRIL[BRT], BICI: COLOR_CARRIL[BICI]}.get(t.tipo, VERDE)
         _flecha(ax, t.puntos[corte], color, 1.6, 9, ls=(0, (3, 2)) if cede else "-")
         if geo.inter.complejo:  # un rótulo por carril, con todos sus movimientos
@@ -186,7 +197,7 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
 def dibujar_tiempos(ax, res: Resultado, ev: PlanEvaluado) -> None:
     """Diagrama de tiempos: una barra por grupo a lo largo del ciclo."""
     plan, c = ev.plan, ev.plan.ciclo
-    grupos = sorted(plan.ventanas)
+    grupos = [g for g in sorted(plan.ventanas) if res.grupos[g].semaforo]
 
     def barra(fila, ini, dur, color):
         ini %= c

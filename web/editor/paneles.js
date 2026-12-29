@@ -36,7 +36,9 @@ const PANELES_EDITOR = {
       num('Saturación del carril bici', p('saturacion_bici'), 500, 4000, 0, 'bici/h') +
       num('Velocidad de entrada, bicicletas', p('v_entrada_bicicleta'), 1, 10, 1, 'm/s', '5 m/s en RILSA 2.5.3') +
       marca('La derecha cede a la bicicleta que sigue derecho', p('giro_con_bicicletas'), 'Desactívela para darles fases separadas.') +
-      h2('Tamaño de la intersección') +
+      h2('Forma de la intersección') +
+      listaOp('Tipo', 'tipo-cruce', ['tipo_interseccion'], TIPO_CRUCE, cruce().roundabout ? 'roundabout' : 'orthogonal') +
+      (cruce().roundabout ? `<div class="fila">${irA('Editar isla central, anillo y semáforos', 'anillo')}</div>` : '') +
       num('Máximo de accesos', [...CRUCE, 'max_accesses'], 2, 8, 0, '', 'Los códigos 1 a 10 cubren N, S, O y E; los demás se nombran por origen y destino') +
       panelParametros(p, 8);
   },

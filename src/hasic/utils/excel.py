@@ -14,7 +14,7 @@ from . import graficos, tablas
 
 _TITULO = PatternFill("solid", fgColor="1F4E5F")
 _FONDO = {
-    "X": "F4C7C3", "I": "F4C7C3", "M": "FCE8B2", "P": "FCE8B2", "—": "E6E8EB",
+    "X": "F4C7C3", "I": "F4C7C3", "M": "FCE8B2", "D": "CDE8E8", "P": "FCE8B2", "—": "E6E8EB",
     "No cumple": "F4C7C3", "Advertencia": "FCE8B2", "Cumple": "CFE8D5",
 }
 _BORDE = Border(*(Side(style="thin", color="D9DDE2"),) * 4)
@@ -32,9 +32,11 @@ def exportar_excel(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None
     _hoja(libro, "Conflictos", tablas.matriz_conflictos(res), indice="Grupo",
           nota=tablas.nota_matriz(res))
     if res.inter.complejo:
-        _hoja(libro, "Conflictos X y M", tablas.puntos_conflicto(res),
-              nota=f"X: cruce ({tablas.contar(res, 'cruce')}). "
-                   f"M: convergencia ({tablas.contar(res, 'convergencia')}).")
+        _hoja(libro, "Conflictos X, M y D", tablas.puntos_conflicto(res), nota=tablas.nota_puntos(res))
+        _hoja(libro, "Resumen X, M y D", tablas.resumen_puntos(res), nota=tablas.nota_puntos(res))
+        _hoja(libro, "X, M y D entre grupos", tablas.puntos_entre_grupos(res), indice="Grupo")
+        if res.geo.anillo:
+            _hoja(libro, "Movimientos rotacionales", tablas.movimientos_rotacionales(res))
         _hoja(libro, "Conflictos por usuario", tablas.conflictos_por_usuario(res))
         _hoja(libro, "Vehículo y peatón", tablas.puntos_conflicto(res, ("peatonal", "proximidad")))
     _hoja(libro, "Entretiempos", tablas.matriz_entretiempos(res), indice="Despeja \\ Entra",

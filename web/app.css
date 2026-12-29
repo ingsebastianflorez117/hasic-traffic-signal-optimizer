@@ -124,6 +124,7 @@ body[data-modo=simple] .solo-editor{display:none}
 .matriz td{text-align:center;border:1px solid var(--linea)}
 .matriz tbody th{position:sticky;left:0;background:var(--bg);white-space:nowrap}
 .t-malo{background:#f4c7c3;color:#1f2328}.t-aviso{background:#fce8b2;color:#1f2328}
+.t-diverge{background:#cde8e8;color:#1f2328}
 .t-bien{background:#cfe8d5;color:#1f2328}.t-nada{background:#e6e8eb;color:#1f2328}
 .figura{display:block;width:100%;max-width:1000px;background:#fff;border-radius:6px}
 .figura.media{max-width:680px}

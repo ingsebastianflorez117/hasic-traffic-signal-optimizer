@@ -96,17 +96,20 @@ def calcular(inter: Interseccion, normativa: Normativa | None = None) -> Resulta
 
     carga = np.zeros(len(grupos))
     for c in carriles:
+        if not grupos[c.grupo].semaforo:
+            continue  # no necesita verde
         carga[c.grupo] = max(carga[c.grupo], c.carga)
     verde_min = np.array([
-        verde_minimo_peatonal(geo, g.acceso) if g.peatonal else par.verde_minimo_vehicular
+        0 if not g.semaforo else verde_minimo_peatonal(geo, g.acceso) if g.peatonal else par.verde_minimo_vehicular
         for g in grupos
     ], dtype=float)
     amar = np.array([
-        0 if g.peatonal else amarillo(inter.accesos[g.acceso], par) for g in grupos
+        0 if g.peatonal or not g.semaforo else amarillo(inter.accesos[g.acceso], par) for g in grupos
     ], dtype=float)
-    datos = Datos(grupos, conflictos, tz, carga, verde_min, amar, par)
+    datos = Datos(grupos, conflictos, tz, carga, verde_min, amar, par, geo.anillo is not None)
 
-    largos = {a: acc.largo for a, acc in inter.accesos.items()} if inter.complejo else None
+    largos = {(a, i): min(c.largo or acc.largo, acc.largo) for a, acc in inter.accesos.items()
+              for i, c in enumerate(acc.carriles)} if inter.complejo else None
 
     def evaluado(plan: Plan) -> PlanEvaluado:
         desempeno = evaluar(plan, carriles, par)

@@ -32,6 +32,7 @@ function elementos() {
     ...(a.crosswalk.enabled ? [[['cebra', a.id], `Cebra ${a.id}`, '']] : []),
     ...(tieneSeparador(a) ? [[['separador', a.id], `${a.splitter_island.refuge ? 'Separador con refugio' : 'Separador'} ${a.id}`, '']] : []),
   ]]);
+  if (cruce().roundabout) grupos.unshift(['Glorieta', [[['anillo'], 'Isla central y anillo', '']]]);
   const islas = cruce().islands.map((x, i) => [['isla', i], `${CLASE_ISLA[x.kind]} ${x.id}`, '']);
   return islas.length ? [...grupos, ['Islas', islas]] : grupos;
 }
@@ -45,7 +46,20 @@ const camposDePosicion = r =>
   num('Posición longitudinal', r('station_m'), -100, 500, 2, 'm', 'Del borde del cruce, donde empieza el acceso, al centro') +
   num('Desplazamiento lateral', r('lateral_m'), -50, 50, 2, 'm', 'Desde el eje; positivo hacia la entrada');
 
+const MODO_SEMAFORO = {per_access: 'Por acceso', per_lane: 'Por carril', partial: 'Parcial'};
+const TIPO_CRUCE = {orthogonal: 'Cruce', roundabout: 'Glorieta'};
+
 const FICHAS = {
+  anillo() {
+    const r = (...x) => [...CRUCE, 'roundabout', ...x], g = cruce().roundabout;
+    return num('Radio de la isla central', r('central_island_radius_m'), 3, 100, 2, 'm') +
+      listaOp('Carriles del anillo', 'carriles-anillo', ['carriles_anillo'], {1: '1', 2: '2', 3: '3'}, String(g.ring_lanes.length)) +
+      g.ring_lanes.map((c, i) => num(`Ancho del carril ${i + 1}`, r('ring_lanes', i, 'width_m'), 2.5, 8, 2, 'm', i ? '' : 'El 1 es el más cercano a la isla')).join('') +
+      listaOp('Semáforos', 'modo-semaforos', ['modo_semaforos'], MODO_SEMAFORO, g.signal_mode) +
+      (g.signal_mode === 'partial' ? `<div class="giros">${est.accesos.map(([a, n]) =>
+        `<label><input type="checkbox" id="sem-${a}" data-semaforo="${a}"${g.signalized_accesses.includes(a) ? ' checked' : ''}>${esc(n)}</label>`).join('')}</div>` +
+        parrafo('Los accesos sin marcar ceden el paso al anillo (señal SR-02).') : '');
+  },
   acceso(a) {
     const r = rutaAcceso, x = accesoActual(), hay = s => x.lanes.some(c => c.direction === s);
     const mas = s => `<div class="fila chica"><span class="suave">Agregar carril de ${SENTIDO[s]}</span>${
@@ -72,6 +86,7 @@ const FICHAS = {
       num('Ancho', rutaAcceso('lanes', k, 'width_m'), 1, 7, 2, 'm') +
       (s === 'in' ? `<div class="giros">${est.giros[a].map(([m, rotulo]) =>
         `<label><input type="checkbox" id="m-${esc(m)}" data-mov='${JSON.stringify([a, i, m])}'>${esc(rotulo)}</label>`).join('')}</div>` : '') +
+      (s === 'in' ? num('Longitud', rutaAcceso('lanes', k, 'length_m'), 5, 500, 1, 'm', 'Desde la línea de detención. Si es menor que la del acceso, el carril nace ahí y aparece una divergencia (D)') : '') +
       (est.compartidos[`${a}-${i}`] && s === 'in' ? `<p class="mal" id="compartido">${esc(est.compartidos[`${a}-${i}`])}</p>` : '') +
       `<div class="fila chica">${accion('Hacia el separador', 'mover_carril', a, s, i, -1)}${accion('Hacia el andén', 'mover_carril', a, s, i, 1)}${
         accion('Invertir sentido', 'sentido_carril', a, s, i)}${accion('Eliminar', 'quitar_carril', a, s, i)}</div>`;
@@ -144,6 +159,7 @@ function valoresEditor(p, poner) {
 function leerEditor(ruta) {
   if (ruta[2] === 'parameters') return est.parametros[ruta[3]];
   const v = ruta.reduce((o, k) => o?.[k], est.inter), campo = ruta.at(-1);
+  if (v === null && campo === 'length_m' && ruta.at(-3) === 'lanes') return cruce().accesses[ruta[3]].length_m;
   if (v === null && campo === 'station_m') return est.estaciones[ruta[2] === 'islands' ? ruta[3] : cruce().accesses[ruta[3]].id];
   if (v === null && campo === 'median_width_m') return cruce().accesses[ruta[3]].splitter_island.width_m;
   return v;
@@ -154,6 +170,7 @@ function cambioEditor(c) {
   const d = c.dataset;
   if (c.id === 'elemento') cambiar('seleccionar', ...JSON.parse(c.value));
   else if (d.opsel) cambiar('operar', ...JSON.parse(d.opsel), c.value || null);
+  else if (d.semaforo) cambiar('operar', 'semaforo_acceso', d.semaforo).then(ok => { if (!ok) c.checked = true; });
   else if (d.mov) cambiar('operar', 'movimiento', ...JSON.parse(d.mov));
   else if (d.numop) {
     const {min, max, dec, op} = JSON.parse(d.numop), n = aNumero(c.value);

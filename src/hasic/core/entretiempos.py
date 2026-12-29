@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .codificacion import BICI, BRT, CODIGOS_PEATONALES, DIRECTO, MIXTO
-from .conflictos import Grupo, PuntoConflicto
+from .conflictos import Grupo, PuntoConflicto, indice_de_grupos
 from .geometria import Geometria
 from .modelo import Acceso, Isla, Parametros, Volumen
 
@@ -50,6 +50,12 @@ class DetalleEntretiempo:
     @property
     def tz_redondeado(self) -> int:
         return redondear_arriba(self.tz)
+
+    @property
+    def claves(self) -> tuple[str, str]:
+        """Carril o código de cebra de quien despeja y de quien entra, como en PuntoConflicto."""
+        return (self.despeja if self.carril_despeja == "cebra" else self.carril_despeja,
+                self.entra if self.carril_entra == "cebra" else self.carril_entra)
 
 
 def redondear_arriba(x: float) -> int:
@@ -161,6 +167,8 @@ def detalles(geo: Geometria, puntos: list[PuntoConflicto]) -> list[DetalleEntret
     """Entretiempo de cada punto de conflicto en los dos órdenes de paso."""
     salida = []
     for p in puntos:
+        if p.tipo == "divergencia":
+            continue  # no se despeja: los dos salen del mismo carril
         if p.tipo == "peatonal":
             for usuario in _usuarios(geo, p.tray_a):
                 salida.append(_despeja_vehiculo_entra_peaton(geo, p, usuario))
@@ -192,7 +200,7 @@ def _despeje(geo, tr, s0, usuario):
     vehiculo = par.longitud_brt if usuario == BUS_BRT else par.longitud_vehiculo
     if usuario == BICICLETA:
         tu, v, largo = par.sobrepaso_bicicleta, par.v_despeje_bicicleta, 0.0
-    elif tr.clase == DIRECTO:
+    elif tr.clase == DIRECTO and not tr.arco:
         tu, v, largo = par.sobrepaso_directo, par.v_despeje_directo, vehiculo
     else:
         cerrado = tr.radio_interior < 10
@@ -213,7 +221,7 @@ def _con_piso(tu, tr, te, am) -> tuple[float, bool]:
 
 
 def _carril(tr) -> str:
-    return f"{tr.acceso}{tr.carril + 1}"
+    return tr.clave
 
 
 def _vehiculos(geo, sale, entra, s0, se, tipo, usuario) -> DetalleEntretiempo:
@@ -273,10 +281,12 @@ def _tramos_con_franja(geo, p) -> list[tuple[float, float]]:
 
 def matriz_de_entretiempos(grupos: list[Grupo], lista: list[DetalleEntretiempo]) -> np.ndarray:
     """Entretiempo entero que rige cuando la fila despeja y la columna entra (NaN: no hay)."""
-    de = {c: i for i, g in enumerate(grupos) for c in g.codigos}
+    de = indice_de_grupos(grupos)
     m = np.full((len(grupos), len(grupos)), np.nan)
     for d in lista:
-        i, j = de[d.despeja], de[d.entra]
+        i, j = (de[c] for c in d.claves)
+        if i == j or not (grupos[i].semaforo and grupos[j].semaforo):
+            continue
         m[i, j] = np.nanmax([m[i, j], d.tz_redondeado])
     return m
 
@@ -285,10 +295,12 @@ def detalle_que_rige(
     grupos: list[Grupo], lista: list[DetalleEntretiempo]
 ) -> list[tuple[int, int, DetalleEntretiempo]]:
     """El cálculo más desfavorable de cada par de grupos."""
-    de = {c: i for i, g in enumerate(grupos) for c in g.codigos}
+    de = indice_de_grupos(grupos)
     peor: dict[tuple[int, int], DetalleEntretiempo] = {}
     for d in lista:
-        k = de[d.despeja], de[d.entra]
+        k = tuple(de[c] for c in d.claves)
+        if k[0] == k[1] or not all(grupos[i].semaforo for i in k):
+            continue
         if k not in peor or d.tz > peor[k].tz + 1e-9:
             peor[k] = d
     return [(i, j, d) for (i, j), d in sorted(peor.items(), key=lambda x: x[0])]

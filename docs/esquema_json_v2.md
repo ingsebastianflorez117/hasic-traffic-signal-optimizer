@@ -51,7 +51,8 @@ abre, pero necesita más accesos para calcular.
 | Campo | Por omisión | Contenido |
 |---|---|---|
 | `id` | `"I1"` | Identificador |
-| `type` | `"orthogonal"` | Texto informativo; no interviene en el cálculo |
+| `type` | `"orthogonal"` | `"roundabout"` es una glorieta. Cualquier otro texto se calcula como cruce |
+| `roundabout` | | Solo si `type` es `"roundabout"`, ver abajo |
 | `level` | 0 | Nivel, de -10 a 10. Se guarda para la Fase 2; no interviene en el cálculo |
 | `max_accesses` | 6 | Máximo de accesos, de 2 a 8 |
 | `accesses` | | De 1 a `max_accesses` accesos |
@@ -86,6 +87,7 @@ abre, pero necesita más accesos para calcular.
 | `width_m` | 3,3 | De 0,8 a 8 |
 | `type` | `"mixed"` | `mixed`, `brt` (rojo) o `bici` (azul) |
 | `movements` | `[]` | Códigos permitidos. Solo en carriles de entrada |
+| `length_m` | `null` | Solo en carriles de entrada: longitud desde la línea de detención. Si es menor que la del acceso, el carril nace ahí y se separa del vecino (divergencia). `null`: todo el acceso |
 
 | Acceso | Directo | Izquierda | Derecha | Giro en U |
 |---|---|---|---|---|
@@ -132,6 +134,30 @@ Un objeto por usuario y, dentro, uno por código de movimiento:
 El volumen es la demanda, no depende del carril. Si un movimiento BRT o de bicicleta se queda sin
 carril propio, circula por los carriles mixtos y el diagnóstico lo informa.
 
+## Glorieta (`roundabout`)
+
+```json
+"type": "roundabout",
+"roundabout": {
+  "central_island_radius_m": 15,
+  "ring_lanes": [{"index": 0, "width_m": 4}, {"index": 1, "width_m": 4}],
+  "signal_mode": "per_access",
+  "signalized_accesses": []
+}
+```
+
+| Campo | Por omisión | Contenido |
+|---|---|---|
+| `central_island_radius_m` | 15 | Radio de la isla central, de 3 a 100 |
+| `ring_lanes` | dos de 4 m | De uno a tres carriles. El `index` 0 es el más cercano a la isla |
+| `signal_mode` | `"per_access"` | `per_access`: una señal por acceso. `per_lane`: una por carril. `partial`: solo los accesos de `signalized_accesses` |
+| `signalized_accesses` | `[]` | Solo en `partial`: accesos con semáforo. Los demás ceden el paso |
+
+Los accesos, carriles, volúmenes y códigos de movimiento son los mismos de un cruce. En `corner_radius_m` va el
+radio de la entrada y de la salida vecinas; si no cabe, se reduce al mayor posible. `station_m` y `offset_m` se
+miden desde el borde exterior del anillo. Un archivo cuyos accesos no caben alrededor del anillo se rechaza.
+Caso completo: [`glorieta_semaforizada.json`](../data/v2/glorieta_semaforizada.json).
+
 ## Isla (`islands`)
 
 | Campo | Contenido |
@@ -165,10 +191,10 @@ lo marca como incumplimiento.
  "x_m": -1.75, "y_m": 1.02, "treatment": "separate_phases"}
 ```
 
-- `type`: `X` cruce, `M` convergencia, `proximity` izquierdas enfrentadas que se rozan, `ped` vehículo
+- `type`: `X` cruce, `M` convergencia, `D` divergencia, `proximity` izquierdas enfrentadas que se rozan, `ped` vehículo
   y peatón.
 - `user`: `vehicle`, `brt`, `bici` o `ped`.
 - `lane`: `index` del carril de entrada.
-- `treatment`: `separate_phases` o `yield` (se permite cediendo el paso).
+- `treatment`: `separate_phases`, `yield` (se permite cediendo el paso) o `compatible` (divergencias).
 
 Las reglas están en [reglas_conflictos_v2.md](reglas_conflictos_v2.md).
