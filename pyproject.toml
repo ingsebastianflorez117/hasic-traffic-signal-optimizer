@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hasic"
-version = "0.5.1"
+version = "0.6.0"
 description = "Análisis y optimización de intersecciones semaforizadas para Colombia (RILSA)"
 readme = "README.md"
 requires-python = ">=3.10"

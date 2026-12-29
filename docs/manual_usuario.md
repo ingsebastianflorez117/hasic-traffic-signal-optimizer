@@ -165,7 +165,7 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 | Mover una isla, un separador o un refugio | Arrástrelo, o escriba su posición longitudinal y lateral. El ajuste va de 0,05 a 1 m |
 | Cambiar su largo, ancho o ángulo | Arrastre sus cuadros y su círculo, o escriba los números |
 | Dar forma libre a una isla | Elija **Polígono libre** y arrastre sus vértices |
-| Crear una glorieta | **Archivo**, **Nueva glorieta**, o **Nueva glorieta básica** con un carril por sentido. Para convertir un cruce: Parámetros, **Tipo** |
+| Crear una glorieta | **Archivo**, **Nueva glorieta**, o **Nueva glorieta básica** con un carril por sentido, o **Nueva miniglorieta**. Para convertir un cruce: Parámetros, **Tipo** |
 | Cambiar la isla central, el anillo o los semáforos de la glorieta | Clic en el centro, y use el panel. El cuadro azul cambia el radio |
 | Mover un semáforo o la línea de parada | Arrástrelo. A lo largo de la vía se mueven juntos y cambian los entretiempos; de lado solo se mueve el semáforo |
 | Medir | Botón **Medir**: clic en A y clic en B |
@@ -190,7 +190,13 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 - El número rojo de **Incumplimientos** abre el Diagnóstico con solo los «No cumple».
 - **Desempeño** explica el nivel de servicio y desglosa la demora por carril, fase y movimiento.
 - En la glorieta, los semáforos van **Por acceso**, **Por carril** o en modo **Parcial**: los accesos que desmarque
-  ceden el paso.
+  ceden el paso. Con **Sin semáforos** ceden todos: no hay ciclo ni fases, y **Desempeño** da la capacidad por
+  brechas, la demora y el nivel de cada entrada.
+- **Clase** distingue la glorieta convencional de la miniglorieta. En la convencional, cada medida por debajo de la
+  tabla 6.5 del INVIAS es un incumplimiento, con su valor y su mínimo; en la miniglorieta es una advertencia. Los radios de
+  entrada y salida están en cada acceso.
+- **Bicicletas** elige si van en el tráfico o por una senda aparte. La senda la usan las que entran por un carril bici.
+- La cebra de una glorieta nace a 20 m del anillo. Se cambia en **Retranqueo**; con menos, el diagnóstico advierte.
 - **Conflictos** lista cada X, M y D con sus movimientos y usuarios. El PDF y el Excel incluyen esa tabla.
 - **Red / JSON** muestra las intersecciones y el proyecto completo, y permite editarlo, validarlo, importarlo y
   exportarlo. Los cambios solo entran con **Aplicar cambios**, y si hay un error dice cuál es. Está descrito en el

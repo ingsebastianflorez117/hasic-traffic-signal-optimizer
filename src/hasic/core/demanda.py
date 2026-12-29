@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .codificacion import (
     BICI,
@@ -18,10 +18,13 @@ from .codificacion import (
 )
 from .conflictos import PERMITIDO, Grupo, PuntoConflicto, clasificar, indice_de_grupos
 from .geometria import Geometria
-from .glorieta import capacidad_cediendo
+from .glorieta import Seccion, capacidad_cediendo, coeficientes
 from .modelo import TIPOS_VEHICULO, Interseccion, Parametros, Volumen
 
 PASOS_REPARTO = 200
+# Automóviles equivalentes en una glorieta (INVIAS 2008, tabla 6.9), para los flujos sin semáforo.
+EQ_GLORIETA = {"eq_livianos": 1.0, "eq_buses": 2.8, "eq_camiones": 2.8, "eq_motos": 0.75, "eq_bicicletas": 0.5}
+EQ_BICI_ANILLO = EQ_GLORIETA["eq_bicicletas"]
 
 
 @dataclass
@@ -32,6 +35,9 @@ class CarrilCargado:
     flujos: dict[str, float] = field(default_factory=dict)  # ADE/h por movimiento
     saturacion: float = 0.0  # ADE por hora de verde (bicicletas en un carril bici)
     tipo: str = MIXTO
+    cede: bool = False  # entrada de una glorieta sin semáforo
+    circulante: float = 0.0  # vc: ADE/h que pasan por el anillo frente a la entrada
+    brecha: tuple[float, float] | None = None  # A y B de c = A·e^(-B·vc)
 
     @property
     def flujo(self) -> float:
@@ -63,6 +69,28 @@ def asignar_demanda(inter: Interseccion) -> list[Demanda]:
                 carril = next((t for t in (origen, MIXTO) if g in acc.giros_habilitados(t)), None)
                 lista.append(Demanda(a, g, origen, carril, v))
     return lista
+
+
+def flujo_en_el_anillo(d: Demanda, par: Parametros) -> float:
+    """ADE/h de una demanda que entra o circula sin semáforo, con las equivalencias del INVIAS para glorietas."""
+    if d.carril == BICI:
+        return EQ_BICI_ANILLO * d.volumen.bicicletas / d.volumen.fhp
+    return flujo_de_demanda(d, replace(par, **EQ_GLORIETA))
+
+
+def _por_corriente(asignadas: list[Demanda], flujo) -> dict[tuple[str, str, str], float]:
+    flujos: dict[tuple[str, str, str], float] = {}
+    for d in asignadas:
+        if d.carril:
+            k = d.acceso, d.giro, d.carril
+            flujos[k] = flujos.get(k, 0.0) + flujo(d)
+    return flujos
+
+
+def secciones_del_anillo(geo: Geometria) -> list[Seccion]:
+    """Tramos de entrecruzamiento con su demanda en vehículos mixtos por hora."""
+    return geo.anillo.secciones(_por_corriente(
+        asignar_demanda(geo.inter), lambda d: d.volumen.total / d.volumen.fhp))
 
 
 def flujo_de_demanda(d: Demanda, par: Parametros) -> float:
@@ -109,19 +137,27 @@ def cargar_carriles(
     }
 
     asignadas = asignar_demanda(geo.inter)
-    cediendo = {}  # capacidad de las entradas de una glorieta que no tienen semáforo
-    for a in filter(geo.inter.sin_semaforo, geo.accesos):
-        flujos: dict[tuple[str, str, str], float] = {}
-        for d in asignadas:
-            if d.carril:
-                k = d.acceso, d.giro, d.carril
-                flujos[k] = flujos.get(k, 0.0) + flujo_de_demanda(d, par)
-        cediendo[a] = capacidad_cediendo(geo.anillo.circulante(a, flujos))
+    sin_semaforo = geo.inter.sin_semaforo
+    circulante, en_anillo = {}, {}
+    if any(map(sin_semaforo, geo.accesos)):
+        en_anillo = _por_corriente(asignadas, lambda d: flujo_en_el_anillo(d, par))
+        circulante = {a: geo.anillo.circulante(a, en_anillo) for a in filter(sin_semaforo, geo.accesos)}
+
+    def por_brechas(a: str, i: int) -> dict:
+        """Datos del carril `i` de una entrada que cede el paso."""
+        glorieta, tipos = geo.inter.glorieta, geo.accesos[a].tipos
+        if tipos[i] == BICI and glorieta.senda_bici:
+            return {"cede": True}  # no entra al anillo
+        motorizados = [k for k, t in enumerate(tipos) if t != BICI]
+        derecha = tipos[i] == BICI or i == motorizados[-1]
+        return {"cede": True, "circulante": circulante[a], "brecha": coeficientes(
+            glorieta.capacidad, len(motorizados), len(geo.anillo.radios), derecha)}
 
     def saturacion(c: CarrilCargado) -> float:
         acc, total = geo.inter.accesos[c.acceso], c.flujo
-        if c.acceso in cediendo:
-            return cediendo[c.acceso]
+        if c.brecha:
+            capacidad = capacidad_cediendo(c.circulante, *c.brecha)
+            return capacidad / EQ_BICI_ANILLO if c.tipo == BICI else capacidad
         if c.tipo == BICI:
             return par.saturacion_bici
         giros = [
@@ -139,7 +175,8 @@ def cargar_carriles(
         acc = geo.inter.accesos[a]
         carriles = [
             CarrilCargado(a, i, de[f"{a}{i + 1}"],
-                          {codigo_flujo(a, g, c.tipo): 0.0 for g in c.giros}, tipo=c.tipo)
+                          {codigo_flujo(a, g, c.tipo): 0.0 for g in c.giros}, tipo=c.tipo,
+                          **(por_brechas(a, i) if sin_semaforo(a) else {}))
             for i, c in enumerate(acc.carriles)
         ]
 
@@ -150,7 +187,8 @@ def cargar_carriles(
             if d.acceso == a and d.carril:
                 cod = codigo_flujo(a, d.giro, d.carril)
                 factor = par.eq_izquierda_opuesta if cod in permisivos else 1.0
-                demanda[cod] += flujo_de_demanda(d, par) * factor
+                cede = sin_semaforo(a) and d.carril != BICI
+                demanda[cod] += (flujo_en_el_anillo if cede else flujo_de_demanda)(d, par) * factor
         opciones = {cod: [c for c in carriles if cod in c.flujos] for cod in demanda}
         # Primero los movimientos con menos carriles donde escoger.
         for cod in sorted(demanda, key=lambda m: (len(opciones[m]), m)):

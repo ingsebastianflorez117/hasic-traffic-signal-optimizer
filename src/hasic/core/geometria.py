@@ -28,7 +28,7 @@ from .codificacion import (
     destino,
     giros_de,
 )
-from .glorieta import Anillo, Arco
+from .glorieta import ANCHO_SENDA, Anillo, Arco, ensanche
 from .modelo import LARGO_TRAMO, Interseccion, Isla
 
 TRANSICION = 10.0  # m en los que un carril que nace en el acceso toma su ancho
@@ -84,6 +84,7 @@ class Trayectoria:
     tipo: str = MIXTO  # tipo del carril de entrada
     tipo_salida: str = MIXTO
     arco: Arco | None = None  # tramo por el anillo, en una glorieta
+    senda: bool = False  # bicicleta que rodea la glorieta por fuera, por su propia senda
 
     def __post_init__(self):
         tramos = np.hypot(*np.diff(self.puntos, axis=0).T)
@@ -216,7 +217,7 @@ class Geometria:
             g.cebra_fin = g.cebra_ini + acc.cebra.ancho
             g.detencion = g.cebra_fin + acc.distancia_detencion
             t = (g.cebra_ini + g.cebra_fin) / 2
-            ent, sal = (_ensanche(t, *c) for c in g.curvas)
+            ent, sal = (ensanche(t, *c) for c in g.curvas)
             g.lado_cebra = (g.borde_salida - sal, g.borde_entrada + ent)
 
     # --- islas ------------------------------------------------------------------
@@ -265,6 +266,9 @@ class Geometria:
                 continue
             n = len(posibles)
             for k, i in enumerate(usados):
+                if self.anillo and tipo == BICI and self.anillo.dato.senda_bici:
+                    resultado.append(self._por_la_senda(a, giro, i, b, posibles[-1]))
+                    continue
                 if self.anillo:
                     j = self.anillo.salida_de(self.anillo.carril_de(a, giro, i), posibles)
                     resultado.append(self._por_el_anillo(a, giro, i, b, j))
@@ -283,12 +287,29 @@ class Geometria:
     def _por_el_anillo(self, a, giro, i, b, j) -> Trayectoria:
         ga, gb, ancho = self.accesos[a], self.accesos[b], self.accesos[a].carriles[i][1]
         medio, arco, (m, n), radio = self.anillo.recorrido(a, giro, i, b, j)
-        puntos = np.array([ga.punto(ga.detencion, ga.carriles[i][0]), *medio,
-                           gb.punto(gb.detencion + 12.0, gb.salidas[j][0])])
+        inicio = ga.punto(ga.detencion, ga.carriles[i][0])
+        # Si la línea de detención queda dentro de la curva de entrada, el recorrido empieza en la curva.
+        antes = 0
+        while antes < m and medio[antes] @ ga.u > ga.detencion:
+            antes += 1
+        if antes:
+            p, q = medio[antes - 1], medio[antes]
+            tp, tq = p @ ga.u, q @ ga.u
+            inicio = p + (q - p) * (tp - ga.detencion) / (tp - tq) if tp > tq else p
+            medio, m, n = medio[antes:], m - antes, n - antes
+        lejos = max(gb.detencion + 12.0, float(medio[-1] @ gb.u) + 2.0)
+        puntos = np.array([inicio, *medio, gb.punto(lejos, gb.salidas[j][0])])
         t = Trayectoria(a, giro, i, b, j, ancho, puntos, radio - ancho / 2, ga.tipos[i],
                         gb.tipos_salida[j], arco)
         arco.s_ini, arco.s_fin = float(t.s[m + 1]), float(t.s[n + 1])
         return t
+
+    def _por_la_senda(self, a, giro, i, b, j) -> Trayectoria:
+        ga, gb, (d, ancho) = self.accesos[a], self.accesos[b], self.accesos[a].carriles[i]
+        fin = gb.salidas[j][0]
+        puntos = np.array([ga.punto(ga.detencion, d), *self.anillo.por_la_senda(a, d, b, fin),
+                           gb.punto(gb.detencion + 12.0, fin)])
+        return Trayectoria(a, giro, i, b, j, ancho, puntos, ANCHO_SENDA, BICI, gb.tipos_salida[j], senda=True)
 
     def _nacimientos(self, a: str) -> list[Nacimiento]:
         g, acc = self.accesos[a], self.inter.accesos[a]
@@ -471,15 +492,6 @@ def _cruce_de_rectas(p, u, q, v) -> tuple[float, float]:
         return 0.0, 0.0
     t, s = np.linalg.solve(m, q - p)
     return float(t), float(s)
-
-
-def _ensanche(t: float, esquina: float, tangente: float, radio: float) -> float:
-    """Cuánto se abre el bordillo a la distancia t por efecto de la curva de la esquina."""
-    falta = esquina + tangente - t
-    if falta <= 0 or radio <= 0:
-        return 0.0
-    falta = min(falta, radio)
-    return radio - math.sqrt(radio**2 - falta**2)
 
 
 def cerca_de_poligono(p, vertices, margen=0.0) -> bool:

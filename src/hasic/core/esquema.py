@@ -52,7 +52,7 @@ ISLA_CENTRAL = "Isla central"
 CLASES_ISLA = ("island", "separator", "refuge")
 FORMAS_ISLA = ("rectangle", "ogive", "triangle", "circle", "polygon")
 GLORIETA = "roundabout"
-MODOS_SEMAFORO = ("per_access", "per_lane", "partial")
+MODOS_SEMAFORO = ("per_access", "per_lane", "partial", "yield")
 TIPO_PUNTO = {"cruce": "X", "convergencia": "M", "divergencia": "D", "proximidad": "proximity", "peatonal": "ped"}
 TRATAMIENTO = {INCOMPATIBLE: "separate_phases", PERMITIDO: "yield", COMPATIBLE: "compatible"}
 _VOLUMEN = {"cars": "livianos", "buses": "buses", "trucks": "camiones", "motorcycles": "motos",
@@ -178,6 +178,7 @@ _ACCESS = _objeto({
     "speed_kmh": _num(5, 120, 50),
     "grade_pct": _num(-15, 15, 0),
     "corner_radius_m": _num(0, 40, 6),
+    "entry_radius_m": _num(1, 150, None, True), "exit_radius_m": _num(1, 150, None, True),
     "lanes": _lista(_LANE, maximo=24),
     "crosswalk": _objeto({
         "enabled": _bool(True), "width_m": _num(0.5, 15, 2), "length_m": _num(1, 120, None, True),
@@ -226,6 +227,9 @@ _ROUNDABOUT = _objeto({
     "ring_lanes": _lista(_objeto({"index": _num(0, 5, 0), "width_m": _num(2.5, 8, 4)}), 1, 3),
     "signal_mode": _texto("per_access", MODOS_SEMAFORO),
     "signalized_accesses": _lista(_texto(_FALTA, TODOS_LOS_ACCESOS)),
+    "kind": _texto("conventional", ("conventional", "mini")),
+    "bike_treatment": _texto("mixed", ("mixed", "segregated")),
+    "capacity_model": _texto("hcm2010", ("hcm2010", "hcm6")),
 })
 _DOCUMENT = _objeto({
     "project": _objeto({
@@ -389,6 +393,12 @@ def documento_nuevo() -> dict:
 
 
 RETRANQUEO_GLORIETA = 20  # m del anillo a la cebra (Manual 2024, 6.1.3.8)
+# Con dos carriles por sentido en cuatro ramales, estas medidas cumplen la tabla 6.5 del INVIAS (2008).
+ANILLO_USUAL = {"central_island_radius_m": 19, "ring_lanes": [{"index": i, "width_m": 4.5} for i in range(2)]}
+RADIOS_USUALES = {"entry_radius_m": 30, "exit_radius_m": 40}
+# Miniglorieta de 30 m de diámetro inscrito, según la guía de la UPTC (2021), con la cebra a 5 m (Manual, 6.1.3.8).
+ANILLO_MINI = {"central_island_radius_m": 11, "ring_lanes": [{"index": 0, "width_m": 4}], "kind": "mini",
+               "signal_mode": "yield"}
 
 
 def documento_glorieta(basica=False) -> dict:
@@ -408,11 +418,24 @@ def documento_glorieta(basica=False) -> dict:
             carriles = [carril(movimientos=[izquierda, directo, derecha]), carril(sentido="out")]
         accesos.append(_ACCESS({
             "id": a, "angle_deg": angulo_de(RUMBO_ESTANDAR[a]), "corner_radius_m": 12,
-            "lanes": carriles,
+            **RADIOS_USUALES, "lanes": carriles,
             "crosswalk": {"offset_m": RETRANQUEO_GLORIETA},
             "splitter_island": {"enabled": True, "length_m": 26, "width_m": 2, "station_m": 14},
         }, a))
-    return normalizar({"intersections": [{"type": GLORIETA, "accesses": accesos}]})
+    return normalizar({"intersections": [{"type": GLORIETA, "accesses": accesos,
+                                         "roundabout": ANILLO_USUAL}]})
+
+
+def documento_miniglorieta() -> dict:
+    """Cuatro ramales de un carril por sentido que ceden el paso."""
+    accesos = [acceso_nuevo(a, angulo_de(RUMBO_ESTANDAR[a])) for a in ACCESOS]
+    for a in accesos:
+        a |= {"speed_kmh": 30, "entry_radius_m": 12, "exit_radius_m": 12}
+        a["crosswalk"]["offset_m"] = 5
+        a["splitter_island"] |= {"enabled": True, "length_m": 8, "width_m": 2, "station_m": 5.5}
+        for c in a["lanes"]:
+            c["width_m"] = 4.2
+    return normalizar({"intersections": [{"type": GLORIETA, "accesses": accesos, "roundabout": ANILLO_MINI}]})
 
 
 def rumbo_de(angulo: float) -> float:
@@ -432,7 +455,7 @@ def a_interseccion(doc: dict) -> Interseccion:
     if g := i.get("roundabout"):
         glorieta = Glorieta(
             g["central_island_radius_m"], [Carril(c["width_m"], []) for c in g["ring_lanes"]],
-            g["signal_mode"], g["signalized_accesses"])
+            g["signal_mode"], g["signalized_accesses"], g["kind"], g["bike_treatment"], g["capacity_model"])
         r = glorieta.radio_isla
         centro = [Isla(largo=2 * r, ancho=2 * r, forma="circle", nombre=ISLA_CENTRAL, radio=r)]
     return Interseccion(
@@ -461,7 +484,8 @@ def _acceso(a: dict) -> Acceso:
         rumbo=rumbo_de(a["angle_deg"]), carriles=carriles["in"], salidas=carriles["out"],
         carriles_salida=len(carriles["out"]), largo=a["length_m"],
         separador=centro if sep["enabled"] else 0.0, separador_dibujado=sep["enabled"],
-        radio_esquina=a["corner_radius_m"], velocidad=a["speed_kmh"], pendiente=a["grade_pct"],
+        radio_esquina=a["corner_radius_m"], radio_entrada=a["entry_radius_m"],
+        radio_salida=a["exit_radius_m"], velocidad=a["speed_kmh"], pendiente=a["grade_pct"],
         volumenes=volumenes("vehicle"), volumenes_brt=volumenes("brt"),
         volumenes_bici=volumenes("bici"),
         cebra=Cebra(

@@ -89,6 +89,9 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
             ax.add_patch(Circle(p, 0.75, fc=TINTA, ec="white", lw=0.5, zorder=5))
             ax.add_patch(Circle(p, 0.35, fc=VERDE, ec="none", zorder=6))
         _texto(ax, g.punto(g.detencion + 27, g.borde_entrada + 5), f"{NOMBRE_ACCESO[a]}", 9, True)
+    if geo.anillo:
+        for franja in geo.anillo.senda():
+            ax.add_patch(Polygon(franja, fc=COLOR_CARRIL[BICI], ec="none"))
     for linea in lineas_del_anillo(geo):
         ax.plot(*linea.T, color="white", lw=0.7, ls=(0, (6, 5)))
     for n in geo.nacimientos:

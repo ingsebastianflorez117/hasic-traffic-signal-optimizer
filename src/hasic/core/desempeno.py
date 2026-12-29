@@ -12,6 +12,7 @@ from .modelo import Parametros
 PERIODO = 0.25  # h de análisis
 ESPACIO_VEHICULO = 6.0  # m por automóvil equivalente en cola
 LIMITES_NIVEL = ((10, "A"), (20, "B"), (35, "C"), (55, "D"), (80, "E"))
+LIMITES_CEDIENDO = ((10, "A"), (15, "B"), (25, "C"), (35, "D"), (50, "E"))  # entradas sin semáforo
 
 
 @dataclass
@@ -21,20 +22,20 @@ class DesempenoCarril:
     capacidad: float
     saturacion: float  # x = q / c
     demora: float  # s por vehículo
-    cola: float  # m al terminar el rojo
+    cola: float  # m al terminar el rojo; si cede el paso, la del percentil 95
     d1: float = 0.0  # demora uniforme: la espera por el rojo
     d2: float = 0.0  # demora incremental: llegadas al azar y sobresaturación
 
     @property
     def nivel(self) -> str:
-        return nivel_de_servicio(self.demora, self.saturacion)
+        return nivel_de_servicio(self.demora, self.saturacion, self.carril.cede)
 
 
-def nivel_de_servicio(demora: float, x: float = 0.0) -> str:
-    """Criterio HCM 2000 por demora; con x > 1 el nivel es F."""
+def nivel_de_servicio(demora: float, x: float = 0.0, cede: bool = False) -> str:
+    """Criterio del HCM por demora, con semáforo o cediendo el paso; con x > 1 el nivel es F."""
     if x > 1:
         return "F"
-    return next((n for lim, n in LIMITES_NIVEL if demora <= lim), "F")
+    return next((n for lim, n in (LIMITES_CEDIENDO if cede else LIMITES_NIVEL) if demora <= lim), "F")
 
 
 def demora_hcm(ciclo: float, verde: float, capacidad: float, x: float) -> float:
@@ -50,9 +51,33 @@ def partes_demora(ciclo: float, verde: float, capacidad: float, x: float) -> tup
     return d1, d2
 
 
+def partes_demora_cediendo(capacidad: float, x: float) -> tuple[float, float]:
+    """Demora de control de una entrada de glorieta sin semáforo (NCHRP 672 y HCM 2010).
+
+    d = 3600/c + 5·mín(x; 1) + 900·T·[(x - 1) + raíz((x - 1)² + (3600/c)·x / (450·T))]. La primera parte es
+    atender al primer vehículo y detenerse; la segunda, la espera en la cola.
+    """
+    servicio = 3600 / capacidad
+    a = x - 1
+    return (servicio + 5 * min(x, 1.0),
+            900 * PERIODO * (a + math.sqrt(a * a + servicio * x / (450 * PERIODO))))
+
+
+def cola_cediendo(capacidad: float, x: float) -> float:
+    """Cola del percentil 95, en vehículos (NCHRP 672 y HCM 2010)."""
+    a = x - 1
+    return 900 * PERIODO * (a + math.sqrt(a * a + 3600 / capacidad * x / (150 * PERIODO))) * capacidad / 3600
+
+
 def evaluar(plan: Plan, carriles: list[CarrilCargado], par: Parametros) -> list[DesempenoCarril]:
     salida = []
     for c in carriles:
+        if c.cede:
+            x = c.flujo / c.saturacion
+            d1, d2 = partes_demora_cediendo(c.saturacion, x) if c.flujo else (0.0, 0.0)
+            cola = cola_cediendo(c.saturacion, x) if c.flujo else 0.0
+            salida.append(DesempenoCarril(c, 0.0, c.saturacion, x, d1 + d2, cola * ESPACIO_VEHICULO, d1, d2))
+            continue
         verde = plan.ventanas.get(c.grupo, (0.0, 0.0))[1]
         if verde >= plan.ciclo:
             efectivo = plan.ciclo

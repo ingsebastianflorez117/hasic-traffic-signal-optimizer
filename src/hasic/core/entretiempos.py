@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .codificacion import BICI, BRT, CODIGOS_PEATONALES, DIRECTO, MIXTO
-from .conflictos import Grupo, PuntoConflicto, indice_de_grupos
+from .conflictos import Grupo, PuntoConflicto, cruza_con_la_cebra, indice_de_grupos
 from .geometria import Geometria
 from .modelo import Acceso, Isla, Parametros, Volumen
 
@@ -169,6 +169,8 @@ def detalles(geo: Geometria, puntos: list[PuntoConflicto]) -> list[DetalleEntret
     for p in puntos:
         if p.tipo == "divergencia":
             continue  # no se despeja: los dos salen del mismo carril
+        if cruza_con_la_cebra(p):
+            continue  # la bicicleta espera en ese ramal: no lo cruza al terminar su verde
         if p.tipo == "peatonal":
             for usuario in _usuarios(geo, p.tray_a):
                 salida.append(_despeja_vehiculo_entra_peaton(geo, p, usuario))

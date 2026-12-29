@@ -162,6 +162,7 @@ Con dos carriles en el anillo y en cada ramal, cuatro ramales dan 8 lugares de c
 | `per_access` | Uno por acceso. BRT y bici conservan su propio semáforo, como en un cruce |
 | `per_lane` | Uno por carril de entrada |
 | `partial` | Uno por acceso semaforizado. Los demás ceden el paso (SR-02): no entran en las fases |
+| `yield` | Ninguno. No hay ciclo, fases ni entretiempos |
 
 Cabezas semafóricas de cada acceso, todas a la altura de la línea de parada, justo antes de la cebra:
 
@@ -178,13 +179,66 @@ una sobre cada carril. El Manual pone el poste a 3 m o más de la línea de para
 omisión, el diagnóstico lo advierte. El campo **De la línea al semáforo** lo corrige sin cambiar los entretiempos.
 
 - Todos los movimientos despejan a la velocidad de giro, incluso el equivalente al directo.
-- La capacidad de una entrada sin semáforo es `1380·e^(-0,00102·v)` ADE/h por carril, con `v` el flujo que circula
-  frente a ella (HCM, ecuación 22-1). La ecuación es para un anillo de un carril; aquí se usa también con dos o
-  tres, con todo el flujo que circula. No considera que los semáforos vecinos agrupan ese flujo.
 - Un vehículo que sale solo puede coincidir con el peatón de esa cebra si la salida tiene un carril. RILSA 2.3.1.3
   pide señal propia cuando se gira por dos carriles.
-- El Manual 2024, numeral 6.1.3.8, recomienda la cebra a 20 m o más de la glorieta. Es la distancia usual al crear
-  una; con menos, el diagnóstico lo advierte.
+- El Manual 2024, numeral 6.1.3.8 (págs. 528 y 529), recomienda la cebra a 20 m o más de la glorieta, y a 5 m o más en
+  una miniglorieta. Es la distancia al crear una y se puede cambiar. Con menos, el diagnóstico lo advierte y dice
+  cuántos vehículos caben entre la cebra y el anillo. El motivo del Manual es que el peatón no cruce donde se
+  encuentran los vehículos; el riesgo de que la cola bloquee el anillo es un criterio de HASIC.
+
+### Medidas que se revisan
+
+| Medida | Límite | Fuente |
+|---|---|---|
+| Diámetro de la isleta central | 25 m o más (radio de 12,5 m) | INVIAS 2008, tabla 6.5, pág. 185 |
+| Diámetro del círculo inscrito | 50 m o más | La misma |
+| Radio interior de entrada y de salida | 30 m y 40 m o más | La misma |
+| Ancho de entrecruzamiento W | 15 m o menos | La misma |
+| Relación W/L | De 0,25 a 0,40 | La misma |
+| Demanda del tramo | Hasta `Qp = 160·W·(1 + e/W)/(1 + W/L)` | INVIAS 2008, pág. 183 |
+| La misma, para diseño | Hasta el 85 % de Qp | UPTC 2021, pág. 35 |
+
+En una glorieta convencional lo que no cumple es un incumplimiento. En una miniglorieta es una advertencia, y además se
+revisan las recomendaciones de la UPTC (2021): círculo inscrito de 23 a 32 m, con 27 m o más para un camión C3; carril
+del anillo de 3 a 4 m; carril de entrada o salida de 4 a 6,2 m; un carril en el anillo; hasta cuatro ramales, y vías de
+40 km/h o menos.
+
+- W es el ancho del anillo. L se mide por el eje del anillo entre los separadores de los dos accesos; con isletas
+  direccionales más anchas, como las de la figura 6.14, L sería menor. `e` promedia el ancho de la entrada y el del anillo.
+- La fórmula es para glorietas sin semáforos. Con ellos, una demanda mayor que Qp queda como advertencia.
+- El INVIAS da además ángulos ideales de 60° a la entrada y 30° a la salida. HASIC no los revisa.
+- Es un manual de carreteras. En ciudad, la autoridad local puede pedir otras medidas.
+
+### Entradas que ceden el paso
+
+La capacidad por carril es `c = A·e^(-B·vc)`, en ADE/h, con `vc` el flujo que circula frente a la entrada.
+
+| Carriles de entrada / del anillo | A y B, NCHRP 672 y HCM 2010 | A y B, HCM 6 |
+|---|---|---|
+| 1 / 1 | 1130; 0,00100 | 1380; 0,00102 |
+| 2 / 1 | 1130; 0,00100 | 1420; 0,00091 |
+| 1 / 2 | 1130; 0,00070 | 1420; 0,00085 |
+| 2 / 2, derecho | 1130; 0,00070 | 1420; 0,00085 |
+| 2 / 2, izquierdo | 1130; 0,00075 | 1350; 0,00092 |
+
+- Demora de control: `d = 3600/c + 900·T·[(x - 1) + √((x - 1)² + (3600/c)·x/(450·T))] + 5·mín(x; 1)`, con T = 0,25 h.
+- Nivel de servicio: A hasta 10 s, B 15, C 25, D 35, E 50; F con más de 50 s o x mayor que 1.
+- Los flujos se pasan a automóviles con la tabla 6.9 del INVIAS (pág. 193), columna de glorietas: bus y camión 2,8,
+  motocicleta 0,75 y bicicleta 0,5. El bus BRT conserva la equivalencia de Parámetros, porque la tabla no lo trae.
+- Con tres carriles se usan los valores de dos. No se descuenta el efecto de los peatones, ni que un semáforo vecino
+  agrupe el flujo. Los coeficientes son de Estados Unidos y no están calibrados para Colombia.
+
+### Bicicletas
+
+| Tratamiento | Conflictos | Capacidad |
+|---|---|---|
+| En el tráfico (`mixed`) | X, M y D dentro del anillo, como cualquier vehículo | Cada una suma 0,5 ADE al flujo que circula |
+| Senda aparte (`segregated`) | X con las entradas y salidas de los ramales que cruza; ninguna M ni D en el anillo | No suman al flujo que circula |
+
+La senda va en el sentido del anillo y cruza cada ramal junto a la cebra, del lado del anillo. Allí la bicicleta espera como
+el peatón, así que ese cruce no exige fase ni entretiempo propios; es un criterio de HASIC. Solo la usan las bicicletas que
+entran por un carril bici. No se calcula la espera de la bicicleta en esos cruces, así que su demora queda corta. La guía de NACTO acepta la mezcla en glorietas pequeñas y calmadas y prefiere separarlas con
+más de 6.000 vehículos al día; HASIC toma la hora pico como el 10 % del día.
 
 ## 11. Límites
 
@@ -192,7 +246,9 @@ omisión, el diagnóstico lo advierte. El campo **De la línea al semáforo** lo
   nombran `origen>destino`, porque los códigos 1 a 10 solo definen N, S, O y E.
 - Con más de cuatro accesos se permiten hasta 8 fases. Si hay muchas, se evalúa una parte de los órdenes
   posibles, no todos.
-- En la glorieta nadie cambia de carril dentro del anillo, no hay carriles BRT ni bici propios en el anillo y no
-  se calcula la cola que puede formarse dentro de él.
+- En la glorieta nadie cambia de carril dentro del anillo, no hay carriles BRT propios en él y no se calcula la cola
+  que puede formarse dentro.
+- No se puede dibujar una glorieta partida, donde una avenida atraviesa la isla central, ni una tangente a una avenida:
+  todos los movimientos rodean la isla.
 - Se interpreta una intersección. `connections` y `level` se guardan, pero no intervienen.
 - La geometría de las trayectorias es de diseño, no la huella barrida de un bus articulado.

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.codificacion import NOMBRE_ACCESO
+from ..core.codificacion import BICI, NOMBRE_ACCESO
 from ..core.conflictos import puntos_de_conflicto
 from ..core.geometria import Geometria
 from ..gui.controles import controles_de_acceso, controles_de_islas
@@ -30,6 +30,8 @@ class Escena:
         self._poligono(geo.contorno(), gr.CALZADA, gr.TINTA)
         for a, g in geo.accesos.items():
             self._acceso(a, g, inter.accesos[a])
+        for franja in geo.anillo.senda() if geo.anillo else []:
+            self._poligono(franja, gr.COLOR_CARRIL[BICI])
         for linea in gr.lineas_del_anillo(geo):
             self._linea(linea, BLANCO, 0.12, True)
         for n in geo.nacimientos:

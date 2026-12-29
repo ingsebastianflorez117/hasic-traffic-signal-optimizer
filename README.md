@@ -62,8 +62,8 @@ Forma general del archivo:
 
 `conflicts` es un resultado: se escribe al guardar y se recalcula al abrir. El detalle está en el
 [esquema JSON 2.0](docs/esquema_json_v2.md), las [reglas de X y M](docs/reglas_conflictos_v2.md) y la
-[prueba de aceptación](docs/prueba_aceptacion_1b1.md). Con `"type": "roundabout"` la intersección es una glorieta
-semaforizada; hay un caso en [`glorieta_semaforizada.json`](data/v2/glorieta_semaforizada.json).
+[prueba de aceptación](docs/prueba_aceptacion_1c.md). Con `"type": "roundabout"` la intersección es una glorieta,
+con semáforos o cediendo el paso; hay un caso en [`glorieta_semaforizada.json`](data/v2/glorieta_semaforizada.json).
 
 ### Respaldo
 
@@ -129,7 +129,7 @@ hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xls
 - [Documentación técnica](docs/documentacion_tecnica.md): fórmulas, fuentes y límites
 - [Esquema JSON 2.0](docs/esquema_json_v2.md)
 - [Reglas de los conflictos X y M](docs/reglas_conflictos_v2.md)
-- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md), [1A.1](docs/prueba_aceptacion_1a1.md), [1A.2](docs/prueba_aceptacion_1a2.md), [1B, glorieta](docs/prueba_aceptacion_1b.md) y [1B.1, reactividad y semáforos](docs/prueba_aceptacion_1b1.md)
+- Pruebas de aceptación: [Fase 1A](docs/prueba_aceptacion_1a.md), [1A.1](docs/prueba_aceptacion_1a1.md), [1A.2](docs/prueba_aceptacion_1a2.md), [1B, glorieta](docs/prueba_aceptacion_1b.md), [1B.1, reactividad y semáforos](docs/prueba_aceptacion_1b1.md) y [1C, glorietas según la norma](docs/prueba_aceptacion_1c.md)
 - [Caso de estudio](docs/caso_estudio.md)
 
 ## Base normativa

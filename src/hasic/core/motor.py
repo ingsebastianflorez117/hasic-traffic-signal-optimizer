@@ -51,8 +51,13 @@ class PlanEvaluado:
         return saturacion_critica(self.desempeno)
 
     @property
+    def sin_semaforos(self) -> bool:
+        """Glorieta donde todas las entradas ceden el paso: no hay ciclo ni fases."""
+        return not self.plan.fases
+
+    @property
     def nivel(self) -> str:
-        return nivel_de_servicio(self.demora, self.saturacion)
+        return nivel_de_servicio(self.demora, self.saturacion, self.sin_semaforos)
 
 
 @dataclass
@@ -106,20 +111,24 @@ def calcular(inter: Interseccion, normativa: Normativa | None = None) -> Resulta
     amar = np.array([
         0 if g.peatonal or not g.semaforo else amarillo(inter.accesos[g.acceso], par) for g in grupos
     ], dtype=float)
-    datos = Datos(grupos, conflictos, tz, carga, verde_min, amar, par, geo.anillo is not None)
+    datos = Datos(grupos, conflictos, tz, carga, verde_min, amar, par, geo.anillo is not None,
+                  geo.anillo is not None and inter.glorieta.senda_bici)
 
     largos = {(a, i): min(c.largo or acc.largo, acc.largo) for a, acc in inter.accesos.items()
               for i, c in enumerate(acc.carriles)} if inter.complejo else None
 
+    con_semaforos = not (geo.anillo and all(map(inter.sin_semaforo, geo.accesos)))
+
     def evaluado(plan: Plan) -> PlanEvaluado:
         desempeno = evaluar(plan, carriles, par)
-        fallas = verificar(datos, plan)
+        fallas = verificar(datos, plan) if plan.fases else []
         return PlanEvaluado(
             plan, desempeno, fallas,
             diagnosticar_plan(plan, datos, desempeno, norma, fallas, largos),
         )
 
-    planes = alternativas(datos, lambda p: demora_media(evaluar(p, carriles, par)))
+    planes = (alternativas(datos, lambda p: demora_media(evaluar(p, carriles, par)))
+              if con_semaforos else [Plan([], 0.0, {})])
     resultado = Resultado(
         inter, geo, grupos, puntos, conflictos, lista, tz, carriles, datos,
         diagnosticar_geometria(geo, puntos, norma), [evaluado(p) for p in planes],

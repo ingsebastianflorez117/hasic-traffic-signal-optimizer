@@ -48,19 +48,27 @@ const camposDePosicion = r =>
   num('Posición longitudinal', r('station_m'), -100, 500, 2, 'm', 'Del borde del cruce, donde empieza el acceso, al centro') +
   num('Desplazamiento lateral', r('lateral_m'), -50, 50, 2, 'm', 'Desde el eje; positivo hacia la entrada');
 
-const MODO_SEMAFORO = {per_access: 'Por acceso', per_lane: 'Por carril', partial: 'Parcial'};
+const MODO_SEMAFORO = {per_access: 'Por acceso', per_lane: 'Por carril', partial: 'Parcial', yield: 'Sin semáforos'};
+const CLASE_GLORIETA = {conventional: 'Convencional', mini: 'Miniglorieta'};
+const TRATO_BICI = {mixed: 'En el tráfico', segregated: 'Senda aparte'};
+const MODELO_CAPACIDAD = {hcm2010: 'HCM 2010', hcm6: 'HCM 6'};
 const TIPO_CRUCE = {orthogonal: 'Cruce', roundabout: 'Glorieta'};
 
 const FICHAS = {
   anillo() {
     const r = (...x) => [...CRUCE, 'roundabout', ...x], g = cruce().roundabout;
-    return num('Radio de la isla central', r('central_island_radius_m'), 3, 100, 2, 'm') +
+    return listaOp('Clase', 'clase-glorieta', ['dato_glorieta', 'kind'], CLASE_GLORIETA, g.kind) +
+      num('Radio de la isla central', r('central_island_radius_m'), 3, 100, 2, 'm', 'INVIAS: diámetro de 25 m o más, es decir, radio de 12,5 m') +
       listaOp('Carriles del anillo', 'carriles-anillo', ['carriles_anillo'], {1: '1', 2: '2', 3: '3'}, String(g.ring_lanes.length)) +
       g.ring_lanes.map((c, i) => num(`Ancho del carril ${i + 1}`, r('ring_lanes', i, 'width_m'), 2.5, 8, 2, 'm', i ? '' : 'El 1 es el más cercano a la isla')).join('') +
       listaOp('Semáforos', 'modo-semaforos', ['modo_semaforos'], MODO_SEMAFORO, g.signal_mode) +
       (g.signal_mode === 'partial' ? `<div class="giros">${est.accesos.map(([a, n]) =>
         `<label><input type="checkbox" id="sem-${a}" data-semaforo="${a}"${g.signalized_accesses.includes(a) ? ' checked' : ''}>${esc(n)}</label>`).join('')}</div>` +
-        parrafo('Los accesos sin marcar ceden el paso al anillo (señal SR-02).') : '');
+        parrafo('Los accesos sin marcar ceden el paso al anillo (señal SR-02).') : '') +
+      (['partial', 'yield'].includes(g.signal_mode) ? listaOp('Capacidad al ceder el paso', 'modelo-capacidad', ['dato_glorieta', 'capacity_model'], MODELO_CAPACIDAD, g.capacity_model) +
+        parrafo('Aceptación de brechas: HCM 2010 es el modelo del NCHRP 672.') : '') +
+      listaOp('Bicicletas', 'trato-bici', ['dato_glorieta', 'bike_treatment'], TRATO_BICI, g.bike_treatment) +
+      (g.bike_treatment === 'segregated' ? parrafo('La senda rodea el anillo por fuera. La usan las bicicletas que entran por un carril bici.') : '');
   },
   acceso(a) {
     const r = rutaAcceso, x = accesoActual(), hay = s => x.lanes.some(c => c.direction === s);
@@ -76,9 +84,10 @@ const FICHAS = {
         est.accesos.length > 1 ? accion('Eliminar acceso', 'quitar_acceso', a) : ''}</div>` +
       num('Velocidad', r('speed_kmh'), 5, 120, 0, 'km/h') +
       num('Pendiente', r('grade_pct'), -15, 15, 1, '%', 'Positiva si el vehículo sube al llegar') +
-      num('Radio de esquina', r('corner_radius_m'), 0, 40, 1, 'm', 'Esquina a la derecha de quien entra') +
+      (cruce().roundabout ? num('Radio de entrada', r('entry_radius_m'), 1, 150, 1, 'm', 'INVIAS: 30 m o más') + num('Radio de salida', r('exit_radius_m'), 1, 150, 1, 'm', 'INVIAS: 40 m o más')
+        : num('Radio de esquina', r('corner_radius_m'), 0, 40, 1, 'm', 'Esquina a la derecha de quien entra')) +
       (hay('in') ? `<div class="fila chica">${irA('Ver línea de parada', 'linea', a)}${est.cabezas[a].length ? irA('Ver semáforos', 'semaforos', a)
-        : cruce().roundabout?.signal_mode === 'partial' && !cruce().roundabout.signalized_accesses.includes(a) ? accion('+ Semáforo', 'poner_semaforo', a) : ''}</div>` : '');
+        : ['partial', 'yield'].includes(cruce().roundabout?.signal_mode) && !cruce().roundabout.signalized_accesses.includes(a) ? accion('+ Semáforo', 'poner_semaforo', a) : ''}</div>` : '');
   },
   carril(a, s, i) {
     const x = accesoActual(), k = x.lanes.findIndex(c => c.direction === s && c.index === i);
@@ -177,6 +186,7 @@ function leerEditor(ruta) {
   if (ruta[2] === 'parameters') return est.parametros[ruta[3]];
   const v = ruta.reduce((o, k) => o?.[k], est.inter), campo = ruta.at(-1);
   if (v === null && campo === 'length_m' && ruta.at(-3) === 'lanes') return cruce().accesses[ruta[3]].length_m;
+  if (v === null && /^(entry|exit)_radius_m$/.test(campo)) return est.radios[cruce().accesses[ruta[3]].id][campo === 'entry_radius_m' ? 0 : 1];
   if (v === null && campo === 'station_m') return est.estaciones[ruta[2] === 'islands' ? ruta[3] : cruce().accesses[ruta[3]].id];
   if (v === null && campo === 'median_width_m') return cruce().accesses[ruta[3]].splitter_island.width_m;
   return v;

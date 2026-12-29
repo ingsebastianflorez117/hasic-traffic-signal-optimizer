@@ -71,6 +71,7 @@ abre, pero necesita más accesos para calcular.
 | `speed_kmh` | 50 | Velocidad |
 | `grade_pct` | 0 | Pendiente, positiva si el vehículo sube al llegar |
 | `corner_radius_m` | 6 | Radio de la esquina a la derecha de quien entra |
+| `entry_radius_m`, `exit_radius_m` | `null` | Solo en una glorieta: radio del bordillo de la entrada y de la salida |
 | `lanes` | | Carriles, ver abajo |
 | `crosswalk` | | `enabled` (true), `width_m` (2, el mínimo del Manual), `length_m` (`null`: se mide en el dibujo), `offset_m` (2), `pedestrians_per_hour` (0), `signal_faces` (2) |
 | `splitter_island` | | Separador central, ver abajo |
@@ -142,7 +143,10 @@ carril propio, circula por los carriles mixtos y el diagnóstico lo informa.
   "central_island_radius_m": 15,
   "ring_lanes": [{"index": 0, "width_m": 4}, {"index": 1, "width_m": 4}],
   "signal_mode": "per_access",
-  "signalized_accesses": []
+  "signalized_accesses": [],
+  "kind": "conventional",
+  "bike_treatment": "mixed",
+  "capacity_model": "hcm2010"
 }
 ```
 
@@ -150,11 +154,15 @@ carril propio, circula por los carriles mixtos y el diagnóstico lo informa.
 |---|---|---|
 | `central_island_radius_m` | 15 | Radio de la isla central, de 3 a 100 |
 | `ring_lanes` | dos de 4 m | De uno a tres carriles. El `index` 0 es el más cercano a la isla |
-| `signal_mode` | `"per_access"` | `per_access`: una señal por acceso. `per_lane`: una por carril. `partial`: solo los accesos de `signalized_accesses` |
+| `signal_mode` | `"per_access"` | `per_access`: una señal por acceso. `per_lane`: una por carril. `partial`: solo los accesos de `signalized_accesses`. `yield`: ninguno; todos ceden el paso |
 | `signalized_accesses` | `[]` | Solo en `partial`: accesos con semáforo. Los demás ceden el paso |
+| `kind` | `"conventional"` | `mini` es una miniglorieta: lo que no cumple el INVIAS pasa a advertencia y se revisan las medidas de la UPTC |
+| `bike_treatment` | `"mixed"` | `mixed`: las bicicletas circulan por el anillo. `segregated`: las de un carril bici lo rodean por una senda exterior |
+| `capacity_model` | `"hcm2010"` | Capacidad de las entradas que ceden: `hcm2010` (el del NCHRP 672) o `hcm6` |
 
-Los accesos, carriles, volúmenes y códigos de movimiento son los mismos de un cruce. En `corner_radius_m` va el
-radio de la entrada y de la salida vecinas; si no cabe, se reduce al mayor posible. `station_m` y `offset_m` se
+Los accesos, carriles, volúmenes y códigos de movimiento son los mismos de un cruce. Cada acceso tiene
+`entry_radius_m` y `exit_radius_m`; si son `null`, valen el `corner_radius_m` de la esquina. Los que no caben se
+reducen en la misma proporción, y el diagnóstico revisa el radio que quedó. `station_m` y `offset_m` se
 miden desde el borde exterior del anillo. Un archivo cuyos accesos no caben alrededor del anillo se rechaza.
 Caso completo: [`glorieta_semaforizada.json`](../data/v2/glorieta_semaforizada.json).
 
