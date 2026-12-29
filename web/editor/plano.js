@@ -25,6 +25,8 @@ async function menuEditor(e, lista, boton) {
     lista.push('<hr>');
     for (const n of [1, 2, 3]) boton(`Anillo de ${n} ${n > 1 ? 'carriles' : 'carril'}`, ['carriles_anillo', n], cruce().roundabout.ring_lanes.length === n);
     lista.push('<hr>');
+    for (const [t, n] of Object.entries(TRATO_BICI)) boton(`Bicicletas: ${n.toLowerCase()}`, ['dato_glorieta', 'bike_treatment', t], cruce().roundabout.bike_treatment === t);
+    lista.push('<hr>');
     islasAqui();
     return;
   }

@@ -223,12 +223,13 @@ Notas de interpretación:
 - Se generan 60 intersecciones al azar y se comprueba cada plan segundo a segundo, con código
   independiente del que lo creó.
 - `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`,
-  `aceptacion_1a1.js`, `aceptacion_1a2.js`, `aceptacion_1b.js` y `aceptacion_1b1.js` hacen en el navegador las pruebas de aceptación
-  [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md), [1A.2](prueba_aceptacion_1a2.md), [1B](prueba_aceptacion_1b.md) y
-  [1B.1](prueba_aceptacion_1b1.md). La última corre también en Windows, con Edge y sin red, en cada cambio del repositorio.
+  `aceptacion_1a1.js`, `aceptacion_1a2.js`, `aceptacion_1b.js`, `aceptacion_1b1.js` y `aceptacion_1c.js` hacen en el navegador las pruebas de aceptación
+  [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md), [1A.2](prueba_aceptacion_1a2.md), [1B](prueba_aceptacion_1b.md),
+  [1B.1](prueba_aceptacion_1b1.md) y [1C](prueba_aceptacion_1c.md). Las dos últimas corren también en Windows, con Edge y sin red, en cada cambio del repositorio.
 
 ## 12. Límites
 
+- Las glorietas tienen sus propias reglas, fuentes y límites en [Reglas de los conflictos](reglas_conflictos_v2.md#10-glorieta).
 - Hasta cuatro accesos en la intersección sencilla y 8 en la compleja (6 si no se cambia el máximo), con
   30° o más entre vecinos.
 - En la intersección sencilla las bicicletas se cuentan dentro del flujo vehicular y se verifica su

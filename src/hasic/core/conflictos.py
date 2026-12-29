@@ -108,7 +108,9 @@ def puntos_de_conflicto(geo: Geometria) -> list[PuntoConflicto]:
         for tb in tray[i + 1 :]:
             # Dentro de un acceso solo se comparan usuarios distintos, que tienen señal propia: por
             # ejemplo, la izquierda mixta que cruza el carril BRT central.
-            if ta.arco:
+            if ta.senda or tb.senda:
+                puntos += _con_la_senda(ta, tb)
+            elif ta.arco:
                 puntos += _en_el_anillo(ta, tb)
             elif ta.acceso != tb.acceso or ta.tipo != tb.tipo:
                 puntos += _entre_vehiculos(ta, tb, geo.inter.complejo)
@@ -176,6 +178,26 @@ def _en_el_anillo(ta: Trayectoria, tb: Trayectoria) -> list[PuntoConflicto]:
         if not misma_salida and 1e-6 < sale < y.arco.giro - 1e-6:
             puntos.append(("divergencia", x, x.arco.s_fin, y, y.arco.distancia(sale)))
     return [_punto(tipo, ta, tb, *((sx, sy) if x is ta else (sy, sx))) for tipo, x, sx, y, sy in puntos]
+
+
+def _con_la_senda(ta: Trayectoria, tb: Trayectoria) -> list[PuntoConflicto]:
+    """Donde la bicicleta que rodea la glorieta por su senda cruza las entradas y salidas de otros ramales.
+
+    Las bicicletas van todas en el mismo sentido por la senda y no se cuentan entre ellas.
+    """
+    if ta.senda and tb.senda:
+        return []
+    if (ta.salida, ta.carril_salida) == (tb.salida, tb.carril_salida):
+        return _entre_vehiculos(ta, tb, True)  # sale por un carril mixto
+    return [_punto("cruce", ta, tb, sa, sb) for sa, sb in _intersecciones(ta, tb)]
+
+
+def cruza_con_la_cebra(p: PuntoConflicto) -> bool:
+    """Bicicleta de la senda en otro ramal: espera allí, como el peatón, y no depende de su semáforo."""
+    ta, tb = p.tray_a, p.tray_b
+    if tb:
+        return ta.senda or tb.senda
+    return ta.senda and p.b != codigo_peatonal(ta.acceso)
 
 
 def lugares(puntos: list[PuntoConflicto], tipo: str, radio: float = 1.5) -> int:
@@ -341,6 +363,8 @@ def clasificar(geo: Geometria, p: PuntoConflicto) -> int:
         return COMPATIBLE
     if any(map(geo.inter.sin_semaforo, (ta.acceso, tb.acceso if tb else CODIGOS_PEATONALES[p.b]))):
         return PERMITIDO  # señal SR-02: cede el paso a quien circula por el anillo y al peatón
+    if cruza_con_la_cebra(p):
+        return PERMITIDO
     if ta.arco and p.tipo == "peatonal":
         # Del anillo siempre se sale girando a la derecha. RILSA pide fase propia si sale por dos carriles.
         cede = (par.giro_con_peatones and not par.fase_peatonal_exclusiva

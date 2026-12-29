@@ -140,7 +140,7 @@ function pintarResumen() {
   const dato = (n, v, mal) => `<div><dt>${n}</dt><dd${mal ? ' class="mal"' : ''}>${esc(v)}</dd></div>`;
   $('resumen').innerHTML = `<select id="plan" class="plan" aria-label="Plan">${res.planes.map((x, i) =>
     `<option value="${i}"${i === plan ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select><dl>` +
-    MODOS[modo].resumen(res).map(x => dato(...x)).join('') + dato('Ciclo', `${p.ciclo} s`) + dato('Fases', p.fases) + dato('Saturación', p.saturacion, p.saturacion > 1) +
+    MODOS[modo].resumen(res).map(x => dato(...x)).join('') + (p.sin_semaforos ? dato('Control', 'Ceda el paso') : dato('Ciclo', `${p.ciclo} s`) + dato('Fases', p.fases)) + dato('Saturación', p.saturacion, p.saturacion > 1) +
     dato('Demora', `${p.demora} s/veh`) + dato('Nivel', p.nivel, p.malo) +
     `<div><dt>Incumplimientos</dt><dd${p.incumple ? ' class="mal"' : ''}><button id="b-incumple" title="Ver el detalle en Diagnóstico">${p.incumple}</button></dd></div></dl>` +
     (MODOS[modo].comparar ? `<p class="suave" id="cambio" title="${esc(cambio)}">${esc(cambio) || '&nbsp;'}</p>` : '') +
@@ -700,6 +700,7 @@ async function reemplazar(metodo, mensaje, ...args) {
 $('b-nueva').onclick = () => reemplazar('nueva', 'Intersección nueva.');
 $('b-glorieta').onclick = () => reemplazar('nueva', 'Glorieta nueva.', 'glorieta');
 $('b-glorieta-basica').onclick = () => reemplazar('nueva', 'Glorieta básica nueva.', 'glorieta_basica');
+$('b-miniglorieta').onclick = () => reemplazar('nueva', 'Miniglorieta nueva.', 'miniglorieta');
 document.querySelectorAll('[data-ejemplo]').forEach(b => {
   b.onclick = () => abrirTexto(ejemplos[b.dataset.ejemplo], 'Ejemplo abierto.');
 });

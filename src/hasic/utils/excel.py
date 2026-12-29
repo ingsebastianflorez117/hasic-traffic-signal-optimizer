@@ -32,28 +32,36 @@ def exportar_excel(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None
     _hoja(libro, "Conflictos", tablas.matriz_conflictos(res), indice="Grupo",
           nota=tablas.nota_matriz(res))
     if res.inter.complejo:
-        _hoja(libro, "Semáforos", tablas.semaforos(res))
+        if not (postes := tablas.semaforos(res)).empty:
+            _hoja(libro, "Semáforos", postes)
         _hoja(libro, "Conflictos X, M y D", tablas.puntos_conflicto(res), nota=tablas.nota_puntos(res))
         _hoja(libro, "Resumen X, M y D", tablas.resumen_puntos(res), nota=tablas.nota_puntos(res))
         _hoja(libro, "X, M y D entre grupos", tablas.puntos_entre_grupos(res), indice="Grupo")
         if res.geo.anillo:
             _hoja(libro, "Movimientos rotacionales", tablas.movimientos_rotacionales(res))
+            _hoja(libro, "Entrecruzamiento", tablas.entrecruzamiento(res), nota=tablas.NOTA_SECCIONES)
         _hoja(libro, "Conflictos por usuario", tablas.conflictos_por_usuario(res))
         _hoja(libro, "Vehículo y peatón", tablas.puntos_conflicto(res, ("peatonal", "proximidad")))
-    _hoja(libro, "Entretiempos", tablas.matriz_entretiempos(res), indice="Despeja \\ Entra",
-          nota="Segundos entre el fin del verde de la fila y el inicio del verde de la columna.")
-    _hoja(libro, "Cálculo entretiempos", tablas.detalle_entretiempos(res, todos=True))
+    con_semaforos = not (ev and ev.sin_semaforos)
+    if con_semaforos:
+        _hoja(libro, "Entretiempos", tablas.matriz_entretiempos(res), indice="Despeja \\ Entra",
+              nota="Segundos entre el fin del verde de la fila y el inicio del verde de la columna.")
+        _hoja(libro, "Cálculo entretiempos", tablas.detalle_entretiempos(res, todos=True))
     nota_bici = tablas.NOTA_BICI if res.inter.complejo else None
     _hoja(libro, "Carriles", tablas.carriles(res), nota=nota_bici)
     if ev:
-        _hoja(libro, "Planeamiento", tablas.planeamiento(res, ev),
-              nota=f"Ciclo total: {ev.plan.ciclo:.0f} s")
-        _hoja(libro, "Grupos", tablas.grupos(res, ev))
+        if con_semaforos:
+            _hoja(libro, "Planeamiento", tablas.planeamiento(res, ev),
+                  nota=f"Ciclo total: {ev.plan.ciclo:.0f} s")
+            _hoja(libro, "Grupos", tablas.grupos(res, ev))
         _hoja(libro, "Desempeño", tablas.desempeno(res, ev), nota=nota_bici)
         if res.inter.complejo:
             _hoja(libro, "Desglose de la demora", tablas.desglose_demora(res, ev),
-                  nota=f"{tablas.explicar_nivel(res, ev)} {tablas.NOTA_DEMORA}")
-            _hoja(libro, "Demora por fase", tablas.demora_por_fase(res, ev))
+                  nota=f"{tablas.explicar_nivel(res, ev)} {tablas.nota_demora(res)}")
+            if not (ceden := tablas.entradas_cediendo(res, ev)).empty:
+                _hoja(libro, "Entradas que ceden", ceden, nota=tablas.nota_demora(res))
+            if con_semaforos:
+                _hoja(libro, "Demora por fase", tablas.demora_por_fase(res, ev))
             _hoja(libro, "Demora por movimiento", tablas.demora_por_movimiento(res, ev))
     _hoja(libro, "Alternativas", tablas.alternativas(res))
     _hoja(libro, "Diagnóstico", tablas.hallazgos(res.geometria + (ev.hallazgos if ev else [])))
@@ -61,7 +69,7 @@ def exportar_excel(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None
     figuras = libro.create_sheet("Figuras")
     fila = 1
     lista = [graficos.figura_planta(res.geo, res.puntos)]
-    if ev:
+    if ev and con_semaforos:
         lista += [graficos.figura_fases(res, ev), graficos.figura_tiempos(res, ev)]
     for fig in lista:
         memoria = io.BytesIO()
@@ -78,7 +86,13 @@ def _resumen(hoja, res: Resultado, ev) -> None:
         ("Intersección", i.nombre), ("Ciudad", i.ciudad), ("Analista", i.analista),
         ("Fecha", i.fecha), ("Periodo", i.periodo), ("Notas", i.notas),
     ]
-    if ev:
+    if ev and ev.sin_semaforos:
+        filas += [
+            ("Control", "Sin semáforos: todas las entradas ceden el paso"),
+            ("Saturación crítica", round(ev.saturacion, 2)),
+            ("Demora media (s/veh)", round(ev.demora, 1)), ("Nivel de servicio", ev.nivel),
+        ]
+    elif ev:
         filas += [
             ("Ciclo (s)", ev.plan.ciclo), ("Número de fases", len(ev.plan.fases)),
             ("Factor de carga Y", round(ev.plan.carga_total, 3)),

@@ -28,6 +28,7 @@ class Datos:
     amarillo: np.ndarray  # 0 en peatones
     par: Parametros
     glorieta: bool = False
+    senda: bool = False  # las bicicletas rodean la glorieta por su propia senda
 
 
 @dataclass

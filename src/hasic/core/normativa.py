@@ -31,7 +31,7 @@ from .codificacion import (
     orden_giro,
 )
 from .conflictos import PERMITIDO
-from .demanda import asignar_demanda
+from .demanda import asignar_demanda, secciones_del_anillo
 from .entretiempos import (
     cubre_cebra,
     despeje_peatonal,
@@ -177,11 +177,12 @@ def diagnosticar_geometria(geo: Geometria, puntos, norma: Normativa) -> list[Hal
                 f"{acc.distancia_detencion:.2f} m; mínimo {v('distancia_detencion_cebra'):.2f} m.",
                 "distancia_detencion_cebra",
             )
-        revisar(
-            cebra.caras_peatonales >= v("caras_peatonales"), lugar, "Semáforo peatonal",
-            f"Caras peatonales: {cebra.caras_peatonales}; se espera una en cada extremo.",
-            "caras_peatonales",
-        )
+        if not geo.inter.sin_semaforo(a):
+            revisar(
+                cebra.caras_peatonales >= v("caras_peatonales"), lugar, "Semáforo peatonal",
+                f"Caras peatonales: {cebra.caras_peatonales}; se espera una en cada extremo.",
+                "caras_peatonales",
+            )
         if cebra.refugio:
             revisar(
                 acc.separador >= v("refugio_ancho"), lugar, "Refugio peatonal",
@@ -215,7 +216,8 @@ def diagnosticar_geometria(geo: Geometria, puntos, norma: Normativa) -> list[Hal
         if geo.anillo:
             h += _glorieta(geo, puntos, norma)
         h += _tipos_de_carril(geo, norma) + _demanda_sin_carril(geo) + _islas(geo, norma)
-    h += _parametros(inter.parametros, norma)
+    if not all(map(inter.sin_semaforo, geo.accesos)):  # sin semáforos no hay entretiempos
+        h += _parametros(inter.parametros, norma)
     return h
 
 
@@ -259,16 +261,27 @@ def _nucleo(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo]:
 
 
 def _glorieta(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo]:
-    """Cebras, carriles y entradas sin semáforo de una glorieta."""
-    h, inter, lejos = [], geo.inter, norma.valor("cebra_glorieta")
+    """Medidas, cebras, carriles, bicicletas y entradas sin semáforo de una glorieta."""
+    h, inter = _medidas_glorieta(geo, norma), geo.inter
+    mini = inter.glorieta.clase == "mini"
+    clave = "cebra_miniglorieta" if mini else "cebra_glorieta"
+    lejos = norma.valor(clave)
     for a, acc in inter.accesos.items():
         lugar, g = f"Acceso {NOMBRE_ACCESO[a]}", geo.accesos[a]
         if g.cebra_ini is not None:
-            d = g.cebra_ini - g.esquina
-            h.append(Hallazgo(
-                CUMPLE if d >= lejos - 0.01 else ADVERTENCIA, lugar, "Cebra en la glorieta",
-                f"A {d:.1f} m del anillo; se recomiendan {lejos:.0f} m o más, para que el peatón no cruce "
-                "donde los vehículos entran y salen.", norma.cita("cebra_glorieta")))
+            d, largo = g.cebra_ini - g.esquina, norma.valor("vehiculo_en_cola")
+            corta = d < lejos - 0.01
+            caben = int(d / largo + 1e-9)
+            detalle = (f"A {d:.1f} m del anillo; el Manual recomienda {lejos:.0f} m o más"
+                       f"{' en una miniglorieta' if mini else ''}, para que el peatón no cruce donde los "
+                       "vehículos entran y salen.")
+            if corta and acc.lista_salidas():
+                detalle += (f" Riesgo de bloqueo: entre el anillo y la cebra {'cabe' if caben == 1 else 'caben'} "
+                            f"{caben} {'vehículo' if caben == 1 else 'vehículos'} por carril de salida, de "
+                            f"{largo:.0f} m cada uno. Si se detienen más ante el peatón o el semáforo, la cola llega "
+                            "al anillo y lo bloquea (criterio HASIC; el Manual no lo menciona).")
+            h.append(Hallazgo(ADVERTENCIA if corta else CUMPLE, lugar, "Cebra en la glorieta", detalle,
+                              norma.cita(clave)))
         entran = sum(c.tipo != BICI for c in acc.carriles)
         if entran > len(geo.anillo.radios):
             h.append(Hallazgo(
@@ -288,8 +301,149 @@ def _glorieta(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo]:
             h.append(Hallazgo(
                 ADVERTENCIA, lugar, "Entrada sin semáforo",
                 "Cede el paso a quien circula por el anillo y al peatón. Requiere la señal SR-02 y su "
-                "demarcación. Su capacidad se estima con el HCM y no depende del ciclo.",
-                norma.cita("ceda_glorieta")))
+                "demarcación. Su capacidad se estima por brechas y no depende del ciclo; no se le descuenta "
+                "el efecto de los peatones."
+                + (" La ecuación se calibró hasta con dos carriles de entrada y dos en el anillo; aquí se usa "
+                   "la de dos." if max(entran, len(geo.anillo.radios)) > 2 else ""),
+                f"{norma.cita('ceda_glorieta')}; {norma.cita('capacidad_glorieta')}"))
+    return h + _bicicletas_en_glorieta(geo, norma)
+
+
+def _medidas_glorieta(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
+    """Tabla 6.5 del INVIAS (2008) y capacidad de los tramos de entrecruzamiento.
+
+    La tabla es para glorietas convencionales. En una miniglorieta lo que no la cumple es una advertencia.
+    """
+    h, inter, anillo, v = [], geo.inter, geo.anillo, norma.valor
+    mini = inter.glorieta.clase == "mini"
+
+    def revisar(ok, lugar, tema, medida, falla, clave, nota=""):
+        """`medida` describe el valor y `falla` el límite que no cumple."""
+        if not ok:
+            medida += f" {falla}"
+        if not ok and mini:
+            nota += " Es una miniglorieta: se admite, y debe justificarse en el diseño."
+        h.append(Hallazgo(CUMPLE if ok else ADVERTENCIA if mini else INCUMPLE, lugar, tema,
+                          f"{medida}.{nota}", norma.cita(clave)))
+
+    def minimo(valor, lugar, tema, medida, clave, nota=""):
+        limite, ok = v(clave), valor >= v(clave) - 0.005
+        revisar(ok, lugar, tema, medida + (f" ≥ mínimo INVIAS ({limite:g} m)" if ok else ""),
+                f"< mínimo INVIAS ({limite:g} m)", clave, nota)
+
+    isla = 2 * inter.glorieta.radio_isla
+    minimo(isla, "Glorieta", "Isleta central",
+           f"Diámetro de la isleta central ({isla:.1f} m, radio {isla / 2:.1f} m)", "isleta_diametro")
+    minimo(2 * anillo.exterior, "Glorieta", "Círculo inscrito",
+           f"Diámetro del círculo inscrito ({2 * anillo.exterior:.1f} m)", "inscrito_diametro")
+    for a, acc in inter.accesos.items():
+        g = geo.accesos[a]
+        for lado, nombre, hay in ((0, "entrada", acc.carriles), (1, "salida", acc.lista_salidas())):
+            if not hay:
+                continue
+            radio, pedido = g.curvas[lado][2], anillo.radio_pedido(a, lado)
+            nota = (f" Se pidieron {pedido:.1f} m y no caben entre los dos accesos: amplíe la isla central o "
+                    "reduzca carriles." if radio < pedido - 0.005 else "")
+            minimo(radio, f"Acceso {NOMBRE_ACCESO[a]}", f"Radio de {nombre}",
+                   f"Radio de {nombre} ({radio:.1f} m)", f"radio_{nombre}", nota)
+    secciones = secciones_del_anillo(geo)
+    ancho, limite = sum(c.ancho for c in inter.glorieta.carriles), v("entrecruzamiento_ancho")
+    revisar(ancho <= limite + 0.005, "Glorieta", "Ancho de entrecruzamiento",
+            f"Ancho del anillo W ({ancho:.1f} m)", f"> máximo INVIAS ({limite:g} m)", "entrecruzamiento_ancho")
+    bajo, alto = v("relacion_wl_min"), v("relacion_wl_max")
+    for s in secciones:
+        lugar = f"Anillo, de {NOMBRE_ACCESO[s.acceso]} a {NOMBRE_ACCESO[s.siguiente]}"
+        wl = s.relacion
+        revisar(bajo - 0.005 <= wl <= alto + 0.005, lugar, "Relación W/L",
+                f"W/L = {s.ancho:.1f}/{s.largo:.1f} = {wl:.2f}",
+                f"fuera del rango INVIAS ({bajo:.2f} a {alto:.2f})", "relacion_wl_min")
+        if s.demanda:
+            ok, uso = s.demanda <= s.capacidad, v("entrecruzamiento_diseno")
+            detalle = (f"Demanda ({s.demanda:.0f} veh/h) {'≤' if ok else '>'} capacidad Qp ({s.capacidad:.0f} veh/h), "
+                       f"con e = {s.entrada:.1f} m.")
+            holgada = s.demanda <= uso * s.capacidad
+            if ok and not holgada:
+                detalle += f" Pasa del {100 * uso:.0f} % de la capacidad que se recomienda para diseño."
+            if not ok and inter.glorieta.modo != "yield":
+                detalle += " Los semáforos separan estos flujos; la fórmula es para glorietas sin ellos."
+            h.append(Hallazgo(
+                CUMPLE if holgada else ADVERTENCIA if ok else INCUMPLE if inter.glorieta.modo == "yield" and not mini else ADVERTENCIA,
+                lugar, "Capacidad de entrecruzamiento", detalle, norma.cita(
+                    "entrecruzamiento_diseno" if ok and not holgada else "entrecruzamiento_capacidad")))
+    return h + (_miniglorieta(geo, norma) if mini else [])
+
+
+def _miniglorieta(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
+    """Medidas de la guía de la UPTC (2021). Son recomendaciones: lo que no las cumple es una advertencia."""
+    h, inter, v = [], geo.inter, norma.valor
+
+    def rango(valor, bajo, alto, lugar, tema, medida, clave, nota=""):
+        ok = bajo - 0.005 <= valor <= alto + 0.005
+        h.append(Hallazgo(CUMPLE if ok else ADVERTENCIA, lugar, tema,
+                          f"{medida}; la UPTC recomienda entre {bajo:g} y {alto:g} m.{nota}", norma.cita(clave)))
+
+    inscrito = 2 * geo.anillo.exterior
+    nota = (f" Con menos de {v('mini_inscrito_c3'):g} m un camión C3 no hace bien sus giros."
+            if inscrito < v("mini_inscrito_c3") else "")
+    rango(inscrito, v("mini_inscrito_min"), v("mini_inscrito_max"), "Miniglorieta", "Círculo inscrito de miniglorieta",
+          f"Diámetro del círculo inscrito ({inscrito:.1f} m)", "mini_inscrito_min", nota)
+    for i, c in enumerate(inter.glorieta.carriles, 1):
+        rango(c.ancho, v("mini_carril_min"), v("mini_carril_max"), "Miniglorieta", "Carril del anillo",
+              f"Ancho del carril {i} del anillo ({c.ancho:.2f} m)", "mini_carril_min")
+    if len(inter.glorieta.carriles) > 1:
+        h.append(Hallazgo(ADVERTENCIA, "Miniglorieta", "Carriles del anillo",
+                          f"El anillo tiene {len(inter.glorieta.carriles)} carriles; una miniglorieta tiene uno.",
+                          norma.cita("mini_acceso_min")))
+    if len(inter.accesos) > v("mini_ramales"):
+        h.append(Hallazgo(ADVERTENCIA, "Miniglorieta", "Número de ramales",
+                          f"Tiene {len(inter.accesos)} ramales; no se justifican más de {v('mini_ramales'):.0f}.",
+                          norma.cita("mini_ramales")))
+    for a, acc in inter.accesos.items():
+        lugar = f"Acceso {NOMBRE_ACCESO[a]}"
+        for sentido, carriles in (("entrada", acc.carriles), ("salida", acc.lista_salidas())):
+            for c in (c for c in carriles if c.tipo == MIXTO):
+                rango(c.ancho, v("mini_acceso_min"), v("mini_acceso_max"), lugar, f"Ancho de {sentido}",
+                      f"Ancho del carril de {sentido} ({c.ancho:.2f} m)", "mini_acceso_min")
+        if acc.velocidad > v("mini_velocidad"):
+            h.append(Hallazgo(ADVERTENCIA, lugar, "Velocidad de llegada",
+                              f"{acc.velocidad:.0f} km/h; las miniglorietas son para vías de {v('mini_velocidad'):.0f} "
+                              "km/h o menos.", norma.cita("mini_velocidad")))
+    return h
+
+
+def _bicicletas_en_glorieta(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
+    """Tratamiento ciclista elegido, si hay bicicletas o carriles bici."""
+    inter, h, v = geo.inter, [], norma.valor
+    demandas = asignar_demanda(inter)
+    con_carril = [a for a, acc in inter.accesos.items() if any(c.tipo == BICI for c in acc.carriles)]
+    bicis = sum(d.volumen.bicicletas for d in demandas)
+    if not bicis and not con_carril and not inter.glorieta.senda_bici:
+        return h
+    if inter.glorieta.senda_bici:
+        h.append(Hallazgo(
+            ADVERTENCIA, "Glorieta", "Senda ciclista segregada",
+            "La bicicleta rodea el anillo por fuera y cruza los otros ramales junto a la cebra, donde espera "
+            "como el peatón. No suma al flujo circulante. Demarque esos cruces aparte de la cebra y, si hay "
+            "más de un carril por sentido, protéjalos.", norma.cita("senda_glorieta")))
+        if mezcladas := [a for a, acc in inter.accesos.items() if acc.carriles and a not in con_carril]:
+            h.append(Hallazgo(
+                ADVERTENCIA, "Glorieta", "Accesos sin carril bici",
+                f"Las bicicletas de {', '.join(NOMBRE_ACCESO[a] for a in mezcladas)} entran por los carriles "
+                "mixtos y circulan por el anillo. Agregue un carril bici para que usen la senda.",
+                norma.cita("senda_glorieta")))
+        return h
+    dia = sum(d.volumen.total - d.volumen.bicicletas for d in demandas) / v("bici_mezclada_hora")
+    motivos = []
+    if len(geo.anillo.radios) > 1:
+        motivos.append(f"el anillo tiene {len(geo.anillo.radios)} carriles")
+    if dia > v("bici_mezclada_volumen"):
+        motivos.append(f"entran unos {dia:.0f} veh/día, más de {v('bici_mezclada_volumen'):.0f}, si la hora "
+                       "pico es el 10 % del día")
+    h.append(Hallazgo(
+        ADVERTENCIA if motivos else CUMPLE, "Glorieta", "Bicicletas mezcladas con el tráfico",
+        "Circulan por el anillo y cada una cuenta como 0,5 automóviles (INVIAS 2008, tabla 6.9). "
+        + (f"No se recomienda: {' y '.join(motivos)}. Prefiera la senda segregada." if motivos else
+           "Se admite en glorietas de un carril y poco volumen."), norma.cita("bici_mezclada_volumen")))
     return h
 
 
@@ -325,7 +479,7 @@ def _tipos_de_carril(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
                     ADVERTENCIA, lugar, "Continuidad del carril exclusivo",
                     f"Su carril {NOMBRE_TIPO[tipo]} de salida no recibe ningún movimiento {NOMBRE_TIPO[tipo]}.",
                     norma.cita("continuidad_carril")))
-        if any(c.tipo == BICI for c in acc.carriles):
+        if any(c.tipo == BICI for c in acc.carriles) and not inter.sin_semaforo(a):
             h.append(Hallazgo(
                 ADVERTENCIA, lugar, "Semáforo para ciclistas",
                 "El carril bici tiene grupo semafórico propio. Requiere semáforo para ciclistas de "
@@ -380,8 +534,9 @@ def _islas(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
             ))
         pisan = dict.fromkeys(
             t.codigo for t in geo.trayectorias
-            if (t.acceso, "entrada", t.carril) not in pisados
-            and (t.salida, "salida", t.carril_salida) not in pisados and _pisa(t, isla.vertices))
+            if not (t.senda and isla.acceso)  # la senda cruza cada ramal, y el separador se corta allí
+            and (t.acceso, "entrada", t.carril) not in pisados
+            and (t.salida, "salida", t.carril_salida) not in pisados and _pisa(t, isla.vertices, _ancho_junto_a(geo, t, isla)))
         if pisan:
             h.append(Hallazgo(
                 INCUMPLE, lugar, "Isla en la trayectoria",
@@ -446,7 +601,14 @@ def _carriles_invadidos(geo: Geometria, isla) -> dict[tuple[str, str, int], floa
     return invadidos
 
 
-def _pisa(t, vertices) -> bool:
+def _ancho_junto_a(geo: Geometria, t, isla) -> float:
+    """Junto a la isla central el vehículo ya va por un carril del anillo, no por el ancho del de entrada."""
+    if geo.anillo and t.arco and not isla.acceso and isla.nombre == "Isla central":
+        return min(t.ancho, geo.inter.glorieta.carriles[t.arco.carril].ancho)
+    return t.ancho
+
+
+def _pisa(t, vertices, ancho) -> bool:
     """La franja de medio carril a cada lado de la línea media toca el polígono."""
     s = np.arange(0, t.s[-1], 0.25)
     p, v = t.en(s), np.array(vertices, dtype=float)
@@ -454,7 +616,7 @@ def _pisa(t, vertices) -> bool:
     d = p[:, None] - q[None]
     largo = np.maximum((w**2).sum(1), 1e-12)
     k = np.clip((d * w).sum(-1) / largo, 0, 1)
-    if np.linalg.norm(d - k[..., None] * w, axis=-1).min() < t.ancho / 2 - 0.05:
+    if np.linalg.norm(d - k[..., None] * w, axis=-1).min() < ancho / 2 - 0.05:
         return True
     # Punto dentro del polígono, por conteo de cortes con una horizontal.
     y0, y1 = q[:, 1], q[:, 1] + w[:, 1]
@@ -536,6 +698,8 @@ def _izquierdas(plan, datos, norma: Normativa) -> list[Hallazgo]:
                 a, b = b, a
             if not (a.semaforo and b.semaforo):
                 continue
+            if datos.glorieta and BICI in (a.tipo, b.tipo) and datos.senda:
+                continue  # cruza los otros ramales con la cebra; ya está en el diagnóstico de la glorieta
             if datos.glorieta and b.peatonal:
                 h.append(Hallazgo(
                     ADVERTENCIA, f"Fase {k}", "Salida del anillo junto con peatones",
@@ -572,10 +736,8 @@ def _izquierdas(plan, datos, norma: Normativa) -> list[Hallazgo]:
     return h
 
 
-def diagnosticar_plan(
-    plan, datos, resultados, norma: Normativa, fallas, largos=None
-) -> list[Hallazgo]:
-    """`largos` es la longitud de cada carril de entrada, si se conoce, para compararla con la cola."""
+def _tiempos(plan, datos, norma: Normativa, fallas) -> list[Hallazgo]:
+    """Ciclo, amarillos y seguridad de un plan semafórico."""
     h, v = [], norma.valor
     c = plan.ciclo
     detalle = f"{c:.0f} s; se recomienda entre {v('ciclo_min'):.0f} y {v('ciclo_max'):.0f} s."
@@ -607,13 +769,29 @@ def diagnosticar_plan(
             "Todos los pares en conflicto respetan su entretiempo y los verdes mínimos.",
             norma.cita("tiempo_seguridad"),
         ))
+    return h
+
+
+def diagnosticar_plan(
+    plan, datos, resultados, norma: Normativa, fallas, largos=None
+) -> list[Hallazgo]:
+    """`largos` es la longitud de cada carril de entrada, si se conoce, para compararla con la cola."""
+    h = []
+    if plan.fases:
+        h += _tiempos(plan, datos, norma, fallas)
+    else:
+        h.append(Hallazgo(
+            CUMPLE, "Glorieta", "Control sin semáforos",
+            "Todas las entradas ceden el paso: no hay ciclo, fases ni entretiempos. La capacidad, la demora y el "
+            "nivel salen de la aceptación de brechas.", norma.cita("capacidad_glorieta")))
     for r in resultados:
         if r.carril.flujo and r.saturacion > datos.par.saturacion_objetivo:
             h.append(Hallazgo(
                 INCUMPLE if r.saturacion > 1 else ADVERTENCIA,
                 f"Carril {r.carril.acceso}{r.carril.indice + 1}", "Capacidad",
                 f"Grado de saturación {r.saturacion:.2f}; "
-                f"objetivo {datos.par.saturacion_objetivo:.2f}.", norma.cita("saturacion"),
+                f"objetivo {datos.par.saturacion_objetivo:.2f}.",
+                norma.cita("capacidad_glorieta" if r.carril.cede else "saturacion"),
             ))
         largo = largos and largos[r.carril.acceso, r.carril.indice]
         if largo and r.cola > largo:

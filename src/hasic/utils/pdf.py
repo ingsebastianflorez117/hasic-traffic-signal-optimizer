@@ -53,7 +53,10 @@ def exportar_pdf(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
         " &nbsp;·&nbsp; ".join(f"<b>{k}:</b> {escape(v)}" for k, v in datos if v), _TXT))
     if i.notas:
         e.append(Paragraph(escape(i.notas), _TXT))
-    if ev:
+    if ev and ev.sin_semaforos:
+        e.append(Paragraph(
+            "Glorieta sin semáforos: todas las entradas ceden el paso. " + escape(tablas.explicar_nivel(res, ev)), _TXT))
+    elif ev:
         e.append(Paragraph(
             f"El plan tiene {len(ev.plan.fases)} fases y un ciclo de {ev.plan.ciclo:.0f} s. "
             f"El carril más cargado llega a una saturación de {ev.saturacion:.2f} y la demora "
@@ -63,16 +66,20 @@ def exportar_pdf(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
             "No se encontró un plan que cumpla todos los mínimos con los datos ingresados.", _TXT))
     e += [Spacer(1, 6), _figura(graficos.figura_planta(res.geo, res.puntos), 14.2 * cm),
           PageBreak()]
-    if ev:
+    if ev and not ev.sin_semaforos:
         e += _seccion("Diagrama de fases", _figura(graficos.figura_fases(res, ev), ancho, 15 * cm))
         e += _seccion("Diagrama de tiempos", _figura(graficos.figura_tiempos(res, ev), ancho, 13 * cm))
         e += _seccion("Planeamiento por fase", _tabla(tablas.planeamiento(res, ev), ancho, {1: 3}))
         e += _seccion("Tiempos por grupo semafórico", _tabla(tablas.grupos(res, ev), ancho, {1: 3}))
+    if ev:
         e += _seccion("Capacidad y nivel de servicio", _tabla(tablas.desempeno(res, ev), ancho))
         if res.inter.complejo:
             e += _seccion("Desglose de la demora por carril", Paragraph(tablas.explicar_nivel(res, ev), _TXT),
-                          _tabla(tablas.desglose_demora(res, ev), ancho, {1: 1.6}), Paragraph(tablas.NOTA_DEMORA, _TXT))
-            e += _seccion("Demora por fase", _tabla(tablas.demora_por_fase(res, ev), ancho / 2))
+                          _tabla(tablas.desglose_demora(res, ev), ancho, {1: 1.6}), Paragraph(tablas.nota_demora(res), _TXT))
+            if not (ceden := tablas.entradas_cediendo(res, ev)).empty:
+                e += _seccion("Entradas que ceden el paso: aceptación de brechas", _tabla(ceden, ancho))
+            if not ev.sin_semaforos:
+                e += _seccion("Demora por fase", _tabla(tablas.demora_por_fase(res, ev), ancho / 2))
             e += _seccion("Demora por movimiento", _tabla(tablas.demora_por_movimiento(res, ev), ancho / 1.6))
     e += _seccion("Alternativas evaluadas", _tabla(tablas.alternativas(res), ancho, {9: 6}))
     e += _seccion(
@@ -81,25 +88,28 @@ def exportar_pdf(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
         _tabla(tablas.matriz_conflictos(res).reset_index(names="Grupo"), ancho),
     )
     if res.inter.complejo:
-        e += [Paragraph("Semáforos y líneas de parada", _T2), _tabla(tablas.semaforos(res), ancho, {3: 2, 6: 1.6}),
-              Spacer(1, 8)]
+        if not (postes := tablas.semaforos(res)).empty:
+            e += [Paragraph("Semáforos y líneas de parada", _T2), _tabla(postes, ancho, {3: 2, 6: 1.6}), Spacer(1, 8)]
         e += _seccion("Conflictos por tipo de usuario",
                       _tabla(tablas.conflictos_por_usuario(res), ancho))
         e += _seccion("Puntos X, M y D entre grupos",
                       _tabla(tablas.puntos_entre_grupos(res).reset_index(names="Grupo"), ancho))
         if res.geo.anillo:
+            e += _seccion("Tramos de entrecruzamiento", Paragraph(tablas.NOTA_SECCIONES, _TXT),
+                          _tabla(tablas.entrecruzamiento(res), ancho))
             e += _seccion("Movimientos rotacionales y equivalentes RILSA",
                           _tabla(tablas.movimientos_rotacionales(res), ancho, {0: 1.4}))
         e += _seccion("Resumen de puntos de conflicto", _tabla(tablas.resumen_puntos(res), ancho / 2))
         e += [Paragraph("Puntos de conflicto X, M y D", _T2), Paragraph(tablas.nota_puntos(res), _TXT),
             _tabla(tablas.puntos_conflicto(res), ancho, {10: 1.6}), Spacer(1, 8)]
-    e += _seccion(
-        "Matriz de entretiempos (s)",
-        Paragraph("La fila despeja y la columna entra.", _TXT),
-        _tabla(tablas.matriz_entretiempos(res).reset_index(names="Grupo"), ancho),
-    )
-    e += [Paragraph("Cálculo del entretiempo que rige en cada par", _T2),
-          _tabla(tablas.detalle_entretiempos(res), ancho, {2: 1.7})]
+    if not (ev and ev.sin_semaforos):
+        e += _seccion(
+            "Matriz de entretiempos (s)",
+            Paragraph("La fila despeja y la columna entra.", _TXT),
+            _tabla(tablas.matriz_entretiempos(res).reset_index(names="Grupo"), ancho),
+        )
+        e += [Paragraph("Cálculo del entretiempo que rige en cada par", _T2),
+              _tabla(tablas.detalle_entretiempos(res), ancho, {2: 1.7})]
     e += [Paragraph("Volúmenes vehiculares", _T2), _tabla(tablas.volumenes(res), ancho)]
     if not (peat := tablas.peatones(res)).empty:
         e += _seccion("Cruces peatonales", _tabla(peat, ancho))

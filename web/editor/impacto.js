@@ -58,8 +58,9 @@ $('avisos').addEventListener('click', async e => {
 function compararResultados(antes, ahora) {
   const p = antes?.planes?.[0], q = ahora.planes?.[0];
   if (!p || !q) return '';
+  const ciclo = x => x.sin_semaforos ? 'sin semáforos' : x.ciclo;
   const pares = [['Demanda BRT', antes.brt, ahora.brt], ['X', antes.cruces, ahora.cruces], ['M', antes.convergencias, ahora.convergencias],
-    ['D', antes.divergencias, ahora.divergencias], ['ciclo', p.ciclo, q.ciclo], ['fases', p.fases, q.fases], ['saturación', p.saturacion, q.saturacion],
+    ['D', antes.divergencias, ahora.divergencias], ['ciclo', ciclo(p), ciclo(q)], ['fases', p.fases, q.fases], ['saturación', p.saturacion, q.saturacion],
     ['demora', p.demora, q.demora], ['nivel', p.nivel, q.nivel], ['incumplimientos', p.incumple, q.incumple]];
   const distintos = pares.filter(([, a, b]) => a !== b).map(([n, a, b]) => `${n} ${a} → ${b}`);
   return `Último cambio, alternativa recomendada: ${distintos.join(', ') || 'recalculado, sin diferencias en el resumen'}.`;

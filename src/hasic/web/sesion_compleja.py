@@ -132,6 +132,7 @@ class SesionCompleja(Sesion):
                            for s in ("in", "out")} for a in inter.accesos},
             "compartidos": {f"{a}-{i}": aviso_compartidos({(a, i): m})
                             for (a, i), m in carriles_compartidos(geo, NORMA).items()},
+            "radios": {a: [round(c[2], 1) for c in g.curvas] for a, g in geo.accesos.items()},
             "parametros": asdict(inter.parametros), "pasos": [self.paso_angulo, self.paso],
             "formas": escena.formas, "controles": escena.controles, "radio": escena.radio,
             "deshacer": self._pos > 0, "rehacer": self._pos < len(self._historia) - 1,
@@ -189,8 +190,9 @@ class SesionCompleja(Sesion):
         return self._confirmar()
 
     def nueva(self, tipo: str = "") -> str:
-        """Cruce nuevo o, según `tipo`, "glorieta" o "glorieta_basica"."""
-        self.doc = (esquema.documento_glorieta(tipo == "glorieta_basica") if tipo.startswith("glorieta")
+        """Cruce nuevo o, según `tipo`, "glorieta", "glorieta_basica" o "miniglorieta"."""
+        self.doc = (esquema.documento_miniglorieta() if tipo == "miniglorieta"
+                    else esquema.documento_glorieta(tipo == "glorieta_basica") if tipo.startswith("glorieta")
                     else esquema.documento_nuevo())
         self._reiniciar_seleccion()
         return self._confirmar()
@@ -620,6 +622,9 @@ class SesionCompleja(Sesion):
             elif cebra["offset_m"] == usual:
                 cebra["offset_m"] = 2
             sep["station_m"] = None  # el borde del cruce queda en otro sitio
+            x |= esquema.RADIOS_USUALES if tipo == esquema.GLORIETA else dict.fromkeys(esquema.RADIOS_USUALES)
+        if tipo == esquema.GLORIETA:
+            self._cruce["roundabout"] = json.loads(_json(esquema.ANILLO_USUAL))
         self.sel = ["anillo"] if tipo == esquema.GLORIETA else ["acceso", self.acceso]
 
     def _op_carriles_anillo(self, n):
@@ -628,6 +633,12 @@ class SesionCompleja(Sesion):
         del carriles[n:]
         while len(carriles) < n:
             carriles.append({**carriles[-1], "index": len(carriles)})
+
+    def _op_dato_glorieta(self, campo, valor):
+        """Clase de glorieta, tratamiento ciclista o modelo de capacidad."""
+        if campo not in ("kind", "bike_treatment", "capacity_model"):
+            raise ErrorDeDatos(f"No existe el dato {campo}.")
+        self._cruce["roundabout"][campo] = valor
 
     def _op_modo_semaforos(self, modo):
         dato = self._cruce["roundabout"]
@@ -639,17 +650,17 @@ class SesionCompleja(Sesion):
         lista = self._cruce["roundabout"]["signalized_accesses"]
         if a not in lista:
             lista.append(a)
-        elif len(lista) == 1:
-            raise ErrorDeDatos("Al menos un acceso debe tener semáforo.")
         else:
             lista.remove(a)
+            if not lista:
+                self._cruce["roundabout"]["signal_mode"] = "yield"
 
     def _op_quitar_semaforo(self, a):
         """Deja la entrada cediendo el paso. Solo en una glorieta: un cruce se calcula con todos sus semáforos."""
         dato = self._cruce.get("roundabout")
         if dato is None:
             raise ErrorDeDatos("En un cruce todos los accesos llevan semáforo. Se pueden quitar en una glorieta.")
-        if dato["signal_mode"] != "partial":
+        if dato["signal_mode"] in ("per_access", "per_lane"):
             dato |= {"signal_mode": "partial", "signalized_accesses": [x["id"] for x in self._cruce["accesses"]]}
         if a in dato["signalized_accesses"]:
             self._op_semaforo_acceso(a)
@@ -657,6 +668,8 @@ class SesionCompleja(Sesion):
 
     def _op_poner_semaforo(self, a):
         dato = self._cruce["roundabout"]
+        if dato["signal_mode"] == "yield":
+            dato["signal_mode"] = "partial"
         if a not in dato["signalized_accesses"]:
             dato["signalized_accesses"].append(a)
         self.acceso, self.sel = a, ["semaforos", a]
@@ -920,10 +933,13 @@ class SesionCompleja(Sesion):
                 "demanda": _tabla(t.volumenes(res)),
                 "aviso": aviso_compartidos(carriles_compartidos(res.geo, NORMA)),
                 "brt": sum(v.total for acc in res.inter.accesos.values() for v in acc.volumenes_brt.values()),
-                "semaforos": _tabla(t.semaforos(res)), "nota_demora": t.NOTA_DEMORA,
+                "semaforos": _tabla(t.semaforos(res)), "nota_demora": t.nota_demora(res),
+                "entrecruzamiento": _tabla(t.entrecruzamiento(res)) if res.geo.anillo else None,
+                "nota_secciones": t.NOTA_SECCIONES,
             }
             for p, (_, ev) in zip(datos["planes"], self._planes()):
                 p |= {"desglose": _tabla(t.desglose_demora(res, ev)), "por_fase": _tabla(t.demora_por_fase(res, ev)),
+                      "ceden": _tabla(t.entradas_cediendo(res, ev)) if any(c.cede for c in res.carriles) else None,
                       "por_movimiento": _tabla(t.demora_por_movimiento(res, ev)),
                       "explicacion": t.explicar_nivel(res, ev), "malo": p["malo"] or ev.nivel == "F"}
         return _json(datos)

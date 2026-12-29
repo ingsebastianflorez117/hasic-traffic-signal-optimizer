@@ -34,7 +34,7 @@ LARGO_TRAMO = 45.0  # largo dibujado de cada acceso, desde la línea de detenci�
 SOLO_COMPLEJO = {
     "interseccion": ("complejo", "glorieta"),
     "acceso": ("salidas", "volumenes_brt", "volumenes_bici", "largo", "separador_dibujado",
-               "avance_semaforo", "laterales_semaforo"),
+               "avance_semaforo", "laterales_semaforo", "radio_entrada", "radio_salida"),
     "carril": ("tipo", "largo"),
     "isla": ("vertices", "clase", "nombre", "acceso", "estacion", "lateral", "radio"),
     "parametros": ("longitud_brt", "eq_brt", "saturacion_bici", "v_entrada_bicicleta",
@@ -75,14 +75,21 @@ class Carril:
 
 @dataclass
 class Glorieta:
-    """Anillo alrededor de una isla central, con semáforos en las entradas."""
+    """Anillo alrededor de una isla central, con semáforos en las entradas o sin ellos."""
 
     radio_isla: float = 15.0
     carriles: list[Carril] = field(default_factory=lambda: [Carril(4.0, []), Carril(4.0, [])])
     # "per_access": una señal por acceso; "per_lane": una por carril; "partial": solo los accesos de
-    # `semaforizados`, y los demás ceden el paso al anillo.
+    # `semaforizados`, y los demás ceden el paso al anillo; "yield": ninguno tiene semáforo.
     modo: str = "per_access"
     semaforizados: list[str] = field(default_factory=list)
+    clase: str = "conventional"  # o "mini", que admite radios menores que los del INVIAS
+    bicicletas: str = "mixed"  # por el anillo, con el tráfico; "segregated": por una senda exterior
+    capacidad: str = "hcm2010"  # entradas que ceden: "hcm2010" (el del NCHRP 672) o "hcm6"
+
+    @property
+    def senda_bici(self) -> bool:
+        return self.bicicletas == "segregated"
 
 
 @dataclass
@@ -120,6 +127,9 @@ class Acceso:
     avance_semaforo: float = 0.0  # m de la línea de detención a los semáforos, hacia el cruce
     # Distancia de cada cabeza al eje del acceso; None o lista corta: la ubicación usual
     laterales_semaforo: list[float | None] = field(default_factory=list)
+    # Solo en una glorieta: bordillos de la entrada y la salida. None: el radio de esquina
+    radio_entrada: float | None = None
+    radio_salida: float | None = None
 
     def giros_habilitados(self, tipo: str | None = None) -> set[str]:
         return {g for c in self.carriles if tipo in (None, c.tipo) for g in c.giros}
@@ -246,9 +256,9 @@ class Interseccion:
     glorieta: Glorieta | None = None
 
     def sin_semaforo(self, a: str) -> bool:
-        """Accesos de una glorieta parcialmente semaforizada que solo ceden el paso."""
+        """Accesos de una glorieta que solo ceden el paso."""
         g = self.glorieta
-        return g is not None and g.modo == "partial" and a not in g.semaforizados
+        return g is not None and (g.modo == "yield" or g.modo == "partial" and a not in g.semaforizados)
 
     def movimientos(self) -> list[tuple[str, str]]:
         """Pares (acceso, giro) que tienen al menos un carril."""
@@ -308,7 +318,8 @@ class Interseccion:
                 errores.append("Hay dos accesos separados por menos de 30 grados.")
         if self.accesos and not self.movimientos():
             errores.append("Ningún carril de entrada tiene movimientos.")
-        if self.accesos and all(self.sin_semaforo(a) for a, x in self.accesos.items() if x.carriles):
+        parcial = self.glorieta is not None and self.glorieta.modo == "partial"
+        if parcial and all(self.sin_semaforo(a) for a, x in self.accesos.items() if x.carriles):
             errores.append("En una glorieta parcialmente semaforizada, al menos un acceso debe tener semáforo.")
         if errores:
             raise ErrorDeDatos("\n".join(errores))

@@ -17,6 +17,43 @@ from .modelo import ErrorDeDatos
 
 HOLGURA = 1.0  # grados que quedan entre una entrada y la salida siguiente
 PASO = 3.0  # grados entre dos vértices del arco dibujado
+CEBRA_MAS_CERCANA = 1.0  # m del anillo a la cebra
+ANCHO_SENDA = 2.0  # m de la senda ciclista exterior
+# Capacidad de una entrada que cede el paso, por carril: c = A·e^(-B·vc), en ADE/h. La clave es
+# (carriles de entrada, carriles del anillo, "derecha" o "izquierda"), con dos carriles como máximo.
+COEFICIENTES = {
+    "hcm2010": {  # NCHRP 672 y HCM 2010
+        (1, 1, "derecha"): (1130, 0.00100), (2, 1, "derecha"): (1130, 0.00100),
+        (2, 1, "izquierda"): (1130, 0.00100), (1, 2, "derecha"): (1130, 0.00070),
+        (2, 2, "derecha"): (1130, 0.00070), (2, 2, "izquierda"): (1130, 0.00075),
+    },
+    "hcm6": {
+        (1, 1, "derecha"): (1380, 0.00102), (2, 1, "derecha"): (1420, 0.00091),
+        (2, 1, "izquierda"): (1420, 0.00091), (1, 2, "derecha"): (1420, 0.00085),
+        (2, 2, "derecha"): (1420, 0.00085), (2, 2, "izquierda"): (1350, 0.00092),
+    },
+}
+
+
+@dataclass
+class Seccion:
+    """Tramo del anillo entre la entrada de un acceso y la salida del siguiente (INVIAS 2008, 6.3.1.3)."""
+
+    acceso: str
+    siguiente: str
+    ancho: float  # W
+    largo: float  # L, entre los separadores de los dos accesos, por el eje del anillo
+    entrada: float  # e = (e1 + e2) / 2
+    demanda: float  # vehículos mixtos por hora que pasan por el tramo
+
+    @property
+    def relacion(self) -> float:
+        return self.ancho / self.largo
+
+    @property
+    def capacidad(self) -> float:
+        """Qp = 160·W·(1 + e/W) / (1 + W/L), la fórmula de Wardrop, en vehículos mixtos por hora."""
+        return 160 * self.ancho * (1 + self.entrada / self.ancho) / (1 + self.relacion)
 
 
 @dataclass
@@ -71,7 +108,7 @@ class Anillo:
 
     # --- empalmes -------------------------------------------------------------------
     def ajustar(self) -> None:
-        """Radio de cada esquina: el pedido o el mayor que cabe entre los dos accesos."""
+        """Radio de cada bordillo: el pedido o el mayor que cabe entre los dos accesos."""
         geo = self.geo
         for g in geo.accesos.values():
             g.esquina = self.exterior
@@ -80,14 +117,14 @@ class Anillo:
         self.angulos: dict[tuple[str, int], float] = {}
         for a in geo.orden:
             b, theta = geo.siguiente(a), geo.angulo_a_siguiente(a)
-            radio = max(0.5, geo.inter.accesos[b].radio_esquina)
-            while self._apertura(b, 0, radio) + self._apertura(a, 1, radio) > theta - HOLGURA:
-                radio *= 0.9
-                if radio < 0.5:
+            entra, sale = self.radio_pedido(b, 0), self.radio_pedido(a, 1)
+            while self._apertura(b, 0, entra) + self._apertura(a, 1, sale) > theta - HOLGURA:
+                entra, sale = entra * 0.9, sale * 0.9
+                if min(entra, sale) < 0.5:
                     raise ErrorDeDatos(
                         f"Los accesos {a} y {b} no caben uno al lado del otro en el anillo. Amplíe el radio "
                         "de la isla central, separe los accesos o reduzca sus carriles.")
-            for c, lado in ((b, 0), (a, 1)):
+            for c, lado, radio in ((b, 0, entra), (a, 1, sale)):
                 t, angulo, puntos = _empalme(self._borde(c, lado), radio, self.exterior)
                 curvas[c][lado] = (self.exterior, t - self.exterior, radio)
                 self.bordillos[c, lado] = self._al_plano(c, lado, puntos)
@@ -95,6 +132,17 @@ class Anillo:
         for a, g in geo.accesos.items():
             g.curvas = tuple(curvas[a])
             g.tangente = g.anden = max(self.exterior, *(c[0] + c[1] for c in g.curvas))
+            acc = geo.inter.accesos[a]
+            if acc.radio_entrada is not None or acc.radio_salida is not None:
+                # Con los radios del INVIAS la curva es larga: la cebra puede quedar dentro de ella.
+                g.anden = min(g.anden, self.exterior + CEBRA_MAS_CERCANA)
+
+    def radio_pedido(self, a: str, lado: int) -> float:
+        """Radio de la entrada (0) o la salida (1) de un acceso, antes de comprobar si cabe."""
+        accesos = self.geo.inter.accesos
+        propio = accesos[a].radio_salida if lado else accesos[a].radio_entrada
+        esquina = accesos[self.geo.siguiente(a) if lado else a].radio_esquina
+        return max(0.5, esquina if propio is None else propio)
 
     def _borde(self, a: str, lado: int) -> float:
         g = self.geo.accesos[a]
@@ -153,10 +201,87 @@ class Anillo:
         vistos, total = set(), 0.0
         for t in self.geo.trayectorias:
             clave = t.acceso, t.giro, t.tipo
-            if t.acceso != a and clave not in vistos and t.arco.avance(frente) < t.arco.giro:
+            if t.arco and t.acceso != a and clave not in vistos and t.arco.avance(frente) < t.arco.giro:
                 vistos.add(clave)
                 total += flujos.get(clave, 0.0)
         return total
+
+    def secciones(self, flujos: dict[tuple[str, str, str], float]) -> list[Seccion]:
+        """Un tramo de entrecruzamiento por cada entrada, en sentido antihorario."""
+        geo, lista = self.geo, []
+        ancho = sum(c.ancho for c in self.dato.carriles)
+        medio = self.dato.radio_isla + ancho / 2
+        for b in geo.orden:
+            a = geo.siguiente(b)  # se circula en contra del orden de los rumbos: de `a` hacia `b`
+            aa, ab = geo.inter.accesos[a], geo.inter.accesos[b]
+            if not aa.carriles or not ab.lista_salidas():
+                continue
+            largo = math.radians(geo.angulo_a_siguiente(b)) * medio - (aa.separador + ab.separador) / 2
+            e1 = sum(c.ancho for c in aa.carriles if not (self.dato.senda_bici and c.tipo == BICI))
+            entran = {(t.acceso, t.giro, t.tipo) for t in geo.trayectorias if t.arco and t.acceso == a}
+            demanda = self.circulante(a, flujos) + sum(flujos.get(k, 0.0) for k in entran)
+            lista.append(Seccion(a, b, ancho, max(largo, 0.1), (e1 + ancho) / 2, demanda))
+        return lista
+
+    # --- senda ciclista ---------------------------------------------------------------
+    def _cruce_de_senda(self, a: str) -> float:
+        """Distancia del centro a la que la senda cruza un acceso: junto a la cebra, del lado del anillo."""
+        g = self.geo.accesos[a]
+        lejos = g.detencion if g.cebra_ini is None else g.cebra_ini
+        return max(self.exterior + ANCHO_SENDA / 2, lejos - ANCHO_SENDA / 2 - 0.5)
+
+    def _lados(self, a: str) -> tuple[np.ndarray, np.ndarray]:
+        """Extremos del cruce de la senda en un acceso: el del lado de la salida y el de la entrada."""
+        g, t = self.geo.accesos[a], self._cruce_de_senda(a)
+        fuera = ANCHO_SENDA / 2 + 0.5
+        entra, sale = (ensanche(t, *c) for c in g.curvas)
+        return g.punto(t, g.borde_salida - sale - fuera), g.punto(t, g.borde_entrada + entra + fuera)
+
+    def _entre_accesos(self, a: str, b: str) -> list[np.ndarray]:
+        """Senda desde el lado de la entrada de `a` hasta el lado de la salida de `b`, en sentido antihorario."""
+        p, q = self._lados(a)[1], self._lados(b)[0]
+        x0, x1 = (math.atan2(v[1], v[0]) for v in (p, q))
+        giro = (x1 - x0) % (2 * math.pi)
+        k = np.linspace(0, 1, max(2, math.ceil(math.degrees(giro) / PASO)) + 1)
+        radio = np.hypot(*p) + (np.hypot(*q) - np.hypot(*p)) * k
+        return list(radio[:, None] * np.stack([np.cos(x0 + giro * k), np.sin(x0 + giro * k)], -1))
+
+    def por_la_senda(self, a: str, d: float, b: str, fin: float) -> list[np.ndarray]:
+        """Recorrido de una bicicleta, por fuera del anillo, desde el desvío `d` de `a` hasta el `fin` de `b`."""
+        ga, gb = self.geo.accesos[a], self.geo.accesos[b]
+        orden = [*reversed(self.geo.orden)]
+        puntos, c = [ga.punto(self._cruce_de_senda(a), d)], a
+        while True:
+            siguiente = orden[(orden.index(c) + 1) % len(orden)]
+            puntos += self._entre_accesos(c, siguiente)
+            c = siguiente
+            if c == b:
+                return [*puntos, gb.punto(self._cruce_de_senda(b), fin)]
+
+    def senda(self) -> list[np.ndarray]:
+        """Franjas de la senda ciclista: una por cada lado del anillo y una por cada cruce."""
+        if not self.dato.senda_bici:
+            return []
+        lineas = []
+        for a in self.geo.accesos:
+            b = next(x for x in self.geo.orden if self.geo.siguiente(x) == a)
+            lineas += [np.array(self._entre_accesos(a, b)), np.array(self._lados(a))]
+        return [_franja(x, ANCHO_SENDA) for x in lineas]
+
+
+def _franja(linea: np.ndarray, ancho: float) -> np.ndarray:
+    d = np.gradient(linea, axis=0)
+    n = np.stack([-d[:, 1], d[:, 0]], -1) / np.hypot(*d.T)[:, None] * ancho / 2
+    return np.concatenate([linea + n, (linea - n)[::-1]])
+
+
+def ensanche(t: float, esquina: float, tangente: float, radio: float) -> float:
+    """Cuánto se abre el bordillo a la distancia t por efecto de la curva de la esquina."""
+    falta = esquina + tangente - t
+    if falta <= 0 or radio <= 0:
+        return 0.0
+    falta = min(falta, radio)
+    return radio - math.sqrt(radio**2 - falta**2)
 
 
 def _empalme(d: float, radio: float, rho: float):
@@ -175,10 +300,15 @@ def _empalme(d: float, radio: float, rho: float):
     return t, math.degrees(angulo), puntos
 
 
-def capacidad_cediendo(circulante: float) -> float:
-    """Capacidad por carril de una entrada sin semáforo, en ADE/h: HCM, ecuación 22-1.
+def coeficientes(modelo: str, entran: int, anillo: int, derecha: bool) -> tuple[float, float]:
+    """A y B de c = A·e^(-B·vc) para un carril de entrada.
 
-    La ecuación es para una entrada y un anillo de un carril. Aquí se usa también con más carriles, con
-    todo el flujo que circula, y queda del lado seguro.
+    El HCM llega hasta dos carriles de entrada y dos en el anillo. Con más se usan los de dos.
     """
-    return 1380 * math.exp(-0.00102 * circulante)
+    entran, anillo = min(max(entran, 1), 2), min(anillo, 2)
+    return COEFICIENTES[modelo][entran, anillo, "derecha" if derecha or entran == 1 else "izquierda"]
+
+
+def capacidad_cediendo(circulante: float, a: float, b: float) -> float:
+    """Capacidad de un carril de entrada sin semáforo, en ADE/h, por aceptación de brechas."""
+    return a * math.exp(-b * circulante)

@@ -143,8 +143,10 @@ def test_semaforizacion_parcial(sesion):
     assert {c.acceso: c.saturacion for c in resultado(doc).carriles}["O"] < capacidad
     for a in "NSE"[:2]:
         sesion.operar("semaforo_acceso", a)
-    with pytest.raises(ErrorDeDatos, match="Al menos un acceso"):
-        sesion.operar("semaforo_acceso", "E")
+    sesion.operar("semaforo_acceso", "E")  # sin el último, toda la glorieta cede el paso
+    assert anillo(sesion.doc)["signal_mode"] == "yield"
+    sesion.operar("poner_semaforo", "E")
+    assert anillo(sesion.doc)["signal_mode"] == "partial"
 
 
 @pytest.mark.parametrize("semilla", range(12))

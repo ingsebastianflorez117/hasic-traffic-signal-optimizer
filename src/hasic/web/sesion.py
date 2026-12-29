@@ -200,6 +200,7 @@ class Sesion:
 
         planes = [{
             "nombre": nombre, "ciclo": round(ev.plan.ciclo), "fases": len(ev.plan.fases),
+            "sin_semaforos": ev.sin_semaforos,
             "saturacion": f"{ev.saturacion:.2f}", "demora": f"{ev.demora:.0f}", "nivel": ev.nivel,
             "incumple": sum(h.estado == "No cumple" for h in res.geometria + ev.hallazgos),
             "malo": bool(ev.fallas or ev.saturacion > 1),
@@ -217,7 +218,11 @@ class Sesion:
         })
 
     def _planes(self):
+        from ..utils.tablas import NOMBRE_SIN_SEMAFOROS
+
         res = self.resultado
+        if res.optimo and res.optimo.sin_semaforos:
+            return [(NOMBRE_SIN_SEMAFOROS, res.optimo)]
         lista = [(f"Alternativa {i}" + (" (recomendado)" if i == 1 else ""), ev)
                  for i, ev in enumerate(res.planes, 1)]
         return lista + ([("Plan existente", res.existente)] if res.existente else [])
