@@ -7,4 +7,5 @@
 - [Prueba de aceptación de la Fase 1A](prueba_aceptacion_1a.md)
 - [Prueba de aceptación de la Fase 1A.1](prueba_aceptacion_1a1.md)
 - [Prueba de aceptación de la Fase 1A.2](prueba_aceptacion_1a2.md)
+- [Prueba de aceptación de la Fase 1B: glorieta y divergencias](prueba_aceptacion_1b.md)
 - [Caso de estudio](caso_estudio.md)

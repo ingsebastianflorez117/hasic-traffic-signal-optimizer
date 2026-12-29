@@ -8,6 +8,7 @@
 | `core/esquema.py` | JSON 2.0 del editor geométrico ([esquema](esquema_json_v2.md)) y su conversión al modelo |
 | `core/codificacion.py` | Códigos de movimientos |
 | `core/geometria.py` | Carriles, cebras y trayectorias |
+| `core/glorieta.py` | Anillo, empalmes y capacidad de las entradas sin semáforo |
 | `core/conflictos.py` | Puntos de conflicto, grupos y matriz |
 | `core/entretiempos.py` | Amarillo y tiempos intermedios |
 | `core/demanda.py` | Automóviles equivalentes, saturación y reparto por carril |
@@ -216,8 +217,8 @@ Notas de interpretación:
 - Se generan 60 intersecciones al azar y se comprueba cada plan segundo a segundo, con código
   independiente del que lo creó.
 - `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`,
-  `aceptacion_1a1.js` y `aceptacion_1a2.js` hacen en el navegador las pruebas de aceptación
-  [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md) y [1A.2](prueba_aceptacion_1a2.md).
+  `aceptacion_1a1.js`, `aceptacion_1a2.js` y `aceptacion_1b.js` hacen en el navegador las pruebas de aceptación
+  [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md), [1A.2](prueba_aceptacion_1a2.md) y [1B](prueba_aceptacion_1b.md).
 
 ## 12. Límites
 

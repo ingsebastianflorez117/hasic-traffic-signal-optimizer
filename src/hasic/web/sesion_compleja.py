@@ -52,6 +52,7 @@ _DESTINO_JSON = {  # controlador del dibujo -> campo del JSON que escribe
     "retranqueo": ("crosswalk", "offset_m"), "cebra": ("crosswalk", "width_m"),
     "detencion": ("stop_line", "offset_m"),
 }
+ANILLO = 990  # índice del controlador de la isla central
 SEPARADOR = 900  # los controladores del separador usan 900 más la posición de su acceso
 NORMA = Normativa()
 _MEDIDAS_ISLA = ("largo_isla", "ancho_isla", "giro_isla")
@@ -176,8 +177,8 @@ class SesionCompleja(Sesion):
         self._reiniciar_seleccion()
         return self._confirmar()
 
-    def nueva(self) -> str:
-        self.doc = esquema.documento_nuevo()
+    def nueva(self, tipo: str = "") -> str:
+        self.doc = esquema.documento_glorieta() if tipo == "glorieta" else esquema.documento_nuevo()
         self._reiniciar_seleccion()
         return self._confirmar()
 
@@ -203,11 +204,11 @@ class SesionCompleja(Sesion):
 
     # --- selección ------------------------------------------------------------------------
     # Una selección es ["acceso", "N"], ["carril", "N", "in", 0], ["cebra", "N"],
-    # ["separador", "N"] o ["isla", 0].
+    # ["separador", "N"], ["isla", 0] o ["anillo"].
     def seleccionar(self, *sel) -> str:
         self.sel = list(sel)
         if sel[0] != "isla":
-            self.acceso = sel[1]
+            self.acceso = sel[1] if len(sel) > 1 else self.acceso
         return self.estado()
 
     def _revisar_seleccion(self) -> None:
@@ -221,6 +222,7 @@ class SesionCompleja(Sesion):
             "separador": lambda: resto[0] in ids,
             "carril": lambda: resto[0] in ids and resto[2] < len(self._carriles(*resto[:2])),
             "isla": lambda: resto[0] < len(self._cruce["islands"]),
+            "anillo": lambda: "roundabout" in self._cruce,
         }[que]()
         if not existe:
             self.sel = ["acceso", self.acceso]
@@ -238,12 +240,16 @@ class SesionCompleja(Sesion):
         for i in reversed(range(len(geo.islas))):
             if _dentro(p, geo.islas[i].vertices):
                 n = len(self._cruce["islands"])
+                if i >= n and not geo.islas[i].acceso:
+                    return _json(["anillo"])
                 return _json(["isla", i] if i < n else ["separador", geo.islas[i].acceso])
         for a, g in geo.accesos.items():
             t, d = float(p @ g.u), float(p @ g.r)
             if (g.cebra_ini is not None and g.cebra_ini - 0.2 <= t <= g.cebra_fin + 0.2
                     and g.lado_cebra[0] <= d <= g.lado_cebra[1]):
                 return _json(["cebra", a])
+        if geo.anillo and np.hypot(*p) <= geo.anillo.exterior:
+            return _json(["anillo"])
         donde = acceso_en(geo, p)
         if donde is None:
             return _json(None)
@@ -440,6 +446,42 @@ class SesionCompleja(Sesion):
     def _op_separador_usual(self, a):
         self._datos(a)["splitter_island"] |= {"station_m": None, "lateral_m": 0, "angle_deg": 0}
 
+    # --- glorieta ----------------------------------------------------------------------------
+    def _op_tipo_interseccion(self, tipo):
+        """Pasa de cruce a glorieta, o al revés, con los mismos accesos, carriles y volúmenes."""
+        self._cruce["type"] = tipo
+        for x in self._cruce["accesses"]:
+            cebra, sep = x["crosswalk"], x["splitter_island"]
+            usual = esquema.RETRANQUEO_GLORIETA
+            if tipo == esquema.GLORIETA:
+                cebra["offset_m"] = max(cebra["offset_m"], usual)
+            elif cebra["offset_m"] == usual:
+                cebra["offset_m"] = 2
+            sep["station_m"] = None  # el borde del cruce queda en otro sitio
+        self.sel = ["anillo"] if tipo == esquema.GLORIETA else ["acceso", self.acceso]
+
+    def _op_carriles_anillo(self, n):
+        carriles = self._cruce["roundabout"]["ring_lanes"]
+        n = min(3, max(1, int(n)))
+        del carriles[n:]
+        while len(carriles) < n:
+            carriles.append({**carriles[-1], "index": len(carriles)})
+
+    def _op_modo_semaforos(self, modo):
+        dato = self._cruce["roundabout"]
+        dato["signal_mode"] = modo
+        if modo == "partial" and not dato["signalized_accesses"]:
+            dato["signalized_accesses"] = [x["id"] for x in self._cruce["accesses"]]
+
+    def _op_semaforo_acceso(self, a):
+        lista = self._cruce["roundabout"]["signalized_accesses"]
+        if a not in lista:
+            lista.append(a)
+        elif len(lista) == 1:
+            raise ErrorDeDatos("Al menos un acceso debe tener semáforo.")
+        else:
+            lista.remove(a)
+
     def _op_cebra(self, a, existe):
         self._datos(a)["crosswalk"]["enabled"] = existe
         self.acceso, self.sel = a, ["cebra" if existe else "acceso", a]
@@ -537,9 +579,26 @@ class SesionCompleja(Sesion):
         p = np.array([x, -y])
         inter = self.inter
         geo = Geometria(inter)
+        if geo.anillo:
+            # Un arrastre no puede dejar accesos que no quepan alrededor del anillo.
+            antes = copy.deepcopy(self.doc)
+            try:
+                self._arrastrar(tipo, indice, p, inter, geo)
+                Geometria(self.inter)
+            except ErrorDeDatos:
+                self.doc = antes
+        else:
+            self._arrastrar(tipo, indice, p, inter, geo)
+        return self.estado()
+
+    def _arrastrar(self, tipo, indice, p, inter, geo) -> None:
+        if tipo == "radio_anillo":
+            self.sel = ["anillo"]
+            self._cruce["roundabout"]["central_island_radius_m"] = _medida(np.hypot(*p), self.paso, 3, 100)
+            return
         if tipo in ("isla", "vertice", *_MEDIDAS_ISLA):
             self._mover_isla(tipo, indice, p, geo)
-            return self.estado()
+            return
         a = self.acceso
         dato, g = self._datos(a), geo.accesos[a]
         t, d = float(p @ g.u), float(p @ g.r)
@@ -567,17 +626,18 @@ class SesionCompleja(Sesion):
             centro = sum(g.lado_cebra) / 2
             dato["crosswalk"]["length_m"] = _medida(2 * (d - centro), 0.1, 1, 120)
         else:
-            mover_control(inter, geo, a, Control(tipo, x, -y, indice), p)
+            mover_control(inter, geo, a, Control(tipo, *p, indice), p)
             acc = inter.accesos[a]
             parte, campo = _DESTINO_JSON[tipo]
             dato[parte][campo] = {"retranqueo": acc.cebra.retranqueo, "cebra": acc.cebra.ancho,
                                   "detencion": acc.distancia_detencion}[tipo]
-        return self.estado()
 
     def _pieza(self) -> int | None:
         """Índice de la isla o el separador elegido, como lo usan sus controladores."""
         if self.sel[0] == "isla":
             return self.sel[1]
+        if self.sel[0] == "anillo":
+            return ANILLO
         a = self.sel[1]
         if self.sel[0] == "separador" and esquema.tiene_separador(self._datos(a)):
             return SEPARADOR + TODOS_LOS_ACCESOS.index(a)
@@ -639,6 +699,10 @@ class SesionCompleja(Sesion):
             res = self.resultado
             datos |= {
                 "cruces": t.contar(res, "cruce"), "convergencias": t.contar(res, "convergencia"),
+                "divergencias": t.contar(res, "divergencia"), "nota_puntos": t.nota_puntos(res),
+                "resumen_puntos": _tabla(t.resumen_puntos(res)),
+                "entre_grupos": _tabla(t.puntos_entre_grupos(res), True),
+                "rotacionales": _tabla(t.movimientos_rotacionales(res)) if res.geo.anillo else None,
                 "nota_matriz": t.nota_matriz(res), "nota_bici": t.NOTA_BICI,
                 "puntos": _tabla(t.puntos_conflicto(res)),
                 "otros_puntos": _tabla(t.puntos_conflicto(res, ("peatonal", "proximidad"))),
@@ -659,16 +723,24 @@ class EscenaCompleja(Escena):
 
     def __init__(self, geo, elegido, ver_conflictos, sel, pieza, libres):
         que = sel[0]
-        super().__init__(geo, elegido if que != "isla" else "", ver_conflictos)
+        super().__init__(geo, elegido if que not in ("isla", "anillo") else "", ver_conflictos)
         g = geo.accesos[elegido]
         if que == "carril":
             d, w = (g.carriles if sel[2] == "in" else g.salidas)[sel[3]]
-            self._resaltar(gr.esquinas_rectangulo(g, g.detencion, g.lejos, d - w / 2, d + w / 2))
+            largo = geo.inter.accesos[elegido].carriles[sel[3]].largo if sel[2] == "in" else None
+            fin = min(g.lejos, g.detencion + (largo or g.largo))
+            self._resaltar(gr.esquinas_rectangulo(g, g.detencion, fin, d - w / 2, d + w / 2))
         elif que == "cebra" and g.cebra_ini is not None:
             ini, fin = gr.extremos_cebra(g, geo.inter.accesos[elegido].cebra)
             self._resaltar(gr.esquinas_rectangulo(g, g.cebra_ini, g.cebra_fin, ini, fin))
         self.controles = []
         for i, x in enumerate(geo.islas):
+            if i >= libres and not x.acceso:  # la isla central no se mueve; cambia de radio
+                if pieza == ANILLO:
+                    self._resaltar(x.vertices)
+                self._control("radio_anillo", (x.radio * 0.7071, x.radio * 0.7071),
+                              f"Radio de la isla central: {x.radio:.2f} m", ANILLO)
+                continue
             k = i if i < libres else SEPARADOR + TODOS_LOS_ACCESOS.index(x.acceso)
             if k == pieza:
                 self._resaltar(x.vertices)
@@ -679,7 +751,8 @@ class EscenaCompleja(Escena):
                 self._controles_de_isla(geo, x, k)
         if que in ("acceso", "carril", "cebra"):
             self._controles_de_acceso(geo, elegido)
-        self.radio = max(min(x.lejos + 6, x.detencion + 36) for x in geo.accesos.values())
+        self.radio = max([*(min(x.lejos + 6, x.detencion + 36) for x in geo.accesos.values()),
+                          *(float(np.abs(n.punto).max()) + 4 for n in geo.nacimientos)])
 
     def _resaltar(self, puntos) -> None:
         puntos = list(puntos)

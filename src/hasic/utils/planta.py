@@ -21,6 +21,7 @@ NOMBRE_ISLA = {"island": "Isla", "separator": "Separador", "refuge": "Refugio pe
 COLOR_PUNTO = {
     "cruce": "#cf4040",
     "convergencia": "#eb8a1c",
+    "divergencia": "#0f8b8d",
     "proximidad": "#8b5fc7",
     "peatonal": "#2a78d6",
 }
@@ -39,6 +40,16 @@ def carriles_exclusivos(g) -> list[tuple[np.ndarray, str]]:
                 zona = esquinas_rectangulo(g, g.detencion, g.lejos, d - ancho / 2, d + ancho / 2)
                 lista.append((zona, COLOR_CARRIL[tipo]))
     return lista
+
+
+def lineas_del_anillo(geo: Geometria) -> list[np.ndarray]:
+    """Líneas que separan los carriles del anillo."""
+    if not geo.anillo:
+        return []
+    x = np.linspace(0, 2 * math.pi, 121)
+    circulo = np.stack([np.cos(x), np.sin(x)], -1)
+    bordes = [r + c.ancho / 2 for r, c in zip(geo.anillo.radios, geo.inter.glorieta.carriles)]
+    return [b * circulo for b in bordes[:-1]]
 
 
 def extremos_cebra(g, cebra) -> tuple[float, float]:
@@ -109,7 +120,7 @@ def puntos_isla(isla) -> np.ndarray:
 def posiciones_semaforos(geo: Geometria, a: str) -> list[np.ndarray]:
     """Ubicación esquemática de las caras: junto a la línea de detención y sobre ménsula."""
     g, n = geo.accesos[a], geo.inter.accesos[a].caras_semaforo
-    if not g.carriles or n < 1:
+    if not g.carriles or n < 1 or geo.inter.sin_semaforo(a):
         return []
     dentro = g.carriles[0][0] - g.carriles[0][1] / 2
     fuera = g.borde_entrada + 1.2

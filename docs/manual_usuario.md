@@ -165,7 +165,10 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 | Mover una isla, un separador o un refugio | Arrástrelo, o escriba su posición longitudinal y lateral. El ajuste va de 0,05 a 1 m |
 | Cambiar su largo, ancho o ángulo | Arrastre sus cuadros y su círculo, o escriba los números |
 | Dar forma libre a una isla | Elija **Polígono libre** y arrastre sus vértices |
-| Ver las X y las M | Marque **Trayectorias y puntos de conflicto** |
+| Crear una glorieta | **Archivo**, **Nueva glorieta**. Para convertir un cruce: Parámetros, **Tipo** |
+| Cambiar la isla central, el anillo o los semáforos de la glorieta | Clic en el centro, y use el panel. El cuadro azul cambia el radio |
+| Hacer que un carril empiece a mitad del acceso | Elija el carril y escriba su **Longitud** |
+| Ver las X, las M y las D | Marque **Trayectorias y puntos de conflicto** |
 
 - Un refugio de 1,80 m o más que cubre la cebra de borde a borde la divide. La longitud pasa a leerse por
   tramos, por ejemplo `4.0 × (9.4 + 9.4) m`, y cambian el verde mínimo y el despeje.
@@ -176,7 +179,9 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
   invadir, amplíe el **Espacio entre calzadas**.
 - **Volúmenes** tiene una tabla por usuario. Si quita el carril BRT o bici de un movimiento, su volumen pasa a
   los carriles mixtos y el diagnóstico lo avisa.
-- **Conflictos** lista cada X y M con sus movimientos y usuarios. El PDF y el Excel incluyen esa tabla.
+- En la glorieta, los semáforos van **Por acceso**, **Por carril** o en modo **Parcial**: los accesos que desmarque
+  ceden el paso.
+- **Conflictos** lista cada X, M y D con sus movimientos y usuarios. El PDF y el Excel incluyen esa tabla.
 - **Red / JSON** muestra las intersecciones y el proyecto completo, y permite editarlo, validarlo, importarlo y
   exportarlo. Los cambios solo entran con **Aplicar cambios**, y si hay un error dice cuál es. Está descrito en el
   [esquema JSON 2.0](esquema_json_v2.md).

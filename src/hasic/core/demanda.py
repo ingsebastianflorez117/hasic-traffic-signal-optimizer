@@ -16,8 +16,9 @@ from .codificacion import (
     clase_giro,
     codigo_flujo,
 )
-from .conflictos import PERMITIDO, Grupo, PuntoConflicto, clasificar
+from .conflictos import PERMITIDO, Grupo, PuntoConflicto, clasificar, indice_de_grupos
 from .geometria import Geometria
+from .glorieta import capacidad_cediendo
 from .modelo import TIPOS_VEHICULO, Interseccion, Parametros, Volumen
 
 PASOS_REPARTO = 200
@@ -95,20 +96,32 @@ def cargar_carriles(
 ) -> list[CarrilCargado]:
     """Reparte la demanda entre los carriles de cada acceso igualando el factor de carga."""
     par = geo.inter.parametros
-    de = {c: i for i, g in enumerate(grupos) for c in g.codigos}
+    de = indice_de_grupos(grupos)
     radio = {
         (t.acceso, t.carril, t.giro): t.radio_interior + t.ancho / 2 for t in geo.trayectorias
     }
     permisivos = {
         c
         for p in puntos
-        if p.tipo != "peatonal" and clasificar(geo, p) == PERMITIDO
+        if not geo.anillo and p.tipo != "peatonal" and clasificar(geo, p) == PERMITIDO
         for c, t in ((p.a, p.tray_a), (p.b, p.tray_b))
         if t.clase in (IZQUIERDA, GIRO_U)
     }
 
+    asignadas = asignar_demanda(geo.inter)
+    cediendo = {}  # capacidad de las entradas de una glorieta que no tienen semáforo
+    for a in filter(geo.inter.sin_semaforo, geo.accesos):
+        flujos: dict[tuple[str, str, str], float] = {}
+        for d in asignadas:
+            if d.carril:
+                k = d.acceso, d.giro, d.carril
+                flujos[k] = flujos.get(k, 0.0) + flujo_de_demanda(d, par)
+        cediendo[a] = capacidad_cediendo(geo.anillo.circulante(a, flujos))
+
     def saturacion(c: CarrilCargado) -> float:
         acc, total = geo.inter.accesos[c.acceso], c.flujo
+        if c.acceso in cediendo:
+            return cediendo[c.acceso]
         if c.tipo == BICI:
             return par.saturacion_bici
         giros = [
@@ -117,16 +130,15 @@ def cargar_carriles(
                 radio.get((c.acceso, c.indice, g), math.inf),
             )
             for g in acc.carriles[c.indice].giros
-            if clase_giro(c.acceso, g) != DIRECTO
+            if geo.anillo or clase_giro(c.acceso, g) != DIRECTO
         ]
         return saturacion_carril(par, acc.pendiente, giros)
 
-    asignadas = asignar_demanda(geo.inter)
     resultado = []
     for a in geo.accesos:
         acc = geo.inter.accesos[a]
         carriles = [
-            CarrilCargado(a, i, de[codigo_flujo(a, c.giros[0], c.tipo)],
+            CarrilCargado(a, i, de[f"{a}{i + 1}"],
                           {codigo_flujo(a, g, c.tipo): 0.0 for g in c.giros}, tipo=c.tipo)
             for i, c in enumerate(acc.carriles)
         ]

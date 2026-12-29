@@ -27,6 +27,7 @@ class Datos:
     verde_min: np.ndarray
     amarillo: np.ndarray  # 0 en peatones
     par: Parametros
+    glorieta: bool = False
 
 
 @dataclass

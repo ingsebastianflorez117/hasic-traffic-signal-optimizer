@@ -28,8 +28,10 @@ from .codificacion import (
     destino,
     giros_de,
 )
+from .glorieta import Anillo, Arco
 from .modelo import LARGO_TRAMO, Interseccion, Isla
 
+TRANSICION = 10.0  # m en los que un carril que nace en el acceso toma su ancho
 ESQUINA_CERRADA = 75  # grados: por debajo, la cebra se corre hasta donde empieza el andén
 
 
@@ -81,6 +83,7 @@ class Trayectoria:
     radio_interior: float = math.inf
     tipo: str = MIXTO  # tipo del carril de entrada
     tipo_salida: str = MIXTO
+    arco: Arco | None = None  # tramo por el anillo, en una glorieta
 
     def __post_init__(self):
         tramos = np.hypot(*np.diff(self.puntos, axis=0).T)
@@ -89,6 +92,11 @@ class Trayectoria:
     @property
     def codigo(self) -> str:
         return codigo_flujo(self.acceso, self.giro, self.tipo)
+
+    @property
+    def clave(self) -> str:
+        """Carril de entrada, por ejemplo N1."""
+        return f"{self.acceso}{self.carril + 1}"
 
     @property
     def clase(self) -> str:
@@ -102,15 +110,32 @@ class Trayectoria:
         )
 
 
+@dataclass
+class Nacimiento:
+    """Carril que no llega al inicio del acceso: se separa de otro, y ahí hay una divergencia."""
+
+    acceso: str
+    carril: int
+    origen: int  # carril del que se separa
+    punto: np.ndarray
+    linea: np.ndarray  # de la separación a la línea de detención
+    sobrante: np.ndarray  # superficie que el carril no ocupa
+
+
 class Geometria:
     def __init__(self, inter: Interseccion):
         self.inter = inter
         self.accesos = {a: self._acceso(a) for a in TODOS_LOS_ACCESOS if a in inter.accesos}
         self.orden = sorted(self.accesos, key=lambda a: inter.accesos[a].rumbo % 360)
-        self._esquinas()
+        self.anillo = Anillo(self) if inter.glorieta else None
+        if self.anillo:
+            self.anillo.ajustar()
+        else:
+            self._esquinas()
         self._cebras()
         self.islas = [self._isla(i) for i in inter.islas]
         self.trayectorias = [t for a in self.accesos for t in self._trayectorias(a)]
+        self.nacimientos = [n for a in self.accesos for n in self._nacimientos(a)]
 
     # --- secciones transversales ------------------------------------------------
     def _acceso(self, a: str) -> GeoAcceso:
@@ -240,6 +265,10 @@ class Geometria:
                 continue
             n = len(posibles)
             for k, i in enumerate(usados):
+                if self.anillo:
+                    j = self.anillo.salida_de(self.anillo.carril_de(a, giro, i), posibles)
+                    resultado.append(self._por_el_anillo(a, giro, i, b, j))
+                    continue
                 # La bicicleta sin carril propio de salida sigue junto al andén.
                 junto_al_anden = tipo == BICI != self.accesos[b].tipos_salida[posibles[0]]
                 if clase == DERECHA or junto_al_anden:  # del andén hacia adentro
@@ -250,6 +279,36 @@ class Geometria:
                     j = min(k, n - 1)
                 resultado.append(self._trayectoria(a, giro, i, b, posibles[j]))
         return resultado
+
+    def _por_el_anillo(self, a, giro, i, b, j) -> Trayectoria:
+        ga, gb, ancho = self.accesos[a], self.accesos[b], self.accesos[a].carriles[i][1]
+        medio, arco, (m, n), radio = self.anillo.recorrido(a, giro, i, b, j)
+        puntos = np.array([ga.punto(ga.detencion, ga.carriles[i][0]), *medio,
+                           gb.punto(gb.detencion + 12.0, gb.salidas[j][0])])
+        t = Trayectoria(a, giro, i, b, j, ancho, puntos, radio - ancho / 2, ga.tipos[i],
+                        gb.tipos_salida[j], arco)
+        arco.s_ini, arco.s_fin = float(t.s[m + 1]), float(t.s[n + 1])
+        return t
+
+    def _nacimientos(self, a: str) -> list[Nacimiento]:
+        g, acc = self.accesos[a], self.inter.accesos[a]
+        largos = [min(c.largo or acc.largo, acc.largo) for c in acc.carriles]
+        lista = []
+        for i, largo in enumerate(largos):
+            mas_largos = [k for k in range(len(largos)) if largos[k] > largo + 1e-6]
+            if not mas_largos:
+                continue
+            j = min(mas_largos, key=lambda k: (abs(k - i), k < i))
+            (d, w), t0 = g.carriles[i], g.detencion + largo
+            t1 = min(t0 + TRANSICION, g.lejos)
+            lado = 1 if j > i else -1  # hacia dónde queda el carril de origen
+            cerca, lejos = d + lado * w / 2, d - lado * w / 2
+            nace = g.punto(t1, g.carriles[j][0])
+            lista.append(Nacimiento(
+                a, i, j, nace, np.array([nace, g.punto(t0, d), g.punto(g.detencion, d)]),
+                np.array([g.punto(t0, lejos), g.punto(t1, cerca), g.punto(g.lejos, cerca),
+                          g.punto(g.lejos, lejos)])))
+        return lista
 
     def _trayectoria(self, a, giro, i, b, j) -> Trayectoria:
         ga, gb, clase = self.accesos[a], self.accesos[b], clase_giro(a, giro)
@@ -269,6 +328,9 @@ class Geometria:
                 medio = [ga.punto(ga.esquina, desvio_a), gb.punto(gb.esquina, desvio_b)]
             else:
                 medio, radio = self._curva(ga, desvio_a, gb, desvio_b, clase)
+        if self.inter.complejo:  # si la curva empieza antes de la línea de detención, no se devuelve
+            while len(medio) > 1 and medio[0] @ ga.u > ga.detencion:
+                medio.pop(0)
         puntos = np.array([inicio, *medio, fin])
         distintos = np.r_[True, np.hypot(*np.diff(puntos, axis=0).T) > 1e-6]
         radio_int = radio - ancho / 2 if math.isfinite(radio) else math.inf
@@ -327,6 +389,9 @@ class Geometria:
             g = self.accesos[a]
             lejos = max(g.detencion, g.tangente) if nucleo else g.lejos
             pts += [g.punto(lejos, g.borde_entrada), g.punto(lejos, g.borde_salida)]
+            if self.anillo:
+                pts += self.anillo.contorno(a)
+                continue
             t, tangente, radio = g.curvas[1]
             sig = self.accesos[self.siguiente(a)]
             if self.angulo_a_siguiente(a) > 165:

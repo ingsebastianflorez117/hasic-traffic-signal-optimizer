@@ -241,7 +241,7 @@ def test_operaciones_de_carril(sesion):
 def test_exporta_conflictos_por_usuario(sesion):
     sesion.calcular()
     libro = openpyxl.load_workbook(io.BytesIO(sesion.exportar("xlsx", 0)))
-    hoja = libro["Conflictos X y M"]
+    hoja = libro["Conflictos X, M y D"]
     texto = " ".join(str(c.value) for f in hoja.iter_rows() for c in f)
     for esperado in ("vehicle", "brt", "bici", "X: cruce (84). M: convergencia (12)"):
         assert esperado in texto

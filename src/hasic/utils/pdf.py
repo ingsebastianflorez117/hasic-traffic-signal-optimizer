@@ -26,7 +26,7 @@ from . import graficos, tablas
 
 _AZUL = colors.HexColor("#1F4E5F")
 _FONDO = {
-    "X": "#F4C7C3", "I": "#F4C7C3", "M": "#FCE8B2", "P": "#FCE8B2", "—": "#E6E8EB",
+    "X": "#F4C7C3", "I": "#F4C7C3", "M": "#FCE8B2", "D": "#CDE8E8", "P": "#FCE8B2", "—": "#E6E8EB",
     "No cumple": "#F4C7C3", "Advertencia": "#FCE8B2", "Cumple": "#CFE8D5",
 }
 _base = getSampleStyleSheet()
@@ -78,9 +78,13 @@ def exportar_pdf(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
     if res.inter.complejo:
         e += _seccion("Conflictos por tipo de usuario",
                       _tabla(tablas.conflictos_por_usuario(res), ancho))
-        e += [Paragraph("Puntos de conflicto X y M", _T2), Paragraph(
-            f"X: cruce ({tablas.contar(res, 'cruce')}). "
-            f"M: convergencia ({tablas.contar(res, 'convergencia')}).", _TXT),
+        e += _seccion("Puntos X, M y D entre grupos",
+                      _tabla(tablas.puntos_entre_grupos(res).reset_index(names="Grupo"), ancho))
+        if res.geo.anillo:
+            e += _seccion("Movimientos rotacionales y equivalentes RILSA",
+                          _tabla(tablas.movimientos_rotacionales(res), ancho, {0: 1.4}))
+        e += _seccion("Resumen de puntos de conflicto", _tabla(tablas.resumen_puntos(res), ancho / 2))
+        e += [Paragraph("Puntos de conflicto X, M y D", _T2), Paragraph(tablas.nota_puntos(res), _TXT),
             _tabla(tablas.puntos_conflicto(res), ancho, {10: 1.6}), Spacer(1, 8)]
     e += _seccion(
         "Matriz de entretiempos (s)",

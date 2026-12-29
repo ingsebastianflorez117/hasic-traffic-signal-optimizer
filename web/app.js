@@ -132,7 +132,7 @@ function pintarResumen() {
 }
 
 // --- páginas de resultados ------------------------------------------------------------------
-const FONDO = {'X': 't-malo', 'I': 't-malo', 'M': 't-aviso', 'No cumple': 't-malo', 'P': 't-aviso', 'Advertencia': 't-aviso', '—': 't-nada', 'Cumple': 't-bien'};
+const FONDO = {'X': 't-malo', 'I': 't-malo', 'M': 't-aviso', 'D': 't-diverge', 'No cumple': 't-malo', 'P': 't-aviso', 'Advertencia': 't-aviso', '—': 't-nada', 'Cumple': 't-bien'};
 function tabla(t, anchas = []) {
   const celda = (v, j) => `<td class="${FONDO[v] ?? ''}${anchas.includes(j) ? ' texto' : ''}">${esc(v)}</td>`;
   return `<div class="scroll"><table class="tabla${t.indice ? ' matriz' : ''}"><thead><tr>${t.indice ? '<th></th>' : ''}${
@@ -641,6 +641,7 @@ async function reemplazar(metodo, mensaje, ...args) {
   if (await cambiar(metodo, ...args)) nota(`${mensaje} Deshacer recupera la anterior.`);
 }
 $('b-nueva').onclick = () => reemplazar('nueva', 'Intersección nueva.');
+$('b-glorieta').onclick = () => reemplazar('nueva', 'Glorieta nueva.', 'glorieta');
 document.querySelectorAll('[data-ejemplo]').forEach(b => {
   b.onclick = () => abrirTexto(ejemplos[b.dataset.ejemplo], 'Ejemplo abierto.');
 });

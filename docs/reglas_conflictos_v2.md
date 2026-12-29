@@ -1,4 +1,4 @@
-# Cómo se generan los conflictos X y M desde el JSON
+# Cómo se generan los conflictos X, M y D desde el JSON
 
 Se aplica al modo Intersección compleja. El código está en
 [`core/geometria.py`](../src/hasic/core/geometria.py) y
@@ -32,7 +32,8 @@ cebras, las líneas de detención y los puntos X y M quedan ahí o en su borde.
 ## 2. Qué pares se comparan
 
 - Todas las corrientes de accesos distintos.
-- En el mismo acceso, solo las de tipos distintos, por ejemplo la izquierda mixta con el BRT central.
+- En el mismo acceso, las de tipos distintos, por ejemplo la izquierda mixta con el BRT central, y las que
+  salen de un mismo carril, que solo producen divergencias.
   Dos carriles del mismo tipo y acceso no suman puntos; si se cruzan entre sí, el diagnóstico marca
   «Asignación de carriles».
 
@@ -54,12 +55,32 @@ Las dos corrientes van a la misma salida y además:
 La derecha con carril de salida propio queda libre. Cada par tiene como máximo una M, y después de unirse
 en el mismo carril no se cuentan más cruces.
 
-## 5. Otros puntos
+## 5. D, divergencia
+
+Dos recorridos que iban juntos se separan. Hay tres casos:
+
+| Caso | Dónde queda la D |
+|---|---|
+| Movimientos de un mismo carril, como la derecha que se desprende del directo | Donde sus líneas medias se alejan 0,30 m |
+| Salida de una glorieta | Donde el que sale deja el carril del anillo y el otro sigue |
+| Carril BRT, bici o de giro que nace en la aproximación (`length_m`) | Donde empieza a separarse del carril vecino, 10 m antes de tener su ancho completo |
+
+La divergencia es compatible: los dos vehículos van uno detrás del otro, así que no exige fases separadas ni
+entretiempo. En la matriz aparece como D si es lo único entre dos grupos, y en la diagonal si los movimientos de un
+grupo se separan entre sí. La tercera queda antes de la línea de detención, sobre la calzada del acceso y fuera
+del núcleo.
+
+### Puntos y lugares
+
+Se cuenta un punto por cada par de trayectorias. Varios pares coinciden en el mismo sitio, sobre todo en una
+glorieta, por eso la tabla muestra también los **lugares**: puntos del mismo tipo a menos de 1,5 m.
+
+## 6. Otros puntos
 
 - **Proximidad**: izquierdas enfrentadas que no se cortan pero pasan a menos de 2,3 m. No se suma a X ni a M.
 - **Peatón** (`ped`): cada trayectoria que atraviesa una cebra. Tiene su propia tabla.
 
-## 6. Cómo entran al cálculo
+## 7. Cómo entran al cálculo
 
 Cada punto recibe un tratamiento. El más exigente de los puntos entre dos grupos define la matriz de
 compatibilidad (I incompatible, P permitido), y de ella salen las fases.
@@ -67,7 +88,8 @@ compatibilidad (I incompatible, P permitido), y de ella salen las fases.
 | Punto | Tratamiento |
 |---|---|
 | X o M entre vehículos | Fases separadas, salvo la izquierda permisiva entre accesos enfrentados si el usuario la activa |
-| Cualquiera con BRT | Fases separadas |
+| Cualquier X o M con BRT | Fases separadas |
+| D | Compatible, no exige nada |
 | Derecha que cruza la bicicleta directa del mismo acceso | Cede el paso (Manual 2024, 6.2.5.4). Se puede desactivar en Parámetros |
 | Bicicleta directa que sale por el carril mixto junto con el directo de su acceso | Cede el paso, con advertencia |
 | Vehículo que gira y peatón de la calle de destino | Según los parámetros de giros con peatones |
@@ -76,7 +98,7 @@ compatibilidad (I incompatible, P permitido), y de ella salen las fases.
 El entretiempo se calcula en cada punto con las distancias medidas sobre sus trayectorias y la longitud y
 velocidad del usuario. El ciclo y los verdes dependen de esos entretiempos y de los volúmenes.
 
-## 7. Valores para BRT y bici
+## 8. Valores para BRT y bici
 
 | Dato | Valor | Fuente |
 |---|---|---|
@@ -89,7 +111,7 @@ velocidad del usuario. El ciclo y los verdes dependen de esos entretiempos y de 
 Los criterios HASIC deben calibrarse con mediciones locales. Todos se editan en Parámetros, menos el ancho
 recomendado, que está en `core/normativa.json`.
 
-## 8. Qué cambia cada edición
+## 9. Qué cambia cada edición
 
 | Edición | Efecto en los conflictos |
 |---|---|
@@ -102,12 +124,59 @@ recomendado, que está en `core/normativa.json`.
 | Abrir o ampliar un separador | Corre los carriles: desplaza puntos, distancias de despeje y longitud de la cebra |
 | Volumen | No cambia los puntos; cambia el ciclo, los verdes y a veces las fases |
 
-## 9. Límites
+## 10. Glorieta
+
+Se circula en sentido antihorario. Cada recorrido entra con una curva tangente al anillo, sigue por un solo carril y
+sale con otra curva tangente. El carril exterior de entrada toma el carril exterior del anillo, y el siguiente
+el interior; las salidas siguen la misma regla. Si el acceso tiene un solo carril mixto, la izquierda y el giro en
+U van por el interior.
+
+### Movimientos rotacionales y equivalentes RILSA
+
+Los códigos no cambian: identifican de dónde viene y a dónde va cada movimiento.
+
+| Movimiento rotacional | Ángulo entre los ejes de entrada y salida, con cuatro ramales | Equivalente | N | S | O | E |
+|---|---|---|---|---|---|---|
+| Primera salida | 90° | Derecha | `9(1)` | `9(2)` | `9(3)` | `9(4)` |
+| Segunda salida | 180° | Directo | `1` | `2` | `3` | `4` |
+| Tercera salida | 270° | Izquierda | `5` | `6` | `7` | `8` |
+| Cuarta salida | 360° | Giro en U | `10(1)` | `10(2)` | `10(3)` | `10(4)` |
+
+El arco que se recorre dentro del anillo es menor, porque los empalmes consumen parte del ángulo; la tabla de la
+aplicación lo da para cada carril. La equivalencia es solo de origen y destino. Los conflictos no son los de un cruce: se calculan sobre el anillo.
+
+### Conflictos
+
+- **M**: un recorrido entra al carril del anillo por el que ya viene otro, o los dos toman el mismo carril de salida.
+- **D**: uno sale y el otro sigue por el mismo carril.
+- **X**: el que entra al carril interior, o sale de él, corta al que circula por el exterior.
+
+Con dos carriles en el anillo y en cada ramal, cuatro ramales dan 8 lugares de cada tipo. Con uno, 4 M y 4 D.
+
+### Semáforos y tiempos
+
+| Modo | Grupos |
+|---|---|
+| `per_access` | Uno por acceso. BRT y bici conservan su propio semáforo, como en un cruce |
+| `per_lane` | Uno por carril de entrada |
+| `partial` | Uno por acceso semaforizado. Los demás ceden el paso (SR-02): no entran en las fases |
+
+- Todos los movimientos despejan a la velocidad de giro, incluso el equivalente al directo.
+- La capacidad de una entrada sin semáforo es `1380·e^(-0,00102·v)` ADE/h por carril, con `v` el flujo que circula
+  frente a ella (HCM, ecuación 22-1). La ecuación es para un anillo de un carril; aquí se usa también con dos o
+  tres, con todo el flujo que circula. No considera que los semáforos vecinos agrupan ese flujo.
+- Un vehículo que sale solo puede coincidir con el peatón de esa cebra si la salida tiene un carril. RILSA 2.3.1.3
+  pide señal propia cuando se gira por dos carriles.
+- El Manual 2024, numeral 6.1.3.8, recomienda la cebra a 20 m o más de la glorieta. Es la distancia usual al crear
+  una; con menos, el diagnóstico lo advierte.
+
+## 11. Límites
 
 - Hasta 8 accesos; el máximo usual es 6 y se cambia en Parámetros. Los movimientos de las diagonales se
   nombran `origen>destino`, porque los códigos 1 a 10 solo definen N, S, O y E.
 - Con más de cuatro accesos se permiten hasta 8 fases. Si hay muchas, se evalúa una parte de los órdenes
   posibles, no todos.
-- Una rotonda no se calcula como tal: las trayectorias cruzan el centro y no giran alrededor de una isla.
+- En la glorieta nadie cambia de carril dentro del anillo, no hay carriles BRT ni bici propios en el anillo y no
+  se calcula la cola que puede formarse dentro de él.
 - Se interpreta una intersección. `connections` y `level` se guardan, pero no intervienen.
 - La geometría de las trayectorias es de diseño, no la huella barrida de un bus articulado.

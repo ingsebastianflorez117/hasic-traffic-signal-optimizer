@@ -1,0 +1,2438 @@
+{
+ "navegador": "Chromium 159.0.8154.112",
+ "per_access": {
+  "X": 18,
+  "M": 39,
+  "ciclo": 135,
+  "fases": 6,
+  "saturacion": "0.80",
+  "incumplimientos": 1,
+  "planeamiento": {
+   "columnas": [
+    "Fase",
+    "Grupos con verde",
+    "y crítico",
+    "Verde (s)",
+    "Amarillo (s)",
+    "Todo rojo (s)",
+    "Rojo (s)",
+    "Duración (s)"
+   ],
+   "filas": [
+    [
+     "1",
+     "1-5-9(1)",
+     "0.106",
+     "19",
+     "3",
+     "1",
+     "113",
+     "23"
+    ],
+    [
+     "2",
+     "4-8-9(4)",
+     "0.093",
+     "17",
+     "3",
+     "1",
+     "115",
+     "21"
+    ],
+    [
+     "3",
+     "2-6-9(2)",
+     "0.104",
+     "18",
+     "3",
+     "18",
+     "114",
+     "39"
+    ],
+    [
+     "4",
+     "21, 22, 23, 24",
+     "0.0",
+     "13",
+     "0",
+     "7",
+     "122",
+     "20"
+    ],
+    [
+     "5",
+     "3-7-9(3)",
+     "0.087",
+     "15",
+     "3",
+     "1",
+     "117",
+     "19"
+    ],
+    [
+     "6",
+     "1 BRT",
+     "0.036",
+     "6",
+     "3",
+     "4",
+     "126",
+     "13"
+    ]
+   ],
+   "indice": null
+  },
+  "por_usuario": {
+   "columnas": [
+    "Usuarios",
+    "Cruces X",
+    "Convergencias M",
+    "Divergencias D",
+    "Proximidad",
+    "Con peatones"
+   ],
+   "filas": [
+    [
+     "vehicle y vehicle",
+     "16",
+     "32",
+     "32",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y brt",
+     "2",
+     "7",
+     "8",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y ped",
+     "0",
+     "0",
+     "0",
+     "0",
+     "32"
+    ],
+    [
+     "brt y ped",
+     "0",
+     "0",
+     "0",
+     "0",
+     "2"
+    ]
+   ],
+   "indice": null
+  },
+  "hallazgos": [
+   "No cumple | Parámetros | Velocidad de despeje, giros cerrados | Se usa 7 m/s; máximo 5. | Manual de Señalización Vial de Colombia 2024, 4.4.4",
+   "Advertencia | Acceso Norte | Carriles del anillo | Entran 3 carriles y el anillo tiene 2: al menos dos se unen al entrar. | Criterio HASIC, glorietas (el Manual 2024 no fija este valor)",
+   "Advertencia | Plan | Duración del ciclo | 135 s; se recomienda entre 60 y 120 s. Un ciclo mayor es para casos muy particulares y periodos cortos. | Manual de Señalización Vial de Colombia 2024, 4.8.6",
+   "Cumple | Acceso Norte | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Norte | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Norte | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Norte | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Norte | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Norte | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Sur | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Sur | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Sur | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Sur | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Sur | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Sur | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Oeste | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Oeste | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Oeste | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Oeste | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Oeste | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Oeste | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Este | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Este | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Este | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Este | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Este | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Este | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Intersección | Núcleo | Los 130 puntos de conflicto y las cebras están dentro del núcleo, que termina en las líneas de detención. Hay 1 más donde nace un carril, sobre la calzada de su acceso. | Criterio HASIC, núcleo de la intersección (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Sur | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Oeste | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Este | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Norte | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Separador N | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador N | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Norte; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 10.1 m, con verde mínimo de 13 s y despeje de 10 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador S | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador S | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Sur; mínimo 1.80 m. El cruce queda en tramos de 10.1 y 6.6 m, con verde mínimo de 13 s y despeje de 10 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador O | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador O | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Oeste; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 6.6 m, con verde mínimo de 10 s y despeje de 7 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador E | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador E | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Este; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 6.6 m, con verde mínimo de 10 s y despeje de 7 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Plan | Seguridad del plan | Todos los pares en conflicto respetan su entretiempo y los verdes mínimos. | Manual de Señalización Vial de Colombia 2024, 4.4.4"
+  ],
+  "D": 40,
+  "lugares": [
+   [
+    "X: Cruce",
+    "18",
+    "10"
+   ],
+   [
+    "M: Convergencia",
+    "39",
+    "8"
+   ],
+   [
+    "D: Divergencia",
+    "40",
+    "9"
+   ]
+  ],
+  "entretiempos": {
+   "columnas": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ],
+   "filas": [
+    [
+     "—",
+     "4",
+     "11",
+     "8",
+     "4",
+     "4",
+     "17",
+     "13",
+     "21"
+    ],
+    [
+     "7",
+     "—",
+     "4",
+     "10",
+     "4",
+     "7",
+     "21",
+     "",
+     ""
+    ],
+    [
+     "12",
+     "11",
+     "—",
+     "4",
+     "8",
+     "18",
+     "4",
+     "21",
+     "13"
+    ],
+    [
+     "4",
+     "4",
+     "8",
+     "—",
+     "11",
+     "21",
+     "13",
+     "4",
+     "18"
+    ],
+    [
+     "8",
+     "8",
+     "4",
+     "11",
+     "—",
+     "13",
+     "21",
+     "18",
+     "4"
+    ],
+    [
+     "10",
+     "10",
+     "0",
+     "0",
+     "0",
+     "—",
+     "",
+     "",
+     ""
+    ],
+    [
+     "0",
+     "0",
+     "7",
+     "1",
+     "0",
+     "",
+     "—",
+     "",
+     ""
+    ],
+    [
+     "0",
+     "",
+     "0",
+     "7",
+     "0",
+     "",
+     "",
+     "—",
+     ""
+    ],
+    [
+     "0",
+     "",
+     "0",
+     "0",
+     "7",
+     "",
+     "",
+     "",
+     "—"
+    ]
+   ],
+   "indice": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ]
+  },
+  "matriz": {
+   "columnas": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ],
+   "filas": [
+    [
+     "D",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I"
+    ],
+    [
+     "I",
+     "—",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     ""
+    ],
+    [
+     "I",
+     "I",
+     "D",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "D",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "I",
+     "D",
+     "I",
+     "I",
+     "I",
+     "I"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "—",
+     "",
+     "",
+     ""
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     "—",
+     "",
+     ""
+    ],
+    [
+     "I",
+     "",
+     "I",
+     "I",
+     "I",
+     "",
+     "",
+     "—",
+     ""
+    ],
+    [
+     "I",
+     "",
+     "I",
+     "I",
+     "I",
+     "",
+     "",
+     "",
+     "—"
+    ]
+   ],
+   "indice": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ]
+  },
+  "entre_grupos": {
+   "columnas": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)"
+   ],
+   "filas": [
+    [
+     "2D",
+     "2M 3D",
+     "2X 4M 4D",
+     "3X 6M 4D",
+     "3X 6M 4D"
+    ],
+    [
+     "2M 3D",
+     "",
+     "1M 1D",
+     "1X 2M 2D",
+     "1X 2M 2D"
+    ],
+    [
+     "2X 4M 4D",
+     "1M 1D",
+     "2D",
+     "3X 6M 4D",
+     "3X 6M 4D"
+    ],
+    [
+     "3X 6M 4D",
+     "1X 2M 2D",
+     "3X 6M 4D",
+     "2D",
+     "2X 4M 4D"
+    ],
+    [
+     "3X 6M 4D",
+     "1X 2M 2D",
+     "3X 6M 4D",
+     "2X 4M 4D",
+     "2D"
+    ]
+   ],
+   "indice": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)"
+   ]
+  },
+  "rotacionales": {
+   "columnas": [
+    "Movimiento rotacional",
+    "Equivalente RILSA",
+    "Giro equivalente",
+    "Carril de entrada",
+    "Carril del anillo",
+    "Arco (grados)",
+    "Recorrido en el anillo (m)"
+   ],
+   "filas": [
+    [
+     "N→E, 3.ª salida",
+     "5",
+     "Izquierda",
+     "N2",
+     "1 de 2, desde la isla",
+     "192",
+     "56.9"
+    ],
+    [
+     "N→S, 2.ª salida",
+     "1",
+     "Directo",
+     "N2",
+     "1 de 2, desde la isla",
+     "94",
+     "28.0"
+    ],
+    [
+     "N→S, 2.ª salida",
+     "1",
+     "Directo",
+     "N3",
+     "2 de 2, desde la isla",
+     "96",
+     "35.3"
+    ],
+    [
+     "N→S, 2.ª salida",
+     "1 BRT",
+     "Directo",
+     "N1",
+     "1 de 2, desde la isla",
+     "104",
+     "30.7"
+    ],
+    [
+     "N→O, 1.ª salida",
+     "9(1)",
+     "Derecha",
+     "N3",
+     "2 de 2, desde la isla",
+     "14",
+     "5.0"
+    ],
+    [
+     "S→O, 3.ª salida",
+     "6",
+     "Izquierda",
+     "S1",
+     "1 de 2, desde la isla",
+     "199",
+     "59.2"
+    ],
+    [
+     "S→N, 2.ª salida",
+     "2",
+     "Directo",
+     "S1",
+     "1 de 2, desde la isla",
+     "109",
+     "32.5"
+    ],
+    [
+     "S→N, 2.ª salida",
+     "2",
+     "Directo",
+     "S2",
+     "2 de 2, desde la isla",
+     "111",
+     "40.7"
+    ],
+    [
+     "S→E, 1.ª salida",
+     "9(2)",
+     "Derecha",
+     "S2",
+     "2 de 2, desde la isla",
+     "21",
+     "7.7"
+    ],
+    [
+     "O→N, 3.ª salida",
+     "7",
+     "Izquierda",
+     "O1",
+     "1 de 2, desde la isla",
+     "199",
+     "59.2"
+    ],
+    [
+     "O→E, 2.ª salida",
+     "3",
+     "Directo",
+     "O1",
+     "1 de 2, desde la isla",
+     "109",
+     "32.5"
+    ],
+    [
+     "O→E, 2.ª salida",
+     "3",
+     "Directo",
+     "O2",
+     "2 de 2, desde la isla",
+     "111",
+     "40.7"
+    ],
+    [
+     "O→S, 1.ª salida",
+     "9(3)",
+     "Derecha",
+     "O2",
+     "2 de 2, desde la isla",
+     "14",
+     "5.0"
+    ],
+    [
+     "E→S, 3.ª salida",
+     "8",
+     "Izquierda",
+     "E1",
+     "1 de 2, desde la isla",
+     "192",
+     "56.9"
+    ],
+    [
+     "E→O, 2.ª salida",
+     "4",
+     "Directo",
+     "E1",
+     "1 de 2, desde la isla",
+     "109",
+     "32.5"
+    ],
+    [
+     "E→O, 2.ª salida",
+     "4",
+     "Directo",
+     "E2",
+     "2 de 2, desde la isla",
+     "111",
+     "40.7"
+    ],
+    [
+     "E→N, 1.ª salida",
+     "9(4)",
+     "Derecha",
+     "E2",
+     "2 de 2, desde la isla",
+     "21",
+     "7.7"
+    ]
+   ],
+   "indice": null
+  }
+ },
+ "divergencias": {
+  "salida_del_anillo": 29,
+  "derecha_y_directo": 4,
+  "brt_y_mixto_en_la_aproximacion": 1
+ },
+ "radio_18": {
+  "X": 18,
+  "M": 39,
+  "ciclo": 140,
+  "fases": 6,
+  "saturacion": "0.78",
+  "incumplimientos": 1,
+  "planeamiento": {
+   "columnas": [
+    "Fase",
+    "Grupos con verde",
+    "y crítico",
+    "Verde (s)",
+    "Amarillo (s)",
+    "Todo rojo (s)",
+    "Rojo (s)",
+    "Duración (s)"
+   ],
+   "filas": [
+    [
+     "1",
+     "1-5-9(1)",
+     "0.106",
+     "19",
+     "3",
+     "1",
+     "118",
+     "23"
+    ],
+    [
+     "2",
+     "4-8-9(4)",
+     "0.093",
+     "17",
+     "3",
+     "1",
+     "120",
+     "21"
+    ],
+    [
+     "3",
+     "2-6-9(2)",
+     "0.104",
+     "19",
+     "3",
+     "20",
+     "118",
+     "42"
+    ],
+    [
+     "4",
+     "21, 22, 23, 24",
+     "0.0",
+     "13",
+     "0",
+     "7",
+     "127",
+     "20"
+    ],
+    [
+     "5",
+     "3-7-9(3)",
+     "0.087",
+     "16",
+     "3",
+     "1",
+     "121",
+     "20"
+    ],
+    [
+     "6",
+     "1 BRT",
+     "0.035",
+     "7",
+     "3",
+     "4",
+     "130",
+     "14"
+    ]
+   ],
+   "indice": null
+  },
+  "por_usuario": {
+   "columnas": [
+    "Usuarios",
+    "Cruces X",
+    "Convergencias M",
+    "Divergencias D",
+    "Proximidad",
+    "Con peatones"
+   ],
+   "filas": [
+    [
+     "vehicle y vehicle",
+     "16",
+     "32",
+     "32",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y brt",
+     "2",
+     "7",
+     "8",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y ped",
+     "0",
+     "0",
+     "0",
+     "0",
+     "32"
+    ],
+    [
+     "brt y ped",
+     "0",
+     "0",
+     "0",
+     "0",
+     "2"
+    ]
+   ],
+   "indice": null
+  },
+  "hallazgos": [
+   "No cumple | Parámetros | Velocidad de despeje, giros cerrados | Se usa 7 m/s; máximo 5. | Manual de Señalización Vial de Colombia 2024, 4.4.4",
+   "Advertencia | Acceso Norte | Carriles del anillo | Entran 3 carriles y el anillo tiene 2: al menos dos se unen al entrar. | Criterio HASIC, glorietas (el Manual 2024 no fija este valor)",
+   "Advertencia | Plan | Duración del ciclo | 140 s; se recomienda entre 60 y 120 s. Un ciclo mayor es para casos muy particulares y periodos cortos. | Manual de Señalización Vial de Colombia 2024, 4.8.6",
+   "Cumple | Acceso Norte | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Norte | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Norte | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Norte | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Norte | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Norte | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Sur | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Sur | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Sur | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Sur | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Sur | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Sur | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Oeste | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Oeste | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Oeste | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Oeste | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Oeste | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Oeste | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Este | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Este | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Este | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Este | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Este | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Este | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Intersección | Núcleo | Los 130 puntos de conflicto y las cebras están dentro del núcleo, que termina en las líneas de detención. Hay 1 más donde nace un carril, sobre la calzada de su acceso. | Criterio HASIC, núcleo de la intersección (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Sur | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Oeste | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Este | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Norte | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Separador N | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador N | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Norte; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 10.1 m, con verde mínimo de 13 s y despeje de 10 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador S | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador S | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Sur; mínimo 1.80 m. El cruce queda en tramos de 10.1 y 6.6 m, con verde mínimo de 13 s y despeje de 10 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador O | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador O | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Oeste; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 6.6 m, con verde mínimo de 10 s y despeje de 7 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador E | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador E | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Este; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 6.6 m, con verde mínimo de 10 s y despeje de 7 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Plan | Seguridad del plan | Todos los pares en conflicto respetan su entretiempo y los verdes mínimos. | Manual de Señalización Vial de Colombia 2024, 4.4.4"
+  ]
+ },
+ "per_lane": {
+  "X": 18,
+  "M": 39,
+  "ciclo": 125,
+  "fases": 6,
+  "saturacion": "0.78",
+  "incumplimientos": 1,
+  "planeamiento": {
+   "columnas": [
+    "Fase",
+    "Grupos con verde",
+    "y crítico",
+    "Verde (s)",
+    "Amarillo (s)",
+    "Todo rojo (s)",
+    "Rojo (s)",
+    "Duración (s)"
+   ],
+   "filas": [
+    [
+     "1",
+     "1-5 (N2), 23",
+     "0.106",
+     "17",
+     "3",
+     "4",
+     "105",
+     "24"
+    ],
+    [
+     "2",
+     "3-9(3) (O2), 21",
+     "0.087",
+     "14",
+     "3",
+     "1",
+     "108",
+     "18"
+    ],
+    [
+     "3",
+     "4-8 (E1), 4-9(4) (E2)",
+     "0.093",
+     "15",
+     "3",
+     "5",
+     "107",
+     "23"
+    ],
+    [
+     "4",
+     "1-9(1) (N3), 1 BRT (N1), 24",
+     "0.106",
+     "17",
+     "3",
+     "1",
+     "105",
+     "21"
+    ],
+    [
+     "5",
+     "2-6 (S1), 2-9(2) (S2)",
+     "0.104",
+     "17",
+     "3",
+     "1",
+     "105",
+     "21"
+    ],
+    [
+     "6",
+     "3-7 (O1), 22",
+     "0.087",
+     "14",
+     "3",
+     "1",
+     "108",
+     "18"
+    ]
+   ],
+   "indice": null
+  },
+  "por_usuario": {
+   "columnas": [
+    "Usuarios",
+    "Cruces X",
+    "Convergencias M",
+    "Divergencias D",
+    "Proximidad",
+    "Con peatones"
+   ],
+   "filas": [
+    [
+     "vehicle y vehicle",
+     "16",
+     "32",
+     "32",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y brt",
+     "2",
+     "7",
+     "8",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y ped",
+     "0",
+     "0",
+     "0",
+     "0",
+     "32"
+    ],
+    [
+     "brt y ped",
+     "0",
+     "0",
+     "0",
+     "0",
+     "2"
+    ]
+   ],
+   "indice": null
+  },
+  "hallazgos": [
+   "No cumple | Parámetros | Velocidad de despeje, giros cerrados | Se usa 7 m/s; máximo 5. | Manual de Señalización Vial de Colombia 2024, 4.4.4",
+   "Advertencia | Acceso Norte | Carriles del anillo | Entran 3 carriles y el anillo tiene 2: al menos dos se unen al entrar. | Criterio HASIC, glorietas (el Manual 2024 no fija este valor)",
+   "Advertencia | Plan | Duración del ciclo | 125 s; se recomienda entre 60 y 120 s. Un ciclo mayor es para casos muy particulares y periodos cortos. | Manual de Señalización Vial de Colombia 2024, 4.8.6",
+   "Cumple | Acceso Norte | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Norte | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Norte | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Norte | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Norte | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Norte | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Sur | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Sur | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Sur | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Sur | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Sur | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Sur | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Oeste | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Oeste | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Oeste | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Oeste | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Oeste | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Oeste | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Este | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Este | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Este | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Este | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Este | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Este | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Intersección | Núcleo | Los 130 puntos de conflicto y las cebras están dentro del núcleo, que termina en las líneas de detención. Hay 1 más donde nace un carril, sobre la calzada de su acceso. | Criterio HASIC, núcleo de la intersección (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Sur | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Oeste | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Este | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Norte | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Separador N | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador N | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Norte; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 10.1 m, con verde mínimo de 13 s y despeje de 10 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador S | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador S | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Sur; mínimo 1.80 m. El cruce queda en tramos de 10.1 y 6.6 m, con verde mínimo de 13 s y despeje de 10 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador O | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador O | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Oeste; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 6.6 m, con verde mínimo de 10 s y despeje de 7 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador E | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador E | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Este; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 6.6 m, con verde mínimo de 10 s y despeje de 7 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Plan | Seguridad del plan | Todos los pares en conflicto respetan su entretiempo y los verdes mínimos. | Manual de Señalización Vial de Colombia 2024, 4.4.4"
+  ],
+  "D": 40,
+  "lugares": [
+   [
+    "X: Cruce",
+    "18",
+    "10"
+   ],
+   [
+    "M: Convergencia",
+    "39",
+    "8"
+   ],
+   [
+    "D: Divergencia",
+    "40",
+    "9"
+   ]
+  ],
+  "entretiempos": {
+   "columnas": [
+    "1-5 (N2)",
+    "1-9(1) (N3)",
+    "1 BRT (N1)",
+    "2-6 (S1)",
+    "2-9(2) (S2)",
+    "3-7 (O1)",
+    "3-9(3) (O2)",
+    "4-8 (E1)",
+    "4-9(4) (E2)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ],
+   "filas": [
+    [
+     "—",
+     "",
+     "4",
+     "11",
+     "11",
+     "7",
+     "7",
+     "4",
+     "4",
+     "4",
+     "17",
+     "",
+     "21"
+    ],
+    [
+     "",
+     "—",
+     "",
+     "4",
+     "",
+     "7",
+     "8",
+     "4",
+     "4",
+     "4",
+     "17",
+     "13",
+     ""
+    ],
+    [
+     "7",
+     "",
+     "—",
+     "4",
+     "",
+     "10",
+     "10",
+     "4",
+     "4",
+     "7",
+     "21",
+     "",
+     ""
+    ],
+    [
+     "11",
+     "12",
+     "11",
+     "—",
+     "",
+     "4",
+     "4",
+     "7",
+     "8",
+     "18",
+     "4",
+     "21",
+     ""
+    ],
+    [
+     "4",
+     "",
+     "",
+     "",
+     "—",
+     "4",
+     "4",
+     "8",
+     "8",
+     "18",
+     "4",
+     "",
+     "13"
+    ],
+    [
+     "4",
+     "4",
+     "4",
+     "7",
+     "8",
+     "—",
+     "",
+     "11",
+     "11",
+     "21",
+     "",
+     "4",
+     "18"
+    ],
+    [
+     "4",
+     "4",
+     "4",
+     "8",
+     "8",
+     "",
+     "—",
+     "4",
+     "",
+     "",
+     "13",
+     "4",
+     "18"
+    ],
+    [
+     "7",
+     "8",
+     "7",
+     "4",
+     "4",
+     "11",
+     "11",
+     "—",
+     "",
+     "",
+     "21",
+     "18",
+     "4"
+    ],
+    [
+     "8",
+     "8",
+     "8",
+     "4",
+     "4",
+     "4",
+     "",
+     "",
+     "—",
+     "13",
+     "",
+     "18",
+     "4"
+    ],
+    [
+     "10",
+     "10",
+     "10",
+     "0",
+     "0",
+     "0",
+     "",
+     "",
+     "0",
+     "—",
+     "",
+     "",
+     ""
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "7",
+     "7",
+     "",
+     "1",
+     "0",
+     "",
+     "",
+     "—",
+     "",
+     ""
+    ],
+    [
+     "",
+     "0",
+     "",
+     "0",
+     "",
+     "7",
+     "7",
+     "0",
+     "0",
+     "",
+     "",
+     "—",
+     ""
+    ],
+    [
+     "0",
+     "",
+     "",
+     "",
+     "0",
+     "0",
+     "0",
+     "7",
+     "7",
+     "",
+     "",
+     "",
+     "—"
+    ]
+   ],
+   "indice": [
+    "1-5 (N2)",
+    "1-9(1) (N3)",
+    "1 BRT (N1)",
+    "2-6 (S1)",
+    "2-9(2) (S2)",
+    "3-7 (O1)",
+    "3-9(3) (O2)",
+    "4-8 (E1)",
+    "4-9(4) (E2)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ]
+  },
+  "matriz": {
+   "columnas": [
+    "1-5 (N2)",
+    "1-9(1) (N3)",
+    "1 BRT (N1)",
+    "2-6 (S1)",
+    "2-9(2) (S2)",
+    "3-7 (O1)",
+    "3-9(3) (O2)",
+    "4-8 (E1)",
+    "4-9(4) (E2)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ],
+   "filas": [
+    [
+     "D",
+     "",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     "I"
+    ],
+    [
+     "",
+     "D",
+     "",
+     "I",
+     "",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     ""
+    ],
+    [
+     "I",
+     "",
+     "—",
+     "I",
+     "",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     ""
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "D",
+     "",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     ""
+    ],
+    [
+     "I",
+     "",
+     "",
+     "",
+     "D",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     "I"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "D",
+     "",
+     "I",
+     "I",
+     "I",
+     "",
+     "I",
+     "I"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     "D",
+     "I",
+     "",
+     "",
+     "I",
+     "I",
+     "I"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "D",
+     "",
+     "",
+     "I",
+     "I",
+     "I"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     "",
+     "D",
+     "I",
+     "",
+     "I",
+     "I"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     "",
+     "I",
+     "—",
+     "",
+     "",
+     ""
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     "I",
+     "I",
+     "",
+     "",
+     "—",
+     "",
+     ""
+    ],
+    [
+     "",
+     "I",
+     "",
+     "I",
+     "",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     "",
+     "—",
+     ""
+    ],
+    [
+     "I",
+     "",
+     "",
+     "",
+     "I",
+     "I",
+     "I",
+     "I",
+     "I",
+     "",
+     "",
+     "",
+     "—"
+    ]
+   ],
+   "indice": [
+    "1-5 (N2)",
+    "1-9(1) (N3)",
+    "1 BRT (N1)",
+    "2-6 (S1)",
+    "2-9(2) (S2)",
+    "3-7 (O1)",
+    "3-9(3) (O2)",
+    "4-8 (E1)",
+    "4-9(4) (E2)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ]
+  },
+  "entre_grupos": {
+   "columnas": [
+    "1-5 (N2)",
+    "1-9(1) (N3)",
+    "1 BRT (N1)",
+    "2-6 (S1)",
+    "2-9(2) (S2)",
+    "3-7 (O1)",
+    "3-9(3) (O2)",
+    "4-8 (E1)",
+    "4-9(4) (E2)"
+   ],
+   "filas": [
+    [
+     "1D",
+     "",
+     "2M 3D",
+     "4M 4D",
+     "1X",
+     "4M 3D",
+     "1X",
+     "4M 3D",
+     "2X"
+    ],
+    [
+     "",
+     "1D",
+     "",
+     "1X",
+     "",
+     "2X",
+     "2M 1D",
+     "1X",
+     "2M 1D"
+    ],
+    [
+     "2M 3D",
+     "",
+     "",
+     "1M 1D",
+     "",
+     "2M 2D",
+     "1X",
+     "2M 2D",
+     "1X"
+    ],
+    [
+     "4M 4D",
+     "1X",
+     "1M 1D",
+     "1D",
+     "",
+     "4M 3D",
+     "2X",
+     "4M 3D",
+     "1X"
+    ],
+    [
+     "1X",
+     "",
+     "",
+     "",
+     "1D",
+     "1X",
+     "2M 1D",
+     "2X",
+     "2M 1D"
+    ],
+    [
+     "4M 3D",
+     "2X",
+     "2M 2D",
+     "4M 3D",
+     "1X",
+     "1D",
+     "",
+     "4M 4D",
+     "1X"
+    ],
+    [
+     "1X",
+     "2M 1D",
+     "1X",
+     "2X",
+     "2M 1D",
+     "",
+     "1D",
+     "1X",
+     ""
+    ],
+    [
+     "4M 3D",
+     "1X",
+     "2M 2D",
+     "4M 3D",
+     "2X",
+     "4M 4D",
+     "1X",
+     "1D",
+     ""
+    ],
+    [
+     "2X",
+     "2M 1D",
+     "1X",
+     "1X",
+     "2M 1D",
+     "1X",
+     "",
+     "",
+     "1D"
+    ]
+   ],
+   "indice": [
+    "1-5 (N2)",
+    "1-9(1) (N3)",
+    "1 BRT (N1)",
+    "2-6 (S1)",
+    "2-9(2) (S2)",
+    "3-7 (O1)",
+    "3-9(3) (O2)",
+    "4-8 (E1)",
+    "4-9(4) (E2)"
+   ]
+  },
+  "rotacionales": {
+   "columnas": [
+    "Movimiento rotacional",
+    "Equivalente RILSA",
+    "Giro equivalente",
+    "Carril de entrada",
+    "Carril del anillo",
+    "Arco (grados)",
+    "Recorrido en el anillo (m)"
+   ],
+   "filas": [
+    [
+     "N→E, 3.ª salida",
+     "5",
+     "Izquierda",
+     "N2",
+     "1 de 2, desde la isla",
+     "192",
+     "56.9"
+    ],
+    [
+     "N→S, 2.ª salida",
+     "1",
+     "Directo",
+     "N2",
+     "1 de 2, desde la isla",
+     "94",
+     "28.0"
+    ],
+    [
+     "N→S, 2.ª salida",
+     "1",
+     "Directo",
+     "N3",
+     "2 de 2, desde la isla",
+     "96",
+     "35.3"
+    ],
+    [
+     "N→S, 2.ª salida",
+     "1 BRT",
+     "Directo",
+     "N1",
+     "1 de 2, desde la isla",
+     "104",
+     "30.7"
+    ],
+    [
+     "N→O, 1.ª salida",
+     "9(1)",
+     "Derecha",
+     "N3",
+     "2 de 2, desde la isla",
+     "14",
+     "5.0"
+    ],
+    [
+     "S→O, 3.ª salida",
+     "6",
+     "Izquierda",
+     "S1",
+     "1 de 2, desde la isla",
+     "199",
+     "59.2"
+    ],
+    [
+     "S→N, 2.ª salida",
+     "2",
+     "Directo",
+     "S1",
+     "1 de 2, desde la isla",
+     "109",
+     "32.5"
+    ],
+    [
+     "S→N, 2.ª salida",
+     "2",
+     "Directo",
+     "S2",
+     "2 de 2, desde la isla",
+     "111",
+     "40.7"
+    ],
+    [
+     "S→E, 1.ª salida",
+     "9(2)",
+     "Derecha",
+     "S2",
+     "2 de 2, desde la isla",
+     "21",
+     "7.7"
+    ],
+    [
+     "O→N, 3.ª salida",
+     "7",
+     "Izquierda",
+     "O1",
+     "1 de 2, desde la isla",
+     "199",
+     "59.2"
+    ],
+    [
+     "O→E, 2.ª salida",
+     "3",
+     "Directo",
+     "O1",
+     "1 de 2, desde la isla",
+     "109",
+     "32.5"
+    ],
+    [
+     "O→E, 2.ª salida",
+     "3",
+     "Directo",
+     "O2",
+     "2 de 2, desde la isla",
+     "111",
+     "40.7"
+    ],
+    [
+     "O→S, 1.ª salida",
+     "9(3)",
+     "Derecha",
+     "O2",
+     "2 de 2, desde la isla",
+     "14",
+     "5.0"
+    ],
+    [
+     "E→S, 3.ª salida",
+     "8",
+     "Izquierda",
+     "E1",
+     "1 de 2, desde la isla",
+     "192",
+     "56.9"
+    ],
+    [
+     "E→O, 2.ª salida",
+     "4",
+     "Directo",
+     "E1",
+     "1 de 2, desde la isla",
+     "109",
+     "32.5"
+    ],
+    [
+     "E→O, 2.ª salida",
+     "4",
+     "Directo",
+     "E2",
+     "2 de 2, desde la isla",
+     "111",
+     "40.7"
+    ],
+    [
+     "E→N, 1.ª salida",
+     "9(4)",
+     "Derecha",
+     "E2",
+     "2 de 2, desde la isla",
+     "21",
+     "7.7"
+    ]
+   ],
+   "indice": null
+  }
+ },
+ "partial": {
+  "X": 18,
+  "M": 39,
+  "ciclo": 110,
+  "fases": 5,
+  "saturacion": "0.78",
+  "incumplimientos": 1,
+  "planeamiento": {
+   "columnas": [
+    "Fase",
+    "Grupos con verde",
+    "y crítico",
+    "Verde (s)",
+    "Amarillo (s)",
+    "Todo rojo (s)",
+    "Rojo (s)",
+    "Duración (s)"
+   ],
+   "filas": [
+    [
+     "1",
+     "1-5-9(1)",
+     "0.106",
+     "15",
+     "3",
+     "18",
+     "92",
+     "36"
+    ],
+    [
+     "2",
+     "21, 22, 24",
+     "0.0",
+     "17",
+     "0",
+     "0",
+     "93",
+     "17"
+    ],
+    [
+     "3",
+     "4-8-9(4)",
+     "0.093",
+     "14",
+     "3",
+     "1",
+     "93",
+     "18"
+    ],
+    [
+     "4",
+     "2-6-9(2)",
+     "0.104",
+     "15",
+     "3",
+     "8",
+     "92",
+     "26"
+    ],
+    [
+     "5",
+     "1 BRT",
+     "0.036",
+     "6",
+     "3",
+     "4",
+     "101",
+     "13"
+    ]
+   ],
+   "indice": null
+  },
+  "por_usuario": {
+   "columnas": [
+    "Usuarios",
+    "Cruces X",
+    "Convergencias M",
+    "Divergencias D",
+    "Proximidad",
+    "Con peatones"
+   ],
+   "filas": [
+    [
+     "vehicle y vehicle",
+     "16",
+     "32",
+     "32",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y brt",
+     "2",
+     "7",
+     "8",
+     "0",
+     "0"
+    ],
+    [
+     "vehicle y ped",
+     "0",
+     "0",
+     "0",
+     "0",
+     "32"
+    ],
+    [
+     "brt y ped",
+     "0",
+     "0",
+     "0",
+     "0",
+     "2"
+    ]
+   ],
+   "indice": null
+  },
+  "hallazgos": [
+   "No cumple | Parámetros | Velocidad de despeje, giros cerrados | Se usa 7 m/s; máximo 5. | Manual de Señalización Vial de Colombia 2024, 4.4.4",
+   "Advertencia | Acceso Norte | Carriles del anillo | Entran 3 carriles y el anillo tiene 2: al menos dos se unen al entrar. | Criterio HASIC, glorietas (el Manual 2024 no fija este valor)",
+   "Advertencia | Acceso Oeste | Entrada sin semáforo | Cede el paso a quien circula por el anillo y al peatón. Requiere la señal SR-02 y su demarcación. Su capacidad se estima con el HCM y no depende del ciclo. | Manual de Señalización Vial de Colombia 2024, 2.2.3, señal SR-02, y 2.3, señal SP-20",
+   "Cumple | Acceso Norte | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Norte | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Norte | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Norte | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Norte | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Norte | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Sur | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Sur | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Sur | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Sur | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Sur | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Sur | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Oeste | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Oeste | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Oeste | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Acceso Este | Caras de semáforo | Tiene 2; mínimo 2 para 2 carriles. | Manual de Señalización Vial de Colombia 2024, 4.5.3",
+   "Cumple | Acceso Este | Línea de detención | Ancho de 0.50 m; entre 0.40 y 0.60 m. | Manual de Señalización Vial de Colombia 2024, 3.15.1.1 y 3.18.3",
+   "Cumple | Acceso Este | Señal SP-23 | A 80 m; para 50 km/h se recomiendan 30 m o más. | Manual de Señalización Vial de Colombia 2024, tabla 2.11b, condición de detención",
+   "Cumple | Acceso Este | Ancho de cebra | 2.00 m; mínimo 2.00 m para 150 peatones/h. | Manual de Señalización Vial de Colombia 2024, 3.18.5.1, figura 3-45, y 6.1.3.6, tabla 6-2",
+   "Cumple | Acceso Este | Distancia línea de detención a cebra | 1.20 m; mínimo 1.20 m. | Manual de Señalización Vial de Colombia 2024, 3.18.3",
+   "Cumple | Acceso Este | Semáforo peatonal | Caras peatonales: 2; se espera una en cada extremo. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.4",
+   "Cumple | Intersección | Núcleo | Los 130 puntos de conflicto y las cebras están dentro del núcleo, que termina en las líneas de detención. Hay 1 más donde nace un carril, sobre la calzada de su acceso. | Criterio HASIC, núcleo de la intersección (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Norte | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Sur | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Oeste | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Este | Cebra en la glorieta | A 20.0 m del anillo; se recomiendan 20 m o más, para que el peatón no cruce donde los vehículos entran y salen. | Manual de Señalización Vial de Colombia 2024, 6.1.3.8",
+   "Cumple | Acceso Norte | Ancho de carril BRT | 3.50 m (entrada); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Acceso Sur | Ancho de carril BRT | 3.50 m (salida); se recomiendan 3.25 m o más. | Criterio HASIC, carriles BRT (el Manual 2024 no fija este valor)",
+   "Cumple | Separador N | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador N | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Norte; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 10.1 m, con verde mínimo de 13 s y despeje de 10 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador S | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador S | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Sur; mínimo 1.80 m. El cruce queda en tramos de 10.1 y 6.6 m, con verde mínimo de 13 s y despeje de 10 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador O | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador O | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Oeste; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 6.6 m, con verde mínimo de 10 s y despeje de 7 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Separador E | Ubicación en el acceso | Va de 1.0 a 27.0 m del borde del cruce, a 0.00 m del eje. No invade carriles. | Criterio HASIC, islas (el Manual 2024 no fija este valor)",
+   "Cumple | Separador E | Refugio peatonal | Ocupa 2.00 m de la cebra del acceso Este; mínimo 1.80 m. El cruce queda en tramos de 6.6 y 6.6 m, con verde mínimo de 10 s y despeje de 7 s. | Manual de Señalización Vial de Colombia 2024, 4.5.3 y 4.6.8.4",
+   "Cumple | Plan | Duración del ciclo | 110 s; se recomienda entre 60 y 120 s. | Manual de Señalización Vial de Colombia 2024, 4.8.6",
+   "Cumple | Plan | Seguridad del plan | Todos los pares en conflicto respetan su entretiempo y los verdes mínimos. | Manual de Señalización Vial de Colombia 2024, 4.4.4"
+  ],
+  "D": 40,
+  "lugares": [
+   [
+    "X: Cruce",
+    "18",
+    "10"
+   ],
+   [
+    "M: Convergencia",
+    "39",
+    "8"
+   ],
+   [
+    "D: Divergencia",
+    "40",
+    "9"
+   ]
+  ],
+  "entretiempos": {
+   "columnas": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ],
+   "filas": [
+    [
+     "—",
+     "4",
+     "11",
+     "",
+     "4",
+     "4",
+     "17",
+     "",
+     "21"
+    ],
+    [
+     "7",
+     "—",
+     "4",
+     "",
+     "4",
+     "7",
+     "21",
+     "",
+     ""
+    ],
+    [
+     "12",
+     "11",
+     "—",
+     "",
+     "8",
+     "18",
+     "4",
+     "",
+     "13"
+    ],
+    [
+     "",
+     "",
+     "",
+     "—",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "8",
+     "8",
+     "4",
+     "",
+     "—",
+     "13",
+     "21",
+     "",
+     "4"
+    ],
+    [
+     "10",
+     "10",
+     "0",
+     "",
+     "0",
+     "—",
+     "",
+     "",
+     ""
+    ],
+    [
+     "0",
+     "0",
+     "7",
+     "",
+     "0",
+     "",
+     "—",
+     "",
+     ""
+    ],
+    [
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "—",
+     ""
+    ],
+    [
+     "0",
+     "",
+     "0",
+     "",
+     "7",
+     "",
+     "",
+     "",
+     "—"
+    ]
+   ],
+   "indice": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ]
+  },
+  "matriz": {
+   "columnas": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ],
+   "filas": [
+    [
+     "D",
+     "I",
+     "I",
+     "P",
+     "I",
+     "I",
+     "I",
+     "P",
+     "I"
+    ],
+    [
+     "I",
+     "—",
+     "I",
+     "P",
+     "I",
+     "I",
+     "I",
+     "",
+     ""
+    ],
+    [
+     "I",
+     "I",
+     "D",
+     "P",
+     "I",
+     "I",
+     "I",
+     "P",
+     "I"
+    ],
+    [
+     "P",
+     "P",
+     "P",
+     "D",
+     "P",
+     "P",
+     "P",
+     "P",
+     "P"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "P",
+     "D",
+     "I",
+     "I",
+     "P",
+     "I"
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "P",
+     "I",
+     "—",
+     "",
+     "",
+     ""
+    ],
+    [
+     "I",
+     "I",
+     "I",
+     "P",
+     "I",
+     "",
+     "—",
+     "",
+     ""
+    ],
+    [
+     "P",
+     "",
+     "P",
+     "P",
+     "P",
+     "",
+     "",
+     "—",
+     ""
+    ],
+    [
+     "I",
+     "",
+     "I",
+     "P",
+     "I",
+     "",
+     "",
+     "",
+     "—"
+    ]
+   ],
+   "indice": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)",
+    "21",
+    "22",
+    "23",
+    "24"
+   ]
+  },
+  "entre_grupos": {
+   "columnas": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)"
+   ],
+   "filas": [
+    [
+     "2D",
+     "2M 3D",
+     "2X 4M 4D",
+     "3X 6M 4D",
+     "3X 6M 4D"
+    ],
+    [
+     "2M 3D",
+     "",
+     "1M 1D",
+     "1X 2M 2D",
+     "1X 2M 2D"
+    ],
+    [
+     "2X 4M 4D",
+     "1M 1D",
+     "2D",
+     "3X 6M 4D",
+     "3X 6M 4D"
+    ],
+    [
+     "3X 6M 4D",
+     "1X 2M 2D",
+     "3X 6M 4D",
+     "2D",
+     "2X 4M 4D"
+    ],
+    [
+     "3X 6M 4D",
+     "1X 2M 2D",
+     "3X 6M 4D",
+     "2X 4M 4D",
+     "2D"
+    ]
+   ],
+   "indice": [
+    "1-5-9(1)",
+    "1 BRT",
+    "2-6-9(2)",
+    "3-7-9(3)",
+    "4-8-9(4)"
+   ]
+  },
+  "rotacionales": {
+   "columnas": [
+    "Movimiento rotacional",
+    "Equivalente RILSA",
+    "Giro equivalente",
+    "Carril de entrada",
+    "Carril del anillo",
+    "Arco (grados)",
+    "Recorrido en el anillo (m)"
+   ],
+   "filas": [
+    [
+     "N→E, 3.ª salida",
+     "5",
+     "Izquierda",
+     "N2",
+     "1 de 2, desde la isla",
+     "192",
+     "56.9"
+    ],
+    [
+     "N→S, 2.ª salida",
+     "1",
+     "Directo",
+     "N2",
+     "1 de 2, desde la isla",
+     "94",
+     "28.0"
+    ],
+    [
+     "N→S, 2.ª salida",
+     "1",
+     "Directo",
+     "N3",
+     "2 de 2, desde la isla",
+     "96",
+     "35.3"
+    ],
+    [
+     "N→S, 2.ª salida",
+     "1 BRT",
+     "Directo",
+     "N1",
+     "1 de 2, desde la isla",
+     "104",
+     "30.7"
+    ],
+    [
+     "N→O, 1.ª salida",
+     "9(1)",
+     "Derecha",
+     "N3",
+     "2 de 2, desde la isla",
+     "14",
+     "5.0"
+    ],
+    [
+     "S→O, 3.ª salida",
+     "6",
+     "Izquierda",
+     "S1",
+     "1 de 2, desde la isla",
+     "199",
+     "59.2"
+    ],
+    [
+     "S→N, 2.ª salida",
+     "2",
+     "Directo",
+     "S1",
+     "1 de 2, desde la isla",
+     "109",
+     "32.5"
+    ],
+    [
+     "S→N, 2.ª salida",
+     "2",
+     "Directo",
+     "S2",
+     "2 de 2, desde la isla",
+     "111",
+     "40.7"
+    ],
+    [
+     "S→E, 1.ª salida",
+     "9(2)",
+     "Derecha",
+     "S2",
+     "2 de 2, desde la isla",
+     "21",
+     "7.7"
+    ],
+    [
+     "O→N, 3.ª salida",
+     "7",
+     "Izquierda",
+     "O1",
+     "1 de 2, desde la isla",
+     "199",
+     "59.2"
+    ],
+    [
+     "O→E, 2.ª salida",
+     "3",
+     "Directo",
+     "O1",
+     "1 de 2, desde la isla",
+     "109",
+     "32.5"
+    ],
+    [
+     "O→E, 2.ª salida",
+     "3",
+     "Directo",
+     "O2",
+     "2 de 2, desde la isla",
+     "111",
+     "40.7"
+    ],
+    [
+     "O→S, 1.ª salida",
+     "9(3)",
+     "Derecha",
+     "O2",
+     "2 de 2, desde la isla",
+     "14",
+     "5.0"
+    ],
+    [
+     "E→S, 3.ª salida",
+     "8",
+     "Izquierda",
+     "E1",
+     "1 de 2, desde la isla",
+     "192",
+     "56.9"
+    ],
+    [
+     "E→O, 2.ª salida",
+     "4",
+     "Directo",
+     "E1",
+     "1 de 2, desde la isla",
+     "109",
+     "32.5"
+    ],
+    [
+     "E→O, 2.ª salida",
+     "4",
+     "Directo",
+     "E2",
+     "2 de 2, desde la isla",
+     "111",
+     "40.7"
+    ],
+    [
+     "E→N, 1.ª salida",
+     "9(4)",
+     "Derecha",
+     "E2",
+     "2 de 2, desde la isla",
+     "21",
+     "7.7"
+    ]
+   ],
+   "indice": null
+  }
+ },
+ "recarga_identica": true,
+ "modo_sencillo": {
+  "ciclo": 70
+ },
+ "errores": [],
+ "solicitudes_de_red": []
+}

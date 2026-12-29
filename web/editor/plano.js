@@ -19,6 +19,15 @@ async function menuEditor(e, lista, boton) {
   }
   await cambiar('seleccionar', ...sel);
   const [que, a, s, i] = sel;
+  if (que === 'anillo') {
+    titulo('Glorieta');
+    for (const [m, n] of Object.entries(MODO_SEMAFORO)) boton(`Semáforos: ${n.toLowerCase()}`, ['modo_semaforos', m], cruce().roundabout.signal_mode === m);
+    lista.push('<hr>');
+    for (const n of [1, 2, 3]) boton(`Anillo de ${n} ${n > 1 ? 'carriles' : 'carril'}`, ['carriles_anillo', n], cruce().roundabout.ring_lanes.length === n);
+    lista.push('<hr>');
+    islasAqui();
+    return;
+  }
   if (que === 'isla') {
     titulo(cruce().islands[a].id);
     boton('Eliminar', ['quitar_isla', a]);
