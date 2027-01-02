@@ -44,7 +44,7 @@ class Sesion:
         escena = Escena(geo, self.acceso, self.ver_conflictos)
         return _json({
             "version": __version__,
-            "inter": inter.a_dict(),
+            "inter": inter.a_dict(completo=True),
             "acceso": self.acceso,
             "accesos": [[a, NOMBRE_ACCESO[a]] for a in inter.accesos],
             "faltan": [[a, NOMBRE_ACCESO[a]] for a in ACCESOS if a not in inter.accesos],
@@ -211,6 +211,7 @@ class Sesion:
             "hallazgos": hallazgos(ev),
             "planeamiento": _tabla(t.planeamiento(res, ev)), "grupos": _tabla(t.grupos(res, ev)),
             "desempeno": _tabla(t.desempeno(res, ev)),
+            "contraste": [[s.titulo, s.nota, _tabla(s.tabla)] for s in t.contraste(res, ev)],
             "vissim": _tabla(t.vissim_grupos(res, ev)) if ev.plan.fases else None,
         } for nombre, ev in self._planes()]
         return _json({

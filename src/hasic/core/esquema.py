@@ -217,6 +217,10 @@ _ACCESS = _objeto({
         "faces": _num(0, 8, 2), "sp23_m": _num(0, 500, 80, True), "ahead_m": _num(0, 30, 0),
         "lateral_m": _lista(_num(-60, 60, None, True), 0, 24),
     }),
+    "operation": _objeto({
+        "parking": _bool(False), "parking_maneuvers_per_hour": _num(0, 180, 0),
+        "stopping_buses_per_hour": _num(0, 250, 0), "arrival_type": _num(1, 6, 3),
+        "initial_queue_per_lane": _num(0, 500, 0), "upstream_vc": _num(0, 1, 0)}),
     "volumes": _objeto({
         "vehicle": _por_movimiento({k: _conteo for k in list(_VOLUMEN)[:-1]} | {"phf": _fhp}),
         "brt": _por_movimiento({"buses": _conteo, "phf": _fhp}),
@@ -502,7 +506,7 @@ def _acceso(a: dict) -> Acceso:
     giro_de = {codigo(a["id"], g): g for g in giros_de(a["id"])}
     carriles = {s: [Carril(c["width_m"], [giro_de[m] for m in c["movements"]], c["type"], c["length_m"], c["gap_m"])
                     for c in a["lanes"] if c["direction"] == s] for s in ("in", "out")}
-    cebra, sep = a["crosswalk"], a["splitter_island"]
+    cebra, sep, opera = a["crosswalk"], a["splitter_island"], a["operation"]
     ciclo, canal = cebra["bike_crossing"], a["right_turn_channel"]
     centro = sep["width_m"] if sep["median_width_m"] is None else sep["median_width_m"]
 
@@ -530,6 +534,9 @@ def _acceso(a: dict) -> Acceso:
         ancho_linea_detencion=a["stop_line"]["width_m"],
         caras_semaforo=a["signals"]["faces"], distancia_sp23=a["signals"]["sp23_m"],
         avance_semaforo=a["signals"]["ahead_m"], laterales_semaforo=a["signals"]["lateral_m"],
+        estacionamiento=opera["parking"], maniobras=opera["parking_maneuvers_per_hour"],
+        buses_paradero=opera["stopping_buses_per_hour"], tipo_llegada=int(opera["arrival_type"]),
+        cola_inicial=opera["initial_queue_per_lane"], saturacion_aguas_arriba=opera["upstream_vc"],
     )
 
 

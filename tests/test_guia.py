@@ -12,9 +12,9 @@ from guia import ancla, guia
 TEXTO = (RAIZ / "docs/guia_de_uso.md").read_text(encoding="utf-8")
 # En negrita que no son nombres de la pantalla, sino énfasis o acciones.
 ENFASIS = {"desde donde llegan", "entrada", "salida", "Clic derecho", "Por el separador.", "Junto al andén.", "Junto a la cebra.",
-           "Carril de bicicletas en la calzada.", "por hora", "No cambia la capacidad del carril", "Qué cambia", "Barra superior.",
+           "Carril de bicicletas en la calzada.", "por hora", "Qué cambia", "Barra superior.",
            "Pestañas de datos.", "Elemento elegido.", "Resumen.", "Pestañas de resultados.", "Dibujo.",
-           "No cambia el verde ni reduce la capacidad de los giros", "de la salida"}
+           "de la salida"}
 
 
 def test_los_nombres_en_negrita_estan_en_la_pantalla():

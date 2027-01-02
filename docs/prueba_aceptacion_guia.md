@@ -1,4 +1,4 @@
-# Prueba de la guía de uso (0.10.1)
+# Prueba de la guía de uso (0.11.0)
 
 Hecha el 2027-01-02 sobre `web/hasic.html`, abierta como archivo local y sin red. Se repite con
 `node tests/aceptacion_guia.js <carpeta>`.

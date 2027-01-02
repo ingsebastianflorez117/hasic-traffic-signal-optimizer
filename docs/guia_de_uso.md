@@ -263,13 +263,20 @@ lo compara con la norma.
 | Radio de esquina | 6 m | El recorrido de la derecha, su capacidad y los entretiempos |
 | Radio de entrada y Radio de salida | 30 y 40 m | Solo en glorietas: recorridos y revisión INVIAS |
 | Izquierda | La general, de Parámetros | Si avanza con el directo de enfrente o necesita fase aparte |
+| Tipo de llegada | 3 | La demora. 1: los grupos llegan en rojo; 3: al azar; 5: llegan en verde, por una onda verde |
+| Cola inicial por carril | 0 | La demora y la cola. Es la que ya espera al empezar los 15 minutos |
+| Saturación de la intersección anterior | 0 | La demora: baja si el semáforo anterior dosifica las llegadas. 0 si está aislada |
+| Estacionamiento junto al carril derecho, Maniobras de estacionamiento | No, 0 | La capacidad del último carril mixto, solo con la saturación ajustada |
+| Buses que paran junto al carril derecho | 0 | Lo mismo, por los paraderos a menos de 76 m de la línea |
+
+Los seis últimos están en **Operación: llegadas, colas y paraderos**. Con los valores iniciales no cambian nada.
 
 ### Carril
 
 | Dato | Al empezar | Qué cambia |
 |---|---|---|
 | Tipo | Mixto | El usuario que lo usa. BRT y bicicletas tienen su propio semáforo |
-| Ancho | 3,30 m | Recorridos, longitud de la cebra y entretiempos. **No cambia la capacidad del carril** |
+| Ancho | 3,30 m | Recorridos, longitud de la cebra y entretiempos. La capacidad, solo con la saturación ajustada |
 | Movimientos | Todos | Los grupos semafóricos, las fases y el ciclo |
 | Longitud | La del acceso | Si es menor, el carril nace más cerca. La capacidad no se reduce por esa longitud |
 | Separador antes del carril | 0 | Abre una calzada lateral. Desde 1,80 m sirve de refugio |
@@ -285,7 +292,7 @@ Un movimiento marcado en un carril recibe verde aunque su volumen sea cero. Desm
 | Cruzar por mitades | No | Cada mitad tiene su código, su semáforo y su tiempo |
 | Cicloruta junto a la cebra | No | Agrega el cruce de bicicletas |
 | Retranqueo | 2 m | Distancias de despeje y entrada, y con ellas los entretiempos |
-| Volumen peatonal | 0 | Solo revisión del ancho. **No cambia el verde ni reduce la capacidad de los giros** |
+| Volumen peatonal | 0 | Revisión del ancho. Con la saturación ajustada, también la capacidad de las derechas que ceden a esos peatones |
 | Caras peatonales | 2 | Solo revisión |
 
 ### Separador
@@ -355,6 +362,7 @@ Nacen con los valores del Manual de Señalización Vial 2024, de RILSA y de los 
 | Despeje, giros cerrados | 7 m/s | El Manual fija 5 m/s con radio menor a 10 m. Con 7 aparece un incumplimiento, y es una decisión de este proyecto |
 | Velocidad de entrada | 25,2 km/h | Es la del Manual. Con 40 km/h, la de RILSA, los entretiempos son más largos |
 | Equivalencias | Moto 0,33; bus 2,25; camión 2,5 | Cuando tenga mediciones locales. La de las motos pesa mucho en Colombia |
+| Capacidad | Radios de giro (Webster) | Escoja **Saturación ajustada (Ingeniería de Tránsito)** para que cuenten el ancho del carril, los peatones, el flujo opuesto, el estacionamiento y los paraderos. Vea [Contraste](#contraste-con-ingeniería-de-tránsito) |
 | Saturación base por carril | 1650 ADE por hora de verde | Cuando la mida en campo |
 | Factor del sitio | 1,00 | 0,85 en un entorno desfavorable, 1,20 en uno muy bueno |
 
@@ -378,7 +386,8 @@ Estos valores no se escriben. Salen de los datos anteriores.
 | Saturación por carril | Volúmenes en ADE, FHP, giros y pendiente | Desempeño |
 | Fases y su orden | La matriz y la demora: se prueban las combinaciones y se ordenan de menor a mayor demora | Fases y Alternativas |
 | Ciclo y verdes | La carga de cada fase y los tiempos perdidos | Planeamiento |
-| Demora, nivel de servicio y cola | Ciclo, verdes y saturación | Desempeño |
+| Demora, nivel de servicio y cola | Ciclo, verdes, saturación y datos de operación | Desempeño |
+| Comparación con otro método de capacidad | Las fórmulas de Ingeniería de Tránsito | Contraste |
 | Cumplimiento | La geometría y los tiempos comparados con la norma, con su numeral | Diagnóstico |
 
 El entretiempo de un par de grupos es el mayor entre todos sus puntos de conflicto:
@@ -388,6 +397,29 @@ El entretiempo de un par de grupos es el mayor entre todos sus puntos de conflic
 Se redondea hacia arriba al segundo y nunca es menor que el amarillo más 1 s. La pestaña **Entretiempos** muestra debajo de la matriz
 las distancias y tiempos del punto que rige en cada par.
 
+### Contraste con Ingeniería de Tránsito
+
+La pestaña **Contraste** aplica al plan elegido las fórmulas del libro «Ingeniería de Tránsito. Fundamentos y aplicaciones», de Cal y
+Mayor y Cárdenas (9.ª edición). Solo compara: no cambia el plan.
+
+| Tabla | Para qué sirve |
+|---|---|
+| Las mismas fases con los dos métodos de capacidad | Ciclo, verdes y demora que daría cada método con esas fases, el ciclo óptimo y el intervalo de 75 a 150 % donde la demora aumenta poco |
+| Flujo de saturación por carril | Cuánto quita o agrega cada factor: ancho, pendiente, estacionamiento, buses y giros |
+| Intervalo de cambio por acceso | Amarillo y todo rojo del libro frente a los entretiempos de HASIC. Una diferencia negativa indica que el libro pide más tiempo |
+| Cola en un ciclo promedio | Cuándo se disipa la cola, qué parte de los vehículos se detiene y cuánto mide la cola |
+| Demora por acceso | La demora y el nivel de servicio de cada acceso |
+
+Los dos métodos parten de la misma **Saturación base por carril**. En la saturación ajustada:
+
+- El ancho resta 4 % por debajo de 3,05 m y suma 4 % por encima de 3,93 m.
+- La derecha equivale a 1,18 automóviles que siguen de frente sin peatones, y a 2,14 con 800 peatones por hora o más en la cebra de salida.
+- La izquierda que cede equivale a entre 1,1 y 15 automóviles, según el flujo y los carriles de enfrente. Con fase propia equivale a 1,05.
+- **Equivalencia, izquierda opuesta** no se usa, porque la reemplaza esa tabla.
+
+Si quiere usar la saturación ajustada en el plan, cámbiela en **Parámetros**. Los entretiempos siguen saliendo del Manual y de RILSA con
+los dos métodos.
+
 ### Lo que se dibuja y no se calcula
 
 - La cicloruta junto al andén.
@@ -396,9 +428,10 @@ las distancias y tiempos del punto que rige en cada par.
 
 ### Lo que HASIC no tiene en cuenta
 
-- El efecto de los peatones sobre la capacidad de los giros.
-- El ancho del carril sobre la capacidad.
-- Estacionamiento, paraderos, pavimento y visibilidad. Use **Factor del sitio**.
+- El ancho del carril, los peatones, el estacionamiento y los paraderos, si la capacidad se calcula por radios de giro. Use la saturación
+  ajustada.
+- El efecto de los peatones sobre la izquierda, con ninguno de los dos métodos.
+- El pavimento, la visibilidad y el tipo de zona. Use **Factor del sitio**; el libro propone 0,90 en el centro de una ciudad.
 - La coordinación con semáforos vecinos y los controles accionados.
 
 ## 8. Antes de dar por bueno un resultado

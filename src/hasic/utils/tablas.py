@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
+from typing import NamedTuple
 
 import pandas as pd
 
+from ..core import ingenieria as it
 from ..core.codificacion import (
     BICI,
     CICLO,
+    DIRECTO,
     NOMBRE_ACCESO,
     NOMBRE_GIRO,
     NOMBRE_TIPO,
@@ -26,13 +30,23 @@ from ..core.conflictos import (
 )
 from ..core.demanda import (
     asignar_demanda,
+    cargar_carriles,
+    cargas_de_grupos,
     flujo_de_demanda,
     flujo_en_el_anillo,
     flujo_equivalente,
     secciones_del_anillo,
 )
-from ..core.desempeno import LIMITES_CEDIENDO, LIMITES_NIVEL, nivel_de_servicio
-from ..core.entretiempos import despeje_peatonal, largos_de_tramos, longitud_cruce
+from ..core.desempeno import (
+    LIMITES_CEDIENDO,
+    LIMITES_NIVEL,
+    demora_media,
+    evaluar,
+    nivel_de_servicio,
+    saturacion_critica,
+)
+from ..core.entretiempos import amarillo, despeje_peatonal, largos_de_tramos, longitud_cruce
+from ..core.fases import ciclo_webster, programar
 from ..core.modelo import TIPOS_VEHICULO, Volumen
 from ..core.motor import PlanEvaluado, Resultado
 from .planta import cabezas
@@ -336,10 +350,27 @@ NOTA_SECCIONES = (
     "vehículos mixtos por hora, con e = (e1 + e2)/2, el promedio del ancho de la entrada y el del anillo.")
 
 
+NOTA_VECINOS = (
+    f"Con los datos de operación de los accesos, d = d1·PF + d2 + d3 ({it.FUENTE}, págs. 470 a 473). PF depende del tipo de "
+    "llegada y ya está dentro de d1; la saturación aguas arriba reduce d2, y d3 es la demora por la cola inicial, que también "
+    "se suma a la cola.")
+NOTA_AJUSTADA = (
+    f"Saturación ajustada ({it.FUENTE}, págs. 464 a 467 y 513): s = s0 · sitio · ancho · pendiente · estacionamiento · buses · "
+    "giros, por carril.")
+
+
+def _con_vecinos(res: Resultado) -> bool:
+    return any(c.llegada != it.ALEATORIA or c.cola_inicial or c.aguas_arriba for c in res.carriles)
+
+
 def nota_demora(res: Resultado) -> str:
     """Fórmulas de demora que se usaron: con semáforo, cediendo el paso o las dos."""
     ceden = {c.cede for c in res.carriles}
     notas = [NOTA_DEMORA] if False in ceden or not ceden else []
+    if _con_vecinos(res):
+        notas.append(NOTA_VECINOS)
+    if res.inter.parametros.metodo_capacidad == "ajustada":
+        notas.append(NOTA_AJUSTADA)
     if res.inter.solo_cebras:
         notas.append(NOTA_CEBRAS)
     if True in ceden and not res.inter.glorieta:
@@ -381,7 +412,7 @@ def _total_demora(ev: PlanEvaluado) -> float:
 
 def desglose_demora(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
     """De dónde sale la demora de cada carril y cuánto pesa en la de la intersección."""
-    total, filas = _total_demora(ev), []
+    total, filas, vecinos = _total_demora(ev), [], _con_vecinos(res)
     for r in ev.desempeno:
         c = r.carril
         semaforo = res.grupos[c.grupo].semaforo
@@ -391,6 +422,7 @@ def desglose_demora(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
             "s": "" if c.cede else _num(c.saturacion, 0), "Verde g (s)": "" if c.cede else _num(r.verde_efectivo, 0),
             "g/C": "" if c.cede else _num(r.verde_efectivo / ev.plan.ciclo, 3), "c = s·g/C": _num(r.capacidad, 0),
             "x = q/c": _num(r.saturacion, 2), "d1 (s)": _num(r.d1), "d2 (s)": _num(r.d2),
+            **({"PF": _num(r.pf, 2), "d3 (s)": _num(r.d3)} if vecinos else {}),
             "d (s/veh)": _num(r.demora), "Nivel": r.nivel,
             "Aporte (%)": _num(100 * r.demora * c.flujo / total) if c.flujo else 0.0,
         })
@@ -495,6 +527,160 @@ def semaforos(res: Resultado) -> pd.DataFrame:
                 "Línea de parada": "",
             })
     return pd.DataFrame(filas)
+
+
+# --- contraste con Ingeniería de Tránsito -------------------------------------------------------
+class Seccion(NamedTuple):
+    titulo: str
+    nota: str
+    tabla: pd.DataFrame
+
+
+METODOS = {"webster": "Radios de giro (Webster)", "ajustada": "Saturación ajustada (Ingeniería de Tránsito)"}
+
+
+def contraste(res: Resultado, ev: PlanEvaluado | None) -> list[Seccion]:
+    """Lo que dan las fórmulas de Ingeniería de Tránsito para el plan elegido. No cambia el plan."""
+    if not ev or ev.sin_semaforos:
+        return []
+    otro = "webster" if res.inter.parametros.metodo_capacidad == "ajustada" else "ajustada"
+    por_metodo = {res.inter.parametros.metodo_capacidad: res.carriles,
+                  otro: cargar_carriles(res.geo, res.grupos, res.puntos, otro)}
+    todas = [
+        Seccion("Las mismas fases con los dos métodos de capacidad", _nota_metodos(res, ev),
+                _metodos(res, ev, por_metodo)),
+        Seccion("Flujo de saturación por carril", NOTA_FACTORES, _factores(res, por_metodo)),
+        Seccion("Intervalo de cambio por acceso", NOTA_INTERVALO, _intervalos(res)),
+        Seccion("Cola en un ciclo promedio", NOTA_ESPERA, _esperas(res, ev)),
+        Seccion("Demora por acceso", "Promedio de la demora de sus carriles, ponderado por el flujo (12.56, pág. 473).",
+                demora_por_acceso(ev)),
+    ]
+    return [s for s in todas if not s.tabla.empty]
+
+
+def _metodos(res: Resultado, ev: PlanEvaluado, por_metodo: dict) -> pd.DataFrame:
+    par, filas = res.inter.parametros, []
+    secuencia = [frozenset(f.grupos) for f in ev.plan.fases]
+    for metodo, rotulo in METODOS.items():
+        carriles = por_metodo[metodo]
+        plan = programar(replace(res.datos, carga=cargas_de_grupos(res.geo, res.grupos, carriles)), secuencia)
+        if plan is None:
+            continue
+        r = evaluar(plan, carriles, par)
+        c0, x, demora = ciclo_webster(plan.tiempo_perdido, plan.carga_total), saturacion_critica(r), demora_media(r)
+        bajo, alto = (_num(k * c0, 0) for k in it.RANGO_CICLO)
+        filas.append({
+            "Capacidad": rotulo + (", en uso" if metodo == par.metodo_capacidad else ""),
+            "Y": _num(plan.carga_total, 3), "L (s)": _num(plan.tiempo_perdido, 0),
+            "Ciclo óptimo Co (s)": _num(c0), "75 a 150 % de Co (s)": f"{bajo} a {alto}",
+            "Ciclo (s)": _num(plan.ciclo, 0), "Verdes (s)": " / ".join(f"{f.verde:.0f}" for f in plan.fases),
+            "Xc": _num(it.saturacion_de_la_interseccion(plan.carga_total, plan.ciclo, plan.tiempo_perdido), 2),
+            "Saturación mayor": _num(x, 2), "Demora (s/veh)": _num(demora), "Nivel": nivel_de_servicio(demora, x),
+        })
+    return pd.DataFrame(filas)
+
+
+def _nota_metodos(res: Resultado, ev: PlanEvaluado) -> str:
+    c0 = ciclo_webster(ev.plan.tiempo_perdido, ev.plan.carga_total)
+    texto = (f"Co = (1,5 L + 5)/(1 - Y) y Xc = Y C/(C - L) ({it.FUENTE}, págs. 512 y 470). El ciclo se ajusta en los dos casos "
+             "a los límites, mínimos y múltiplos de Parámetros. ")
+    if not math.isfinite(c0):
+        return texto + "En el plan elegido Y llega a 1 o más: no hay ciclo que atienda la demanda."
+    dentro = it.RANGO_CICLO[0] * c0 <= ev.plan.ciclo <= it.RANGO_CICLO[1] * c0
+    return texto + (f"El ciclo del plan elegido, {ev.plan.ciclo:.0f} s, está {'dentro' if dentro else 'fuera'} del intervalo de 75 a "
+                    f"150 % de su Co ({0.75 * c0:.0f} a {1.5 * c0:.0f} s), donde la demora aumenta poco.")
+
+
+NOTA_FACTORES = (
+    f"{it.FUENTE}: factores de las págs. 464 a 467 y equivalentes de las vueltas de las tablas 13.4 y 13.5, pág. 513. "
+    "El factor de giros es 1/(1 + Σ p·(E - 1)), con p la proporción del flujo del carril que da la vuelta. El método en uso se "
+    "escoge en Parámetros, en Capacidad. En una glorieta el factor de giros no aplica y se conserva la reducción por radio. "
+    "No se incluye el efecto de los peatones sobre la izquierda, que el libro remite al HCM.")
+
+
+def _factores(res: Resultado, por_metodo: dict) -> pd.DataFrame:
+    filas = []
+    for w, a in zip(por_metodo["webster"], por_metodo["ajustada"]):
+        if not a.factores:
+            continue
+        f = a.factores
+        filas.append({
+            "Carril": f"{a.acceso}{a.indice + 1}", "Movimientos": ", ".join(a.flujos),
+            "Ancho (m)": _num(res.inter.accesos[a.acceso].carriles[a.indice].ancho, 2), "f ancho": _num(f["ancho"], 2),
+            "f pendiente": _num(f["pendiente"], 3), "f estacionamiento": _num(f["estacionamiento"], 2),
+            "f buses": _num(f["buses"], 2), "f giros": _num(f["giros"], 3) if "giros" in f else "Por radio",
+            "s ajustada": _num(a.saturacion, 0), "s por radios": _num(w.saturacion, 0),
+            "Diferencia (%)": _num(100 * (a.saturacion / w.saturacion - 1)),
+            "y ajustada": _num(a.carga, 3), "y por radios": _num(w.carga, 3),
+        })
+    return pd.DataFrame(filas)
+
+
+NOTA_INTERVALO = (
+    f"y = (t + v/2a) + (w + W + L)/v ({it.FUENTE}, ecuación 13.1, pág. 510), con t = 1 s, a = 3,05 m/s² y L = 6,10 m. El primer "
+    "término es el amarillo y el segundo el todo rojo. w + W se mide de la línea de parada al borde opuesto del cruce. El plan "
+    "no usa estos valores: rigen los entretiempos del Manual 2024 y de RILSA, que van par por par hasta el punto de conflicto y "
+    "descuentan la entrada de quien arranca. Una diferencia negativa indica que el libro pide más tiempo: conviene revisarla en campo.")
+
+
+def _intervalos(res: Resultado) -> pd.DataFrame:
+    filas = []
+    if res.geo.anillo:
+        return pd.DataFrame(filas)
+    for a, g in res.geo.accesos.items():
+        propias = [t for t in res.geo.trayectorias if t.acceso == a and t.tipo != BICI and not res.inter.cede(a, t.carril)]
+        if not propias:
+            continue
+        frente = [res.geo.accesos[t.salida].esquina for t in propias if t.clase == DIRECTO]
+        distancia = g.detencion + max(frente or [g.esquina])
+        am, rojo = it.intervalo_de_cambio(res.inter.accesos[a].velocidad, distancia)
+        claves = {t.clave for t in propias}
+        tz = [d.tz_redondeado for d in res.detalles if d.carril_despeja in claves and d.carril_entra != "cebra"]
+        hasic = max(tz, default=None)
+        filas.append({
+            "Acceso": NOMBRE_ACCESO[a], "v (km/h)": _num(res.inter.accesos[a].velocidad, 0), "w + W (m)": _num(distancia),
+            "Amarillo (s)": _num(am), "Todo rojo (s)": _num(rojo), "y (s)": _num(am + rojo),
+            "Amarillo de HASIC (s)": amarillo(res.inter.accesos[a], res.inter.parametros),
+            "Mayor entretiempo de HASIC ante vehículos (s)": "" if hasic is None else hasic,
+            "HASIC - y (s)": "" if hasic is None else _num(hasic - am - rojo),
+        })
+    return pd.DataFrame(filas)
+
+
+NOTA_ESPERA = (
+    f"Llegadas y salidas uniformes, D/D/1 ({it.FUENTE}, numeral 11.4.1, págs. 367 a 373). El verde es el efectivo. Vale si la cola se disipa "
+    "en cada ciclo; su demora promedio es la parte d1 de Desempeño, sin el efecto de la coordinación. Las colas van en automóviles "
+    "equivalentes.")
+
+
+def _esperas(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
+    filas = []
+    for r in ev.desempeno:
+        c = r.carril
+        if c.cede or not c.flujo or not 0 < r.verde_efectivo < ev.plan.ciclo:
+            continue
+        e = it.espera_dd1(c.flujo, c.saturacion, r.verde_efectivo, ev.plan.ciclo)
+        filas.append({
+            "Carril": f"{c.acceso}{c.indice + 1}", "Grupo": res.grupos[c.grupo].nombre,
+            "Verde (s)": _num(r.verde_efectivo, 0),
+            **(dict(zip(COLUMNAS_ESPERA, (
+                _num(e.disipacion), _num(100 * e.con_cola, 0), _num(100 * e.detenidos, 0), _num(e.maxima), _num(e.media),
+                _num(e.demora_maxima, 0), _num(e.demora)))) if e
+               else dict.fromkeys(COLUMNAS_ESPERA, "No se disipa")),
+        })
+    return pd.DataFrame(filas)
+
+
+COLUMNAS_ESPERA = ("La cola se disipa a los (s)", "Ciclo con cola (%)", "Vehículos que se detienen (%)", "Cola máxima",
+                   "Cola media", "Espera máxima (s)", "Demora uniforme (s/veh)")
+
+
+def demora_por_acceso(ev: PlanEvaluado) -> pd.DataFrame:
+    suma = _agrupar_demora(ev, lambda c: [(c.acceso, c.flujo)])
+    ceden = {c.acceso for c in (r.carril for r in ev.desempeno) if c.cede}
+    ceden -= {c.acceso for c in (r.carril for r in ev.desempeno) if not c.cede}
+    return pd.DataFrame([{"Acceso": NOMBRE_ACCESO[a], **f}
+                         for a, f in zip(suma, _filas_demora(suma, _total_demora(ev), ceden))])
 
 
 NOMBRE_SIN_SEMAFOROS = "Sin semáforos, cediendo el paso"

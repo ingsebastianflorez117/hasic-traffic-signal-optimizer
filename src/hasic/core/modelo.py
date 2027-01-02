@@ -45,6 +45,12 @@ SOLO_COMPLEJO = {
     "parametros": ("longitud_brt", "eq_brt", "saturacion_bici", "v_entrada_bicicleta",
                    "giro_con_bicicletas"),
 }
+# Datos agregados en la 0.11.0. Se escriben solo si se usan, por la misma razón.
+SI_SE_USA = {
+    "accesos": ("estacionamiento", "maniobras", "buses_paradero", "tipo_llegada", "cola_inicial",
+                "saturacion_aguas_arriba"),
+    "parametros": ("metodo_capacidad",),
+}
 TIPOS_VEHICULO = ("livianos", "buses", "camiones", "motos", "bicicletas")
 
 
@@ -172,6 +178,14 @@ class Acceso:
     canal_derecha: Canal | None = None
     corrimiento: float = 0.0  # m del eje del acceso respecto al centro del cruce, positivos hacia la entrada
     ciclorutas: list[Cicloruta] = field(default_factory=list)
+    # Estos dos solo cambian la capacidad con el método "ajustada"
+    estacionamiento: bool = False  # se estaciona junto al último carril, a menos de 76 m de la línea
+    maniobras: float = 0.0  # de estacionamiento por hora
+    buses_paradero: float = 0.0  # buses por hora que paran junto al último carril, a menos de 76 m
+    # Demora con semáforos vecinos y colas previas (ingenieria.py)
+    tipo_llegada: int = 3  # de 1, en rojo, a 6, progresión excepcional; 3: al azar
+    cola_inicial: float = 0.0  # ADE por carril al empezar el periodo
+    saturacion_aguas_arriba: float = 0.0  # Xu de la intersección anterior; 0: aislada
 
     def giros_habilitados(self, tipo: str | None = None) -> set[str]:
         return {g for c in self.carriles if tipo in (None, c.tipo) for g in c.giros}
@@ -227,6 +241,9 @@ class Parametros:
     eq_izquierda_opuesta: float = 1.75
     # Flujo de saturación por carril (Cañas y Carmona 1993, en Valencia 2000)
     saturacion_base: float = 1650.0
+    # "webster": radios de giro y pendiente; "ajustada": ancho de carril, peatones, flujo opuesto,
+    # estacionamiento y paraderos, de Ingeniería de Tránsito (ingenieria.py)
+    metodo_capacidad: str = "webster"
     factor_sitio: float = 1.0
     # Entretiempos, Manual 2024 (4.4.4) y RILSA 2.5
     longitud_vehiculo: float = 6.0
@@ -353,6 +370,8 @@ class Interseccion:
     def validar(self) -> None:
         """Lanza ErrorDeDatos con todos los problemas que impiden calcular."""
         errores = []
+        if self.parametros.metodo_capacidad not in ("webster", "ajustada"):
+            errores.append("El método de capacidad debe ser webster o ajustada.")
         if len(self.accesos) < 2:
             errores.append("Se necesitan al menos dos accesos.")
         for a, acc in self.accesos.items():
@@ -365,6 +384,10 @@ class Interseccion:
                 errores.append(f"Acceso {a}: los anchos de carril deben ser mayores que cero.")
             if acc.velocidad <= 0:
                 errores.append(f"Acceso {a}: la velocidad debe ser mayor que cero.")
+            if acc.tipo_llegada not in range(1, 7):
+                errores.append(f"Acceso {a}: el tipo de llegada va de 1 a 6.")
+            if min(acc.maniobras, acc.buses_paradero, acc.cola_inicial, acc.saturacion_aguas_arriba) < 0:
+                errores.append(f"Acceso {a}: hay datos de operación negativos.")
             if acc.cebra.existe and acc.cebra.ancho <= 0:
                 errores.append(f"Acceso {a}: el ancho de la cebra debe ser mayor que cero.")
             for i, c in enumerate(acc.carriles, 1):
@@ -405,8 +428,16 @@ class Interseccion:
             raise ErrorDeDatos("\n".join(errores))
 
     # --- JSON -----------------------------------------------------------------
-    def a_dict(self) -> dict:
+    def a_dict(self, completo: bool = False) -> dict:
+        """Contenido del archivo. Con `completo`, también los datos nuevos que no se usan."""
         d = asdict(self)
+        if not completo:
+            usual, par = Acceso(), Parametros()
+            for x, base, clave in [*((a, usual, "accesos") for a in d["accesos"].values()),
+                                   (d["parametros"], par, "parametros")]:
+                for k in SI_SE_USA[clave]:
+                    if x[k] == getattr(base, k):
+                        del x[k]
         if not self.complejo:
             partes = {
                 "interseccion": [d], "acceso": d["accesos"].values(), "isla": d["islas"],

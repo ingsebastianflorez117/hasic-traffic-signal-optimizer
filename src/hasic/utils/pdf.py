@@ -81,6 +81,10 @@ def exportar_pdf(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
             if not ev.sin_semaforos:
                 e += _seccion("Demora por fase", _tabla(tablas.demora_por_fase(res, ev), ancho / 2))
             e += _seccion("Demora por movimiento", _tabla(tablas.demora_por_movimiento(res, ev), ancho / 1.6))
+    if partes := tablas.contraste(res, ev):
+        e.append(Paragraph("Contraste con Ingeniería de Tránsito", _T1))
+        for s in partes:
+            e += _seccion(s.titulo, Paragraph(escape(s.nota), _TXT), Spacer(1, 4), _tabla(s.tabla, ancho, {0: 1.3}))
     e += _seccion("Alternativas evaluadas", _tabla(tablas.alternativas(res), ancho, {9: 6}))
     e += _seccion(
         "Matriz de conflictos",
@@ -155,6 +159,6 @@ def _tabla(df, ancho, pesos=None) -> Table:
     ]
     for r, f in enumerate(df.itertuples(index=False), 1):
         for c, v in enumerate(f):
-            if v in _FONDO:
+            if v in _FONDO and not str(df.columns[c]).startswith("Nivel"):
                 estilo.append(("BACKGROUND", (c, r), (c, r), colors.HexColor(_FONDO[v])))
     return Table(filas, [ancho * x / sum(p) for x in p], repeatRows=1, style=TableStyle(estilo))

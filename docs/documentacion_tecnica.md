@@ -11,6 +11,7 @@
 | `core/glorieta.py` | Anillo, empalmes y capacidad de las entradas sin semáforo |
 | `core/conflictos.py` | Puntos de conflicto, grupos y matriz |
 | `core/entretiempos.py` | Amarillo y tiempos intermedios |
+| `core/ingenieria.py` | Fórmulas complementarias de Ingeniería de Tránsito (sección 15) |
 | `core/demanda.py` | Automóviles equivalentes, saturación y reparto por carril |
 | `core/fases.py` | Búsqueda de fases, ciclo, verdes y verificación |
 | `core/desempeno.py` | Capacidad, demora, nivel de servicio y cola |
@@ -36,6 +37,8 @@ print(resultado.optimo.plan.ciclo)
 - **Valencia**: Valencia Alaix, *Principios sobre semáforos*, Universidad Nacional de Colombia, 2000.
 - **Chugchilán y García**: trabajo de titulación, Universidad Central del Ecuador, 2026. Aplica la
   misma fórmula de tiempo intermedio y la codificación `1-9(1)`.
+- **Ingeniería de Tránsito**: Cal y Mayor y Cárdenas, *Ingeniería de Tránsito. Fundamentos y aplicaciones*, 9.ª
+  edición, Alfaomega, 2018. Complementa las anteriores; no las reemplaza.
 - **HCM 2000**: demora y niveles de servicio.
 - **Criterio HASIC**: decisión propia de esta herramienta; se señala cada vez.
 
@@ -242,9 +245,9 @@ Notas de interpretación:
   despeje, sin grupo semafórico propio. Los carriles BRT y bici con señal propia están en la
   intersección compleja ([reglas](reglas_conflictos_v2.md)).
 - La intersección compleja no evalúa un plan existente y solo está en la versión web.
-- No modela prioridad del transporte público, coordinación entre intersecciones ni control
+- No modela prioridad del transporte público, desfases entre intersecciones ni control
   accionado.
-- El volumen peatonal se informa, pero no limita la capacidad de los giros.
+- El ancho de carril y el volumen peatonal solo cambian la capacidad con la saturación ajustada (sección 15).
 - No adelanta el verde peatonal frente a los giros permitidos (RILSA 2.7.5).
 - Los códigos peatonales 21 a 24 y 31 a 34 y el 4 antepuesto de las bicicletas siguen la figura 4-7 del Manual de
   Planeación y Diseño (STT Bogotá, 2005); 29n es el uso de los planeamientos de la ciudad. Los de las diagonales (25 a 28,
@@ -285,3 +288,65 @@ python -m http.server -d web/dist 8000   # http://localhost:8000
 
 Los archivos `.json` son los mismos de la versión de escritorio. `tests/test_web.py` comprueba que
 las tablas de la web son iguales a las que se obtienen con pandas.
+
+## 15. Complementos de Ingeniería de Tránsito
+
+Las páginas son las impresas del libro citado en la sección 2. Las fórmulas están en `core/ingenieria.py` y las pruebas,
+con los ejemplos resueltos 11.1, 12.9 y 13.1 a 13.4, en `tests/test_ingenieria.py`.
+
+### Saturación ajustada
+
+Se activa con `metodo_capacidad = "ajustada"`. Por omisión sigue la de la sección 6.
+
+```
+s = s0 · f_sitio · f_ancho · f_pendiente · f_estacionamiento · f_buses · f_giros
+f_giros = 1 / (1 + Σ p · (E − 1))
+```
+
+| Factor | Valor | Página |
+|---|---|---|
+| Ancho | 0,96 con menos de 3,05 m; 1,04 con más de 3,93 m | 465; valores del HCM, cuadro 18-13 |
+| Pendiente | 1 − i/200, de −6 a 10 % | 465 |
+| Estacionamiento | (N − 0,1 − 18·Nm/3600)/N | 466 |
+| Buses que paran | (N − 14,4·Nb/3600)/N | 466 |
+| Vuelta a la izquierda | E de la tabla 13.4, según flujo y carriles opuestos; 1,05 protegida | 513 |
+| Vuelta a la derecha | E de la tabla 13.5, según los peatones | 513 |
+
+Criterios de HASIC al aplicarla:
+
+- El libro tiene dos procedimientos: factores sobre la saturación (capítulo 12) y equivalentes sobre el flujo (capítulo 13).
+  Se combinan porque coinciden: 1/1,05 es el factor 0,95 de la izquierda y 1/1,18 el 0,85 de la derecha. Los equivalentes se
+  pasan a la saturación, lo que da el mismo q/s y deja el flujo sin inflar.
+- Se calcula carril por carril. El estacionamiento y los buses van, con N = 1, en el último carril mixto fuera del canal. La suma
+  es la misma del grupo completo. El factor de utilización de carriles no se usa: HASIC ya reparte el flujo.
+- El flujo opuesto es el de los directos de enfrente, sin dividir por el FHP, como en el ejemplo 13.2. Las motos y bicicletas,
+  que el libro no trata, cuentan por su equivalencia.
+- Los peatones son los de la cebra que la derecha cruza cediendo el paso. Con fase peatonal exclusiva rige el valor sin peatones.
+- El giro en U se trata como una izquierda.
+- En una glorieta semaforizada se conserva la reducción por radio. Las entradas que ceden y los carriles bici no cambian.
+- El efecto de los peatones en la izquierda no se calcula: el libro remite al capítulo 31 del HCM 2010.
+
+### Demora
+
+`d = d1·PF + d2 + d3` (págs. 470 a 473). Con los valores iniciales PF = 1, I = 1 y d3 = 0, que es la demora de la sección 9.
+
+- PF sale del tipo de llegada, de 1 a 6.
+- I, dentro de d2, sale de la saturación de la intersección anterior.
+- d3 sale de la cola inicial. También se suma a la cola.
+
+### En qué difiere el libro de HASIC
+
+| Tema | Ingeniería de Tránsito | HASIC | Qué se hizo |
+|---|---|---|---|
+| Entretiempo | Cruzar todo el ancho a la velocidad de llegada, sin restar la entrada (pág. 510) | Manual 4.4.4 y RILSA, hasta cada punto de conflicto | Se conserva la norma; **Contraste** muestra la diferencia |
+| Amarillo | t + v/2a, con a = 3,05 m/s² | 3, 4 o 5 s por velocidad. La opción de reacción y frenado usa la misma fórmula, con a = 2,5 m/s² | Sin cambio |
+| Pendiente | 0,5 % por cada 1 % | 3 % por cada 1 % (Webster) | Según el método |
+| Izquierda que cede | 1,1 a 15, según el flujo opuesto | 1,75 fijo | Según el método |
+| Buses y camiones | 1,5 cada uno; cita 2,0 del HCM y de México | 2,25 y 2,5 | Sin cambio: se editan en Parámetros |
+| Motos | No las trata | 0,33 | Sin cambio |
+| Saturación base | 1.800 a 1.900 | 1.650, medida en Medellín | Sin cambio |
+| Ciclo mínimo | No fija; el ejemplo 13.4 usa 30 s | 60 s (Manual 4.8.6) | Sin cambio |
+| Ciclo óptimo, reparto de verdes, d1, d2 y niveles de servicio | Las mismas fórmulas | Las mismas | Sirven de comprobación |
+
+No se agregaron los sistemas coordinados (págs. 533 a 537), que son de varias intersecciones, ni el control accionado (págs. 537 a
+543), que el libro describe sin un cálculo.

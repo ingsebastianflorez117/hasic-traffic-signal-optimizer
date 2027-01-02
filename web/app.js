@@ -155,7 +155,7 @@ function pintarResumen() {
 // --- páginas de resultados ------------------------------------------------------------------
 const FONDO = {'X': 't-malo', 'I': 't-malo', 'M': 't-aviso', 'D': 't-diverge', 'No cumple': 't-malo', 'P': 't-aviso', 'Advertencia': 't-aviso', '—': 't-nada', 'Cumple': 't-bien'};
 function tabla(t, anchas = []) {
-  const celda = (v, j) => `<td class="${FONDO[v] ?? ''}${anchas.includes(j) ? ' texto' : ''}">${esc(v)}</td>`;
+  const celda = (v, j) => `<td class="${/^Nivel/.test(t.columnas[j]) ? '' : FONDO[v] ?? ''}${anchas.includes(j) ? ' texto' : ''}">${esc(v)}</td>`;
   return `<div class="scroll"><table class="tabla${t.indice ? ' matriz' : ''}"><thead><tr>${t.indice ? '<th></th>' : ''}${
     t.columnas.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${
     t.filas.map((f, i) => `<tr>${t.indice ? `<th scope="row">${esc(t.indice[i])}</th>` : ''}${f.map(celda).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -181,6 +181,8 @@ const PAGINAS = {
   Planeamiento: (r, p) => p && h2(`Ciclo total: ${p.ciclo} s`) + tabla(p.planeamiento, [1]) +
     h2('Tiempos por grupo semafórico') + tabla(p.grupos, [1]),
   Desempeño: (r, p) => p && h2('Capacidad y nivel de servicio') + tabla(p.desempeno) + h2('Carga por carril') + tabla(r.carriles),
+  Contraste: (r, p) => p?.contraste.length ? parrafo('Lo que dan las fórmulas de Ingeniería de Tránsito (Cal y Mayor y Cárdenas, 9.ª edición) para el plan elegido. Sirve para comparar: el plan no cambia con esta página.') +
+    p.contraste.map(([titulo, nota, t], i) => h2(titulo) + tabla(t, i ? [] : [0]) + parrafo(esc(nota))).join('') : p && parrafo('Este plan opera sin semáforos: no hay un ciclo para contrastar.'),
   Alternativas: r => tabla(r.alternativas, [9]),
   Vissim: (r, p) => {
     if (!p) return '';
@@ -301,10 +303,21 @@ const panelParametros = (p, fases = 6) => h2('Organización de fases') +
       marca('Calcular el despeje de las bicicletas', p('despeje_bicicletas'), 'Desactívela solo si los ciclistas tienen semáforo propio.') +
       num('Despeje, bicicletas', p('v_despeje_bicicleta'), 1, 10, 1, 'm/s') +
       h2('Demanda y capacidad') +
+      lista('Capacidad', p('metodo_capacidad'), {webster: 'Radios de giro (Webster)', ajustada: 'Saturación ajustada (Ingeniería de Tránsito)'}) +
+      parrafo('La saturación ajustada tiene en cuenta el ancho del carril, los peatones, el flujo opuesto, el estacionamiento y los paraderos. La pestaña Contraste compara los dos métodos.') +
       TIPOS.map(t => num(`Equivalencia, ${t}`, p(`eq_${t}`), 0, 6)).join('') +
       num('Equivalencia, izquierda opuesta', p('eq_izquierda_opuesta'), 1, 5) +
       num('Saturación base por carril', p('saturacion_base'), 800, 2400, 0, 'ADE/hv') +
       num('Factor del sitio', p('factor_sitio'), 0.5, 1.2, 2, '', '1.20 bueno; 1.00 promedio; 0.85 pobre');
+
+// Datos de operación de un acceso. `r` da la ruta de cada uno: llegadas, cola, anterior, estacionamiento, maniobras y buses.
+const camposOperacion = r => num('Tipo de llegada', r.llegadas, 1, 6, 0, '', '1: grupos densos en rojo. 3: al azar. 5: grupos densos en verde. 6: progresión excepcional') +
+  num('Cola inicial por carril', r.cola, 0, 500, 0, 'veh', 'La que ya espera al empezar los 15 minutos') +
+  num('Saturación de la intersección anterior', r.anterior, 0, 1, 2, '', '0 si está aislada') +
+  marca('Estacionamiento junto al carril derecho', r.estacionamiento, 'A menos de 76 m de la línea de parada.') +
+  num('Maniobras de estacionamiento', r.maniobras, 0, 180, 0, 'por hora') +
+  num('Buses que paran junto al carril derecho', r.buses, 0, 250, 0, 'por hora', 'A menos de 76 m de la línea de parada') +
+  parrafo('El estacionamiento y los buses solo cuentan con la saturación ajustada, en Parámetros, Capacidad.');
 
 const PANELES = {
   Acceso() {
@@ -322,6 +335,8 @@ const PANELES = {
       num('Radio de esquina', r('radio_esquina'), 0, 40, 1, 'm', 'Esquina a la derecha de quien entra') +
       num('Velocidad', r('velocidad'), 10, 100, 0, 'km/h') +
       num('Pendiente', r('pendiente'), -15, 15, 1, '%', 'Positiva si el vehículo sube al llegar') +
+      h2('Operación') +
+      camposOperacion({llegadas: r('tipo_llegada'), cola: r('cola_inicial'), anterior: r('saturacion_aguas_arriba'), estacionamiento: r('estacionamiento'), maniobras: r('maniobras'), buses: r('buses_paradero')}) +
       h2('Cruce peatonal') +
       marca('Tiene cebra', r('cebra', 'existe')) +
       num('Ancho de la cebra', r('cebra', 'ancho'), 1, 12, 2, 'm') +
@@ -764,8 +779,16 @@ async function guardar(filename, data) {
   try {
     await descargas.save({filename, data});
     nota(`Se guardó ${filename}.`);
+    return true;
   } catch (e) {
-    if (e.code !== 'declined') nota(e.code === 'host_unavailable' ? 'Esta aplicación no permite guardar archivos. Abra el enlace en un navegador.' : 'No se pudo guardar el archivo. Intente de nuevo.');
+    if (e.code === 'rejected_extension' && filename.endsWith('.sig')) await guardarComoTexto(filename, data);
+    else if (e.code !== 'declined') nota(e.code === 'host_unavailable' ? 'Esta aplicación no permite guardar archivos. Abra el enlace en un navegador.' : 'No se pudo guardar el archivo. Intente de nuevo.');
+  }
+}
+// La página de claude.ai no deja guardar archivos .sig: se entrega el mismo contenido como texto.
+async function guardarComoTexto(filename, data) {
+  if (await guardar(`${filename}.txt`, data)) {
+    nota(`Se guardó como ${filename}.txt, porque esta página no permite archivos .sig. Quítele el .txt final al nombre para abrirlo en Vissim. El archivo hasic.html sí lo guarda como .sig.`, 20000);
   }
 }
 $('b-guardar').onclick = async () => { cerrarMenus(); guardar(`${nombreArchivo()}.json`, await pedir('documento')); };

@@ -5,9 +5,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field, replace
 
+import numpy as np
+
+from . import ingenieria as it
 from .codificacion import (
     BICI,
     BRT,
+    CRUCES_BICI,
+    DERECHA,
     DIRECTO,
     GIRO_U,
     IZQUIERDA,
@@ -40,6 +45,10 @@ class CarrilCargado:
     cede: bool = False  # entrada de una glorieta sin semáforo
     circulante: float = 0.0  # vc: ADE/h que pasan por el anillo frente a la entrada
     brecha: tuple[float, float] | None = None  # A y B de c = A·e^(-B·vc)
+    factores: dict[str, float] = field(default_factory=dict)  # los del método "ajustada"
+    llegada: int = it.ALEATORIA
+    cola_inicial: float = 0.0  # ADE
+    aguas_arriba: float = 0.0  # Xu
 
     @property
     def flujo(self) -> float:
@@ -143,11 +152,72 @@ def _canal_cediendo(geo: Geometria, a: str, asignadas: list[Demanda]) -> dict:
             "brecha": (3600 / INTERVALO_SEGUIMIENTO, (BRECHA_CRITICA - INTERVALO_SEGUIMIENTO / 2) / 3600)}
 
 
+def cargas_de_grupos(geo: Geometria, grupos: list[Grupo], carriles: list[CarrilCargado]) -> np.ndarray:
+    """Factor de carga de cada grupo: el de su carril más cargado. Los peatones y quien cede quedan en cero."""
+    carga = np.zeros(len(grupos))
+    for c in carriles:
+        if grupos[c.grupo].semaforo:
+            carga[c.grupo] = max(carga[c.grupo], c.carga)
+    for i, g in enumerate(grupos):
+        if g.salida:
+            carga[i] = carga_de_salida(geo, g.acceso)
+    return carga
+
+
+def equivalentes_de_giro(geo: Geometria, puntos: list[PuntoConflicto]) -> dict[tuple[str, int, str], float]:
+    """Equivalente de cada vuelta (acceso, carril, giro) según quién se le opone con el mismo verde.
+
+    El flujo opuesto es el de los directos, en vehículos por hora, como en el ejemplo 13.2. El libro no trata
+    las motos: aquí, igual que las bicicletas, cuentan por su equivalencia (criterio HASIC).
+    """
+    inter, par = geo.inter, geo.inter.parametros
+    opuestos: dict[tuple, set] = {}
+    peatones: dict[tuple, float] = {}
+    for p in puntos:
+        if clasificar(geo, p) != PERMITIDO:
+            continue
+        if p.tipo == "peatonal":
+            if p.b not in CRUCES_BICI:
+                k = p.tray_a.acceso, p.tray_a.carril, p.tray_a.giro
+                peatones[k] = max(peatones.get(k, 0.0), inter.accesos[p.cruce].cebra.volumen)
+            continue
+        for t, otra in ((p.tray_a, p.tray_b), (p.tray_b, p.tray_a)):
+            if t.clase in (IZQUIERDA, GIRO_U):
+                rivales = opuestos.setdefault((t.acceso, t.carril, t.giro), set())
+                if otra.clase == DIRECTO and otra.acceso != t.acceso and otra.tipo != BICI:
+                    rivales.add((otra.acceso, otra.carril))
+
+    directos: dict[str, float] = {}
+    for d in asignar_demanda(inter):
+        if d.carril and d.carril != BICI and clase_giro(d.acceso, d.giro) == DIRECTO:
+            v = d.volumen
+            directos[d.acceso] = directos.get(d.acceso, 0.0) + (
+                v.livianos + v.buses + v.camiones + v.motos * par.eq_motos + v.bicicletas * par.eq_bicicletas)
+
+    salida = {}
+    for t in geo.trayectorias:
+        k = t.acceso, t.carril, t.giro
+        if t.clase == DERECHA:
+            salida[k] = it.equivalente_derecha(peatones.get(k, 0.0))
+        elif t.clase in (IZQUIERDA, GIRO_U):
+            salida[k] = it.IZQUIERDA_PROTEGIDA
+            if k in opuestos:
+                flujo = sum(directos.get(a, 0.0) for a in {a for a, _ in opuestos[k]})
+                salida[k] = it.equivalente_izquierda(flujo, len(opuestos[k]))
+    return salida
+
+
 def cargar_carriles(
-    geo: Geometria, grupos: list[Grupo], puntos: list[PuntoConflicto]
+    geo: Geometria, grupos: list[Grupo], puntos: list[PuntoConflicto], metodo: str = ""
 ) -> list[CarrilCargado]:
-    """Reparte la demanda entre los carriles de cada acceso igualando el factor de carga."""
+    """Reparte la demanda entre los carriles de cada acceso igualando el factor de carga.
+
+    `metodo` es el de capacidad; vacío, el de los parámetros.
+    """
     par = geo.inter.parametros
+    ajustada = (metodo or par.metodo_capacidad) == "ajustada"
+    # En el anillo el libro no da equivalentes: ahí sigue la reducción por radio de Webster.
+    equivalentes = equivalentes_de_giro(geo, puntos) if ajustada and not geo.anillo else {}
     de = indice_de_grupos(grupos)
     radio = {
         (t.acceso, t.carril, t.giro): t.radio_interior + t.ancho / 2 for t in geo.trayectorias
@@ -186,6 +256,12 @@ def cargar_carriles(
             return capacidad / EQ_BICI_ANILLO if c.tipo == BICI else capacidad
         if c.tipo == BICI:
             return par.saturacion_bici
+        if equivalentes:
+            proporciones = [(c.flujos[codigo_flujo(c.acceso, g, c.tipo)] / total if total else 1 / len(c.flujos), g)
+                            for g in acc.carriles[c.indice].giros]
+            c.factores["giros"] = it.factor_giros(
+                (p, equivalentes.get((c.acceso, c.indice, g), 1.0)) for p, g in proporciones)
+            return par.saturacion_base * par.factor_sitio * math.prod(c.factores.values())
         giros = [
             (
                 c.flujos[codigo_flujo(c.acceso, g, c.tipo)] / total if total else 1 / len(c.flujos),
@@ -194,7 +270,20 @@ def cargar_carriles(
             for g in acc.carriles[c.indice].giros
             if geo.anillo or clase_giro(c.acceso, g) != DIRECTO
         ]
+        if ajustada:
+            return saturacion_carril(par, 0.0, giros) * math.prod(c.factores.values())
         return saturacion_carril(par, acc.pendiente, giros)
+
+    def factores(a: str, i: int) -> dict[str, float]:
+        """Factores del carril que no dependen de los giros (12.34)."""
+        acc = geo.inter.accesos[a]
+        borde = max((k for k, c in enumerate(acc.carriles)
+                     if c.giros and c.tipo == MIXTO and not geo.inter.por_el_canal(a, k)), default=-1)
+        return {
+            "ancho": it.factor_ancho(acc.carriles[i].ancho), "pendiente": it.factor_pendiente(acc.pendiente),
+            "estacionamiento": it.factor_estacionamiento(acc.maniobras) if acc.estacionamiento and i == borde else 1.0,
+            "buses": it.factor_buses(acc.buses_paradero) if i == borde else 1.0,
+        }
 
     resultado = []
     for a in geo.accesos:
@@ -202,6 +291,10 @@ def cargar_carriles(
         carriles = [
             CarrilCargado(a, i, de[f"{a}{i + 1}"],
                           {codigo_flujo(a, g, c.tipo): 0.0 for g in c.giros}, tipo=c.tipo,
+                          factores=factores(a, i) if ajustada and c.tipo != BICI and not geo.inter.cede(a, i) else {},
+                          **({} if c.tipo == BICI or geo.inter.cede(a, i) else {
+                              "llegada": acc.tipo_llegada, "cola_inicial": acc.cola_inicial,
+                              "aguas_arriba": acc.saturacion_aguas_arriba}),
                           **(por_brechas(a, i) if geo.inter.cede(a, i) else {}))
             for i, c in enumerate(acc.carriles) if c.giros
         ]
@@ -212,7 +305,7 @@ def cargar_carriles(
         for d in asignadas:
             if d.acceso == a and d.carril:
                 cod = codigo_flujo(a, d.giro, d.carril)
-                factor = par.eq_izquierda_opuesta if cod in permisivos else 1.0
+                factor = par.eq_izquierda_opuesta if cod in permisivos and not equivalentes else 1.0
                 cede = sin_semaforo(a) and d.carril != BICI
                 demanda[cod] += (flujo_en_el_anillo if cede else flujo_de_demanda)(d, par) * factor
         opciones = {cod: [c for c in carriles if cod in c.flujos] for cod in demanda}
