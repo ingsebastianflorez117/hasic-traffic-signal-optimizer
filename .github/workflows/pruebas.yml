@@ -38,6 +38,15 @@ jobs:
       - run: node tests/aceptacion_1c1.js salida_windows/1c1
         env:
           HASIC_NAVEGADOR: msedge
+      - run: node tests/aceptacion_1d.js salida_windows/1d
+        env:
+          HASIC_NAVEGADOR: msedge
+      - run: node tests/aceptacion_1e.js salida_windows/1e
+        env:
+          HASIC_NAVEGADOR: msedge
+      - run: node tests/aceptacion_1f.js salida_windows/1f
+        env:
+          HASIC_NAVEGADOR: msedge
       - uses: actions/upload-artifact@v4
         if: always()
         with:

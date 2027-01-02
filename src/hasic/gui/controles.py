@@ -84,7 +84,7 @@ def mover_control(inter: Interseccion, geo: Geometria, a: str, c: Control, p: np
     elif c.tipo == "cebra":
         acc.cebra.ancho = _redondear(t - g.cebra_ini, 0.1, 1.0, 12.0)
     elif c.tipo == "detencion":
-        base = g.cebra_fin if g.cebra_fin is not None else g.esquina
+        base = g.banda_fin if g.cebra_fin is not None else g.esquina
         acc.distancia_detencion = _redondear(t - base, 0.1, 0.0, 15.0)
 
 

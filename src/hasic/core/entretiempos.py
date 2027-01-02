@@ -15,14 +15,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .codificacion import BICI, BRT, CODIGOS_PEATONALES, DIRECTO, MIXTO
+from .codificacion import BICI, BRT, CANAL, CRUCES_BICI, DIRECTO, MIXTO
 from .conflictos import Grupo, PuntoConflicto, cruza_con_la_cebra, indice_de_grupos
-from .geometria import Geometria
+from .geometria import REFUGIO_MINIMO, Geometria, corte_con_cebra
 from .modelo import Acceso, Isla, Parametros, Volumen
 
 GRAVEDAD = 9.8
 VEHICULO, BUS_BRT, BICICLETA, PEATON = "vehículo", "BRT", "bicicleta", "peatón"
-REFUGIO_MINIMO = 1.8  # m, Manual 4.5.3 y 4.6.8.4
 TODO_ROJO_MINIMO = 1  # s
 
 
@@ -77,12 +76,23 @@ def amarillo_cinematico(acc: Acceso, par: Parametros) -> float:
     )
 
 
-def tramos_cebra(geo: Geometria, a: str) -> list[tuple[float, float]]:
-    """Tramos que el peatón cruza sin parar. Los separan el refugio del separador y las islas."""
+def tramos_cebra(geo: Geometria, a: str, cod: str = "") -> list[tuple[float, float]]:
+    """Tramos que el peatón cruza sin parar. Los separan el refugio del separador y las islas.
+
+    Con `cod`, solo los de esa parte del cruce. La bicicleta cruza de borde a borde.
+    """
+    if cod in CRUCES_BICI:
+        return [(0.0, _largo_ciclo(geo, a))]
+    if cod:
+        parte = geo.accesos[a].parte(cod)
+        if parte.clase == CANAL:
+            return [(0.0, parte.fin)]
+        dentro = [(max(i, parte.ini), min(f, parte.fin)) for i, f in tramos_cebra(geo, a)]
+        return [t for t in dentro if t[1] - t[0] > 0.01] or [(parte.ini, parte.fin)]
     g, acc = geo.accesos[a], geo.inter.accesos[a]
     largo = g.longitud_cebra
     if acc.cebra.refugio and acc.separador > 0 and g.carriles and g.salidas:
-        ini = -acc.separador / 2 - g.lado_cebra[0]
+        ini = g.medio[0] - g.lado_cebra[0]
         tramos = [(0.0, ini), (ini + acc.separador, largo)]
     else:
         tramos = [(0.0, largo)]
@@ -92,6 +102,18 @@ def tramos_cebra(geo: Geometria, a: str) -> list[tuple[float, float]]:
                 if f - i >= REFUGIO_MINIMO - 1e-6:
                     tramos = [t for u in tramos for t in _restar(u, i, f)]
     return tramos or [(0.0, largo)]
+
+
+def _largo_ciclo(geo: Geometria, a: str) -> float:
+    """La bicicleta cruza de borde a borde, también el canal de la derecha."""
+    g = geo.accesos[a]
+    return g.longitud_cebra + (g.via_canal.ancho if g.via_canal and g.via_canal.con_cruce else 0.0)
+
+
+def _escala(geo: Geometria, a: str, cod: str = "") -> float:
+    """De lo medido en el dibujo a la longitud que ingresó el usuario. El canal se mide siempre."""
+    canal = cod and cod not in CRUCES_BICI and geo.accesos[a].parte(cod).clase == CANAL
+    return 1.0 if canal else longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
 
 
 def cubre_cebra(geo: Geometria, a: str, isla: Isla) -> bool:
@@ -110,18 +132,7 @@ def _restar(tramo, i, f) -> list[tuple[float, float]]:
 
 def isla_en_cebra(geo: Geometria, a: str, isla: Isla) -> list[tuple[float, float]]:
     """Partes del eje de la cebra que ocupa una isla, medidas desde un extremo del cruce."""
-    g = geo.accesos[a]
-    if g.cebra_ini is None:
-        return []
-    pts = np.array(isla.vertices)
-    t, o = pts @ g.u - (g.cebra_ini + g.cebra_fin) / 2, pts @ g.r - g.lado_cebra[0]
-    cortes = []
-    for k in range(len(pts)):
-        j = (k + 1) % len(pts)
-        if (t[k] > 0) != (t[j] > 0):
-            cortes.append(o[k] + (o[j] - o[k]) * t[k] / (t[k] - t[j]))
-    cortes = np.clip(sorted(cortes), 0, g.longitud_cebra)
-    return [(float(i), float(f)) for i, f in zip(cortes[::2], cortes[1::2]) if f - i > 0.01]
+    return corte_con_cebra(geo.accesos[a], isla)
 
 
 def longitud_cruce(geo: Geometria, a: str) -> float:
@@ -129,21 +140,21 @@ def longitud_cruce(geo: Geometria, a: str) -> float:
     return geo.inter.accesos[a].cebra.longitud or geo.accesos[a].longitud_cebra
 
 
-def largos_de_tramos(geo: Geometria, a: str) -> list[float]:
-    """Longitud de cada tramo del cruce, a la escala de la longitud ingresada."""
-    escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
-    return [(f - i) * escala for i, f in tramos_cebra(geo, a)]
+def largos_de_tramos(geo: Geometria, a: str, cod: str = "") -> list[float]:
+    """Longitud de cada tramo del cruce, o de la parte `cod`, a la escala de la longitud ingresada."""
+    escala = _escala(geo, a, cod)
+    return [(f - i) * escala for i, f in tramos_cebra(geo, a, cod)]
 
 
-def verde_minimo_peatonal(geo: Geometria, a: str) -> int:
+def verde_minimo_peatonal(geo: Geometria, a: str, cod: str = "") -> int:
     """Manual 4.6.8.4: 7 s. RILSA 2.7.4: al menos la mitad del cruce.
 
     Con refugio: el tramo más largo, el refugio y la mitad del otro tramo. Con varios refugios
-    rige el par de tramos vecinos más exigente.
+    rige el par de tramos vecinos más exigente. `cod` es la parte del cruce que tiene el semáforo.
     """
     par = geo.inter.parametros
-    escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
-    tramos = tramos_cebra(geo, a)
+    escala = _escala(geo, a, cod)
+    tramos = tramos_cebra(geo, a, cod)
     largos = [(f - i) * escala for i, f in tramos]
     if len(tramos) == 1:
         recorrido = largos[0] / 2
@@ -152,14 +163,16 @@ def verde_minimo_peatonal(geo: Geometria, a: str) -> int:
             max(largos[k : k + 2]) + (tramos[k + 1][0] - tramos[k][1]) + min(largos[k : k + 2]) / 2
             for k in range(len(tramos) - 1)
         )
+    if cod in CRUCES_BICI:
+        return redondear_arriba(max(par.verde_minimo_vehicular, recorrido / par.v_despeje_bicicleta))
     return redondear_arriba(max(par.verde_minimo_peatonal, recorrido / par.v_peaton))
 
 
-def despeje_peatonal(geo: Geometria, a: str) -> int:
+def despeje_peatonal(geo: Geometria, a: str, cod: str = "") -> int:
     """Tiempo de paso más el de cruzar el tramo más largo a la velocidad de despeje."""
-    escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
-    largo = max(f - i for i, f in tramos_cebra(geo, a)) * escala
-    par = geo.inter.parametros
+    largo, par = max(largos_de_tramos(geo, a, cod)), geo.inter.parametros
+    if cod in CRUCES_BICI:
+        return redondear_arriba(par.sobrepaso_bicicleta + largo / par.v_despeje_bicicleta)
     return redondear_arriba(par.sobrepaso_peaton + largo / par.v_peaton)
 
 
@@ -241,9 +254,14 @@ def _vehiculos(geo, sale, entra, s0, se, tipo, usuario) -> DetalleEntretiempo:
 def _despeja_vehiculo_entra_peaton(geo, p, usuario) -> DetalleEntretiempo:
     """El peatón puede estar ya en el borde, así que su tiempo de entrada es cero."""
     par, t = geo.inter.parametros, p.tray_a
-    ancho = geo.inter.accesos[_acceso_cebra(p)].cebra.ancho
+    a = p.cruce
+    cebra, g = geo.inter.accesos[a].cebra, geo.accesos[a]
+    ancho = cebra.ciclo.ancho if p.b in CRUCES_BICI else cebra.ancho
     # El punto de conflicto es el centro de la cebra; si mide más de 4 m, 2 m antes del final.
     s0 = p.sa + max(0.0, ancho / 2 - 2.0)
+    if cebra.ciclo and not cebra.ciclo.propio and not t.por_canal and (
+            g.ciclo_ini > g.cebra_ini) == (t.controlada or a != t.acceso):
+        s0 += g.ciclo_fin - g.ciclo_ini  # las bicicletas pasan con los peatones, del lado más lejano
     tu, v, largo, tr = _despeje(geo, t, s0, usuario)
     tz, ajustado = _con_piso(tu, tr, 0.0, amarillo(geo.inter.accesos[t.acceso], par))
     return DetalleEntretiempo(
@@ -254,13 +272,21 @@ def _despeja_vehiculo_entra_peaton(geo, p, usuario) -> DetalleEntretiempo:
 
 def _despeja_peaton(geo, p) -> DetalleEntretiempo:
     """El peatón recorre toda la calzada o, con refugio, el tramo donde está el conflicto."""
-    par, a = geo.inter.parametros, _acceso_cebra(p)
-    escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
+    par, a = geo.inter.parametros, p.cruce
+    escala = _escala(geo, a, p.b)
+    ve, cebra = _v_entrada(par, p.tray_a), geo.inter.accesos[a].cebra
+    if p.b in CRUCES_BICI:  # circula en los dos sentidos: rige el que entra por el borde más lejano
+        s0 = escala * max(p.franja[1], _largo_ciclo(geo, a) - p.franja[0])
+        se = max(0.0, p.sa - cebra.ciclo.ancho / 2)
+        tu, v, te = par.sobrepaso_bicicleta, par.v_despeje_bicicleta, se / ve
+        return DetalleEntretiempo(
+            p.b, p.a, "peatonal", BICICLETA, "cebra", _carril(p.tray_a), s0, 0.0, v, tu, s0 / v,
+            se, ve, te, max(0.0, tu + s0 / v - te), False,
+        )
     s0 = escala * max(
         f - i for i, f in _tramos_con_franja(geo, p) if i <= sum(p.franja) / 2 <= f
     )
-    se = max(0.0, p.sa - geo.inter.accesos[a].cebra.ancho / 2)
-    ve = _v_entrada(par, p.tray_a)
+    se = max(0.0, p.sa - cebra.ancho / 2)
     tu, tr, te = par.sobrepaso_peaton, s0 / par.v_peaton, se / ve
     return DetalleEntretiempo(
         p.b, p.a, "peatonal", PEATON, "cebra", _carril(p.tray_a), s0, 0.0, par.v_peaton, tu, tr,
@@ -268,17 +294,14 @@ def _despeja_peaton(geo, p) -> DetalleEntretiempo:
     )
 
 
-def _acceso_cebra(p) -> str:
-    return CODIGOS_PEATONALES[p.b]
-
-
 def _tramos_con_franja(geo, p) -> list[tuple[float, float]]:
     """Tramos de la cebra; si la franja cae fuera de todos, se usa el cruce completo."""
-    a = _acceso_cebra(p)
-    tramos, medio = tramos_cebra(geo, a), sum(p.franja) / 2
+    a = p.cruce
+    tramos, medio = tramos_cebra(geo, a, p.b), sum(p.franja) / 2
     if any(i <= medio <= f for i, f in tramos):
         return tramos
-    return [(0.0, geo.accesos[a].longitud_cebra)]
+    parte = geo.accesos[a].parte(p.b)
+    return [(parte.ini, parte.fin)]
 
 
 def matriz_de_entretiempos(grupos: list[Grupo], lista: list[DetalleEntretiempo]) -> np.ndarray:

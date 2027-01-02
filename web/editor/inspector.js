@@ -48,7 +48,7 @@ const camposDePosicion = r =>
   num('Posición longitudinal', r('station_m'), -100, 500, 2, 'm', 'Del borde del cruce, donde empieza el acceso, al centro') +
   num('Desplazamiento lateral', r('lateral_m'), -50, 50, 2, 'm', 'Desde el eje; positivo hacia la entrada');
 
-const MODO_SEMAFORO = {per_access: 'Por acceso', per_lane: 'Por carril', partial: 'Parcial', yield: 'Sin semáforos'};
+const MODO_SEMAFORO = {per_access: 'Por acceso', per_lane: 'Por carril', partial: 'Parcial', yield: 'Sin semáforos', crosswalk: 'Solo en las cebras'};
 const CLASE_GLORIETA = {conventional: 'Carretera (INVIAS)', mini: 'Urbana o miniglorieta'};
 const TRATO_BICI = {mixed: 'En el tráfico', segregated: 'Senda aparte'};
 const MODELO_CAPACIDAD = {hcm2010: 'HCM 2010', hcm6: 'HCM 6'};
@@ -56,12 +56,42 @@ const MODELO_CAPACIDAD = {hcm2010: 'HCM 2010', hcm6: 'HCM 6'};
 function distanciaAlAnillo(a) {
   const conCebra = accesoActual().crosswalk.enabled;
   if (!est.distancias[a]) return '';
-  return num('Distancia al anillo', rutaAcceso(conCebra ? 'crosswalk' : 'stop_line', 'offset_m'), conCebra ? 1 : 0, 30, 2, 'm',
+  return num('Distancia al anillo', rutaAcceso(conCebra ? 'crosswalk' : 'stop_line', 'offset_m'), conCebra ? 1 : 0, 80, 2, 'm',
     conCebra ? 'Del anillo a la cebra. La línea de parada y los semáforos se mueven con ella. El Manual recomienda 20 m, o 5 m en una miniglorieta' : 'Del anillo a la línea de parada') +
     `<p id="distancias" class="suave"></p>
     <div class="fila chica">${accion('Igualar en todos los accesos', 'igualar_distancia', a)}</div>`;
 }
+const IZQUIERDA = {'': 'La general, de Parámetros', permissive: 'Permitida: cede al directo de enfrente', protected: 'Protegida: con su propia fase'};
+const LADO_CICLO = {inner: 'Hacia el cruce', outer: 'Hacia la línea de parada'};
+const CLASE_PARTE = {entrada: 'la entrada', salida: 'la salida', canal: 'el canal de la derecha', ciclo: 'bicicletas'};
+const LADO_SENDA = {in: 'la entrada', out: 'la salida'};
+// Cicloruta de doble sentido por el separador: el primer carril de cada sentido es de bicicletas.
+const cicloCentral = x => ['in', 'out'].every(s => x.lanes.some(c => c.direction === s && c.index === 0 && c.type === 'bici'));
+const conmuta = (titulo, id, op, valor) => `<label class="marca"><input type="checkbox" id="${id}" data-conmuta='${JSON.stringify(op)}'${valor ? ' checked' : ''}>${titulo}</label>`;
+function camposDeCanal(a, x) {
+  const r = (...k) => rutaAcceso('right_turn_channel', ...k), c = x.right_turn_channel;
+  const boton = `<div class="fila chica">${accion(c ? 'Quitar el canal de la derecha' : '+ Derecha canalizada', 'canal_derecha', a, !c)}</div>`;
+  if (!c) return boton;
+  return num('Radio del canal de la derecha', r('radius_m'), 5, 150, 1, 'm', 'Del bordillo. La isla sale del espacio entre el canal y los demás carriles') +
+    marca('La derecha canalizada cede el paso', r('yield'), 'Sin semáforo, con la señal SR-02.') +
+    (x.crosswalk.enabled || c.crosswalk ? marca('Cruce peatonal en el canal', r('crosswalk'), 'Perpendicular al canal, del andén a la isla.') : '') +
+    (c.crosswalk ? num('Lugar del cruce en la curva', r('crossing'), 0, 1, 2, '', '0 al empezar la curva, 0,5 en la mitad y 1 al final') : '') +
+    (est.canales[a] ? '' : '<p class="mal">La isla no se puede dibujar. El último carril debe ser solo de derecha y el radio, suficiente.</p>') + boton;
+}
+function camposDeCiclorutas(a, x) {
+  const doble = new Set(x.lanes.map(c => c.direction)).size === 2;
+  return (doble ? conmuta('Cicloruta de doble sentido por el separador', 'ciclo-central', ['cicloruta_central', a], cicloCentral(x)) : '') +
+    Object.entries(LADO_SENDA).map(([s, n]) => {
+      const k = x.side_paths.findIndex(p => p.side === s);
+      return conmuta(`Cicloruta junto al andén de ${n}`, `senda-${s}`, ['cicloruta_lateral', a, s], k >= 0) +
+        (k < 0 ? '' : num('Ancho de la cicloruta', rutaAcceso('side_paths', k, 'width_m'), 1, 6, 2, 'm') +
+          num('Separación de la calzada', rutaAcceso('side_paths', k, 'gap_m'), 0, 20, 2, 'm'));
+    }).join('');
+}
 const TIPO_CRUCE = {orthogonal: 'Cruce', roundabout: 'Glorieta'};
+
+// Pares de accesos opuestos, por donde una avenida puede atravesar la glorieta.
+const ejes = () => [['N', 'S'], ['O', 'E'], ['NE', 'SO'], ['SE', 'NO']].filter(e => e.every(a => est.accesos.some(([k]) => k === a))).map(e => e.join('-'));
 
 const FICHAS = {
   anillo() {
@@ -76,6 +106,9 @@ const FICHAS = {
         parrafo('Los accesos sin marcar ceden el paso al anillo (señal SR-02).') : '') +
       (['partial', 'yield'].includes(g.signal_mode) ? listaOp('Capacidad al ceder el paso', 'modelo-capacidad', ['dato_glorieta', 'capacity_model'], MODELO_CAPACIDAD, g.capacity_model) +
         parrafo('Aceptación de brechas: HCM 2010 es el modelo del NCHRP 672.') : '') +
+      (g.signal_mode === 'crosswalk' ? parrafo('Cada cebra detiene su entrada y su salida. En el anillo, las entradas ceden el paso.') : '') +
+      (ejes().length ? listaOp('Avenida por el centro', 'avenida', ['avenida'], {'': 'Ninguna', ...Object.fromEntries(ejes().map(e => [e, e]))}, g.through_axis.join('-')) +
+        (g.through_axis.length ? parrafo('Los directos de esos dos accesos atraviesan la isla central.') : '') : '') +
       listaOp('Bicicletas', 'trato-bici', ['dato_glorieta', 'bike_treatment'], TRATO_BICI, g.bike_treatment) +
       (g.bike_treatment === 'segregated' ? parrafo('La senda rodea el anillo por fuera. La usan las bicicletas que entran por un carril bici.') : '');
   },
@@ -88,6 +121,7 @@ const FICHAS = {
       (hay('in') ? numOp('Ancho de la entrada', ['anchos', a, 'in'], 1, 40, 2, 'm', ['ancho_total', a, 'in'], 'Se reparte entre sus carriles') : '') +
       (hay('out') ? numOp('Ancho de la salida', ['anchos', a, 'out'], 1, 40, 2, 'm', ['ancho_total', a, 'out'], 'Se reparte entre sus carriles') : '') +
       mas('in') + mas('out') +
+      num('Desplazamiento lateral', r('lateral_shift_m'), -30, 30, 2, 'm', 'Corre todo el acceso; positivo hacia la entrada') +
       `<div class="fila chica">${x.crosswalk.enabled ? irA('Ver cebra', 'cebra', a) : accion('+ Cebra', 'cebra', a, true)}${
         tieneSeparador(x) ? irA('Ver separador', 'separador', a) : accion('+ Separador', 'agregar_separador', a, false)}${
         est.accesos.length > 1 ? accion('Eliminar acceso', 'quitar_acceso', a) : ''}</div>` +
@@ -95,6 +129,8 @@ const FICHAS = {
       num('Pendiente', r('grade_pct'), -15, 15, 1, '%', 'Positiva si el vehículo sube al llegar') +
       (cruce().roundabout ? num('Radio de entrada', r('entry_radius_m'), 1, 150, 1, 'm', 'INVIAS: 30 m o más') + num('Radio de salida', r('exit_radius_m'), 1, 150, 1, 'm', 'INVIAS: 40 m o más')
         : num('Radio de esquina', r('corner_radius_m'), 0, 40, 1, 'm', 'Esquina a la derecha de quien entra')) +
+      (hay('in') ? listaOp('Izquierda', 'izquierda', ['izquierda', a], IZQUIERDA, x.left_turn) : '') +
+      (hay('in') ? camposDeCanal(a, x) : '') + camposDeCiclorutas(a, x) +
       (hay('in') ? `<div class="fila chica">${irA('Ver línea de parada', 'linea', a)}${est.cabezas[a].length ? irA('Ver semáforos', 'semaforos', a)
         : ['partial', 'yield'].includes(cruce().roundabout?.signal_mode) && !cruce().roundabout.signalized_accesses.includes(a) ? accion('+ Semáforo', 'poner_semaforo', a) : ''}</div>` : '');
   },
@@ -105,6 +141,7 @@ const FICHAS = {
       (s === 'in' ? `<div class="giros">${est.giros[a].map(([m, rotulo]) =>
         `<label><input type="checkbox" id="m-${esc(m)}" data-mov='${JSON.stringify([a, i, m])}'>${esc(rotulo)}</label>`).join('')}</div>` : '') +
       (s === 'in' ? num('Longitud', rutaAcceso('lanes', k, 'length_m'), 5, 500, 1, 'm', 'Desde la línea de detención. Si es menor que la del acceso, el carril nace ahí y aparece una divergencia (D)') : '') +
+      (i ? num('Separador antes del carril', rutaAcceso('lanes', k, 'gap_m'), 0, 40, 2, 'm', 'Si es mayor que cero, aquí empieza una calzada lateral. Con 1,80 m o más sirve de refugio') : '') +
       (est.compartidos[`${a}-${i}`] && s === 'in' ? `<p class="mal" id="compartido">${esc(est.compartidos[`${a}-${i}`])}</p>` : '') +
       `<div class="fila chica">${accion('Hacia el separador', 'mover_carril', a, s, i, -1)}${accion('Hacia el andén', 'mover_carril', a, s, i, 1)}${
         accion('Invertir sentido', 'sentido_carril', a, s, i)}${accion('Eliminar', 'quitar_carril', a, s, i)}</div>`;
@@ -117,7 +154,11 @@ const FICHAS = {
       num('Longitud', r('length_m'), 1, 120, 2, 'm') +
       `<label class="marca"><input type="checkbox" id="medir">Medir la longitud sobre el dibujo</label>
       <p id="tramos" class="suave"></p>` +
-      (cruce().roundabout ? '' : num('Retranqueo', r('offset_m'), 0, 30, 2, 'm', 'Del borde de la calzada que se cruza al inicio de la cebra. En esquinas muy cerradas la cebra se corre hasta donde empieza el andén')) +
+      (doble ? `<label class="marca"><input type="checkbox" id="mitades" data-conmuta='${JSON.stringify(['mitades', a])}'${x.crosswalk.split ? ' checked' : ''}>Cruzar por mitades, con un semáforo para la entrada y otro para la salida</label>` : '') +
+      `<label class="marca"><input type="checkbox" id="cicloruta" data-conmuta='${JSON.stringify(['cicloruta', a])}'${x.crosswalk.bike_crossing ? ' checked' : ''}>Cicloruta de doble sentido junto a la cebra</label>` +
+      (x.crosswalk.bike_crossing ? num('Ancho de la cicloruta', r('bike_crossing', 'width_m'), 1, 6, 2, 'm') + lista('Lado de la cicloruta', r('bike_crossing', 'side'), LADO_CICLO) +
+        marca('Semáforo propio para las bicicletas', r('bike_crossing', 'own_signal'), 'Si no, pasan con los peatones.') : '') +
+      (cruce().roundabout ? '' : num('Retranqueo', r('offset_m'), 0, 80, 2, 'm', 'Del borde de la calzada que se cruza al inicio de la cebra. En esquinas muy cerradas la cebra se corre hasta donde empieza el andén')) +
       num('Volumen peatonal', r('pedestrians_per_hour'), 0, 20000, 0, 'peat/h') +
       num('Caras peatonales', r('signal_faces'), 0, 8, 0) +
       `<div class="fila chica">${doble && !(tieneSeparador(x) && x.splitter_island.refuge) ? accion('+ Refugio', 'agregar_separador', a, true) : ''}${
@@ -193,6 +234,8 @@ function valoresEditor(p, poner) {
   if ($('tramos')) {
     const t = est.tramos[est.acceso];
     $('tramos').textContent = t.length > 1 ? `Un refugio la divide en tramos de ${t.map(x => x.toFixed(2)).join(' y ')} m.` : 'Se cruza en un solo tramo.';
+    const partes = est.partes[est.acceso];
+    if (partes.length > 1) $('tramos').textContent = `Códigos: ${partes.map(([c, q, l]) => `${c}, ${CLASE_PARTE[q]} (${l.toFixed(2)} m)`).join('; ')}.`;
   }
   pintarJson();
 }
@@ -213,6 +256,7 @@ function cambioEditor(c) {
   const d = c.dataset;
   if (c.id === 'elemento') cambiar('seleccionar', ...JSON.parse(c.value));
   else if (d.opsel) operar(...JSON.parse(d.opsel), c.value || null);
+  else if (d.conmuta) cambiar('operar', ...JSON.parse(d.conmuta), c.checked).then(ok => { if (!ok) c.checked = !c.checked; });
   else if (d.semaforo) cambiar('operar', 'semaforo_acceso', d.semaforo).then(ok => { if (!ok) c.checked = true; });
   else if (d.mov) operar('movimiento', ...JSON.parse(d.mov));
   else if (d.numop) {

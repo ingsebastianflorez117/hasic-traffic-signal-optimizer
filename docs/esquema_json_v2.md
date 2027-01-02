@@ -73,8 +73,12 @@ abre, pero necesita más accesos para calcular.
 | `corner_radius_m` | 6 | Radio de la esquina a la derecha de quien entra |
 | `entry_radius_m`, `exit_radius_m` | `null` | Solo en una glorieta: radio del bordillo de la entrada y de la salida |
 | `lanes` | | Carriles, ver abajo |
-| `crosswalk` | | `enabled` (true), `width_m` (2, el mínimo del Manual), `length_m` (`null`: se mide en el dibujo), `offset_m` (2), `pedestrians_per_hour` (0), `signal_faces` (2) |
+| `crosswalk` | | `enabled` (true), `width_m` (2, el mínimo del Manual), `length_m` (`null`: se mide en el dibujo), `offset_m` (2), `pedestrians_per_hour` (0), `signal_faces` (2), `split` (false) y `bike_crossing` (`null`), ver abajo |
 | `splitter_island` | | Separador central, ver abajo |
+| `left_turn` | `""` | Izquierda de este acceso: `permissive` cede al directo de enfrente, `protected` lleva fase propia. `""`: lo que digan los parámetros |
+| `right_turn_channel` | `null` | Canal de la derecha, también en glorietas: `radius_m` (20, de 5 a 150) del bordillo; `yield` (false), si cede el paso en vez de tener semáforo; `crosswalk` (true), si tiene cruce peatonal, y `crossing` (0,5), su lugar en la curva: 0 al empezar y 1 al final. Por él van todos los últimos carriles que sean solo de derecha. La isla se dibuja sola |
+| `lateral_shift_m` | 0 | Corre todo el acceso, de −30 a 30. Positivo hacia el lado de la entrada |
+| `side_paths` | `[]` | Ciclorutas de doble sentido junto al andén, una por lado como máximo: `side` (`in`, la entrada, u `out`, la salida), `width_m` (2,4) y `gap_m` (1,5) hasta la calzada. Se unen con los cruces de bicicletas de las esquinas. Solo se dibujan: no cambian el cálculo |
 | `stop_line` | | `offset_m` (1,2) hasta la cebra y `width_m` (0,5) |
 | `signals` | | `faces` (2), cabezas para los carriles mixtos; `sp23_m` (80; `null` si no hay señal SP-23); `ahead_m` (0, de 0 a 30), de la línea de parada al semáforo hacia el cruce; `lateral_m` (`[]`), distancia de cada cabeza al eje del acceso, con `null` en las que van en su lugar usual. Los dos últimos solo cambian la ubicación |
 | `volumes` | | Volúmenes por hora, ver abajo |
@@ -87,8 +91,10 @@ abre, pero necesita más accesos para calcular.
 | `direction` | `"in"` | `in` entra al cruce, `out` sale |
 | `width_m` | 3,3 | De 0,8 a 8 |
 | `type` | `"mixed"` | `mixed`, `brt` (rojo) o `bici` (azul) |
-| `movements` | `[]` | Códigos permitidos. Solo en carriles de entrada |
+| `movements` | `[]` | Códigos permitidos. Solo en carriles de entrada. Un carril `bici` sin movimientos termina en el acceso y no entra al cálculo |
 | `length_m` | `null` | Solo en carriles de entrada: longitud desde la línea de detención. Si es menor que la del acceso, el carril nace ahí y se separa del vecino (divergencia). `null`: todo el acceso |
+
+| `gap_m` | 0 | Separador antes de este carril, de 0 a 40. Si es mayor que cero, aquí empieza una calzada lateral. Desde 1,80 m sirve de refugio |
 
 | Acceso | Directo | Izquierda | Derecha | Giro en U |
 |---|---|---|---|---|
@@ -98,8 +104,37 @@ abre, pero necesita más accesos para calcular.
 | E | `4` | `8` | `9(4)` | `10(4)` |
 
 Los códigos 1 a 10 solo existen entre N, S, O y E. Un movimiento que entra o sale por NE, SE, SO o NO se
-escribe `origen>destino`: `N>NE`, `NE>S`. Es una convención de HASIC. Las cebras de esos accesos son 25 (NE),
-26 (SE), 27 (SO) y 28 (NO); las de N, S, O y E siguen siendo 21 a 24.
+escribe `origen>destino`: `N>NE`, `NE>S`. Es una convención de HASIC.
+
+### Cebra (`crosswalk`) y códigos de los cruces
+
+Los códigos siguen la figura 4-7 del Manual de Planeación y Diseño de la STT de Bogotá (2005, tomo III):
+
+| Acceso | Entrada | Salida | Canal de la derecha |
+|---|---|---|---|
+| N | 21 | 32 | 291 |
+| S | 22 | 31 | 292 |
+| O | 23 | 34 | 293 |
+| E | 24 | 33 | 294 |
+
+Las salidas llevan el número del movimiento directo que sale por ellas: 31 está en el Sur, adonde va el 1. Los
+ramales NE, SE, SO y NO usan 25 a 28 y 35 a 38, por convención de HASIC. Una cebra que se cruza en un solo tiempo
+lleva el código de la entrada. Las bicicletas en carril propio llevan un 4 antes del código vehicular: 41 es el
+directo del Norte y 49(1), su derecha.
+
+| Campo | Contenido |
+|---|---|
+| `split` | La entrada y la salida se cruzan con semáforos distintos. Necesita un separador entre las dos |
+| `bike_crossing` | Cicloruta de doble sentido junto a la cebra: `width_m` (2,4), `side` (`inner`, hacia el cruce, u `outer`, hacia la línea de parada) y `own_signal` (false: pasan con los peatones). Con semáforo propio su grupo es, por ejemplo, `43-44 (N)` |
+
+Con `enabled` en `false` y `bike_crossing`, solo cruzan las bicicletas.
+
+**Cicloruta por el separador.** Es un carril `bici` con `index` 0 en cada sentido y sin separador central: los dos
+quedan juntos. El `gap_m` del carril `index` 1 de cada sentido es el verde que los separa de los vehículos. La plataforma
+central sirve de refugio si mide 1,80 m o más, y permite cruzar por mitades.
+
+Los archivos anteriores se abren igual. Los que usan `right_turn_channel`, `split` o `bike_crossing` necesitan la 0.7.0, y
+los que usan `side_paths`, `lateral_shift_m`, `crossing` o `crosswalk` del canal, la 0.8.0.
 
 ### Separador (`splitter_island`)
 
@@ -154,8 +189,9 @@ carril propio, circula por los carriles mixtos y el diagnóstico lo informa.
 |---|---|---|
 | `central_island_radius_m` | 15 | Radio de la isla central, de 3 a 100 |
 | `ring_lanes` | dos de 4 m | De uno a tres carriles. El `index` 0 es el más cercano a la isla |
-| `signal_mode` | `"per_access"` | `per_access`: una señal por acceso. `per_lane`: una por carril. `partial`: solo los accesos de `signalized_accesses`. `yield`: ninguno; todos ceden el paso |
+| `signal_mode` | `"per_access"` | `per_access`: una señal por acceso. `per_lane`: una por carril. `partial`: solo los accesos de `signalized_accesses`. `yield`: ninguno; todos ceden el paso. `crosswalk`: los semáforos detienen las entradas y las salidas solo ante las cebras, y en el anillo las entradas ceden el paso |
 | `signalized_accesses` | `[]` | Solo en `partial`: accesos con semáforo. Los demás ceden el paso |
+| `through_axis` | `[]` | Dos accesos opuestos, como `["O", "E"]`. Sus directos atraviesan la isla central |
 | `kind` | `"conventional"` | `mini` es una miniglorieta: lo que no cumple el INVIAS pasa a advertencia y se revisan las medidas de la UPTC |
 | `bike_treatment` | `"mixed"` | `mixed`: las bicicletas circulan por el anillo. `segregated`: las de un carril bici lo rodean por una senda exterior |
 | `capacity_model` | `"hcm2010"` | Capacidad de las entradas que ceden: `hcm2010` (el del NCHRP 672) o `hcm6` |
@@ -164,7 +200,8 @@ Los accesos, carriles, volúmenes y códigos de movimiento son los mismos de un 
 `entry_radius_m` y `exit_radius_m`; si son `null`, valen el `corner_radius_m` de la esquina. Los que no caben se
 reducen en la misma proporción, y el diagnóstico revisa el radio que quedó. `station_m` y `offset_m` se
 miden desde el borde exterior del anillo. Un archivo cuyos accesos no caben alrededor del anillo se rechaza.
-Caso completo: [`glorieta_semaforizada.json`](../data/v2/glorieta_semaforizada.json).
+Casos: [`glorieta_semaforizada.json`](../data/v2/glorieta_semaforizada.json),
+[`glorieta_cebras.json`](../data/v2/glorieta_cebras.json) y [`glorieta_avenida.json`](../data/v2/glorieta_avenida.json).
 
 ## Isla (`islands`)
 

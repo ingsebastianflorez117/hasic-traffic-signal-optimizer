@@ -69,6 +69,16 @@ async function menuEditor(e, lista, boton) {
     if (!acc.splitter_island.enabled) boton('Agregar separador central', ['agregar_separador', a, false]);
     if (acc.crosswalk.enabled && !(acc.splitter_island.enabled && acc.splitter_island.refuge)) boton('Agregar refugio en la cebra', ['agregar_separador', a, true]);
   }
+  if (acc.crosswalk.enabled) {
+    if (new Set(acc.lanes.map(c => c.direction)).size === 2) boton('Cebra por mitades', ['mitades', a, !acc.crosswalk.split], acc.crosswalk.split);
+    boton('Cicloruta junto a la cebra', ['cicloruta', a, !acc.crosswalk.bike_crossing], !!acc.crosswalk.bike_crossing);
+  }
+  if (new Set(acc.lanes.map(c => c.direction)).size === 2) boton('Cicloruta por el separador', ['cicloruta_central', a, !cicloCentral(acc)], cicloCentral(acc));
+  for (const [l, n] of Object.entries(LADO_SENDA)) {
+    const hay = acc.side_paths.some(p => p.side === l);
+    boton(`Cicloruta junto al andén de ${n}`, ['cicloruta_lateral', a, l, !hay], hay);
+  }
+  if (acc.lanes.some(c => c.direction === 'in')) boton('Derecha canalizada', ['canal_derecha', a, !acc.right_turn_channel], !!acc.right_turn_channel);
   boton('Cebra peatonal', ['cebra', a, !acc.crosswalk.enabled], acc.crosswalk.enabled);
   islasAqui();
   if (est.accesos.length > 1) boton('Eliminar acceso', ['quitar_acceso', a]);

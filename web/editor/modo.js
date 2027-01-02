@@ -31,7 +31,9 @@ const PAGINAS_EDITOR = {
 
 const paraFirma = a => [a.id, a.crosswalk.enabled, a.splitter_island.enabled, a.splitter_island.refuge, a.splitter_island.shape, est.cabezas[a.id].map(c => c[1]),
   a.lanes.map(c => [c.direction, c.type])];
-const paraFirmaAnillo = g => g && [g.ring_lanes.length, g.signal_mode, g.signalized_accesses, g.kind, g.bike_treatment, g.capacity_model];
+const paraFirmaAnillo = g => g && [g.ring_lanes.length, g.signal_mode, g.signalized_accesses, g.kind, g.bike_treatment, g.capacity_model, g.through_axis];
+// Lo que cambia los campos de la cebra y del acceso elegidos.
+const paraFirmaCruce = x => x && [x.crosswalk.split, !!x.crosswalk.bike_crossing, x.left_turn, x.right_turn_channel && x.right_turn_channel.crosswalk, x.side_paths.map(p => p.side), est.canales[x.id]];
 
 MODOS.complejo = {
   clave: 'hasic.v2.documento',
@@ -39,7 +41,7 @@ MODOS.complejo = {
   paneles: Object.fromEntries(Object.entries(PANELES_EDITOR).map(([n, f]) => [n, () => inspector() + f()])),
   paginas: PAGINAS_EDITOR,
   leer: leerEditor,
-  firma: () => [est.sel, est.accesos, est.giros[est.acceso], est.compartidos, est.demanda.map(f => f.slice(1)), cruce().max_accesses, cruce().type, paraFirmaAnillo(cruce().roundabout),
+  firma: () => [est.sel, paraFirmaCruce(accesoActual()), est.accesos, est.giros[est.acceso], est.compartidos, est.demanda.map(f => f.slice(1)), cruce().max_accesses, cruce().type, paraFirmaAnillo(cruce().roundabout),
     cruce().accesses.map(paraFirma), cruce().islands.map(x => [x.id, x.kind, x.shape, x.access, x.vertices?.length]),
     est.inter.intersections.length, est.inter.connections.length],
   valores: valoresEditor,

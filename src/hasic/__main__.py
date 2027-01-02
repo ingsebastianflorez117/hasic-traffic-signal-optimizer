@@ -19,6 +19,8 @@ def main(argv=None) -> int:
     calc.add_argument("archivo")
     calc.add_argument("--pdf", help="ruta del informe PDF")
     calc.add_argument("--excel", help="ruta del libro de Excel")
+    calc.add_argument("--sig", help="ruta del programa de señales para PTV Vissim")
+    calc.add_argument("--planeamiento", help="ruta del planeamiento en PDF, con las hojas que usa Bogotá")
     args = ap.parse_args(argv)
 
     if args.orden != "calcular":
@@ -50,6 +52,18 @@ def main(argv=None) -> int:
         from .utils.pdf import exportar_pdf
 
         exportar_pdf(res, args.pdf)
+    try:
+        if args.sig:
+            from .utils.vissim import exportar_sig
+
+            exportar_sig(res, args.sig)
+        if args.planeamiento:
+            from .utils.planeamiento import exportar_planeamiento
+
+            exportar_planeamiento(res, args.planeamiento)
+    except ErrorDeDatos as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
     return 0
 
 

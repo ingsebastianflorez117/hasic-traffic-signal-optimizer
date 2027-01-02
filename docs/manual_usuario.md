@@ -132,6 +132,52 @@ diagnóstico señala los que son menos exigentes que el Manual.
 **Archivo** permite guardar la intersección en un archivo `.json` y exportar el plan elegido a PDF o
 Excel. El Excel incluye el cálculo de entretiempos de todos los puntos de conflicto.
 
+### Planeamiento en PDF
+
+El botón **Planeamiento PDF** guarda el plan elegido con las hojas y los nombres que usan los planeamientos de
+Bogotá. El **Informe PDF**, con la capacidad, las demoras y el diagnóstico, sigue igual.
+
+| Hoja | Contenido |
+|---|---|
+| 1 | Ficha y grupos de señales |
+| 2 | Mapa: el dibujo a escala con el número de cada grupo |
+| 3 | Matriz de conflictos (MC) |
+| 4 | Matriz de tiempos intermedios (MI) |
+| 5 | Programa de señales (PS): barras por grupo, TVI, TVF, TFD, RES y fases |
+| 6 | Fases |
+
+TVI es el inicio del verde; TVF, su final; TFD, su duración; RES, los segundos por encima del verde mínimo.
+El número externo y la dirección salen del nombre: "3290 KR 81A x CL 59 S" es el externo 3290. El encargado,
+la fecha y el periodo se escriben en **Proyecto**.
+
+No lleva escudos, firmas ni vistos buenos, y cada hoja dice que es un borrador. Tampoco lleva los programas de conexión
+y desconexión, los horarios ni los detectores, porque HASIC no los calcula. El programa es uno, el del periodo
+calculado: para otros periodos se cambian los volúmenes y se exporta de nuevo.
+
+### Programa de señales para Vissim (.sig)
+
+El botón **Vissim .sig** guarda un archivo para el control de tiempo fijo de PTV Vissim con:
+
+- Un grupo de señales por grupo semafórico, con el código del planeamiento: 1, 5, 91 (derecha 9(1)), 21, 31,
+  41. Si hay BRT, 1A es el mixto y 1B el BRT.
+- Un programa por alternativa. El plan elegido en el resumen queda como programa 1.
+- La matriz de entretiempos, asignada a todos los programas. Los pares que se permiten cediendo el paso no
+  llevan entretiempo.
+- El verde mínimo y los tiempos fijos: amarillo calculado, el rojo y amarillo de los parámetros (2 s si
+  está en cero, y nunca más que el todo rojo disponible) y 2 s de verde intermitente al final del verde peatonal.
+
+La pestaña **Vissim** muestra el número de cada grupo de señales, que es el que se asigna a las cabezas en la
+red. Las cabezas, los detectores y la red se dibujan en Vissim: el `.sig` no los contiene.
+
+**Abrir .sig existente**, en la misma pestaña, recibe un archivo que ya se tenga. HASIC empareja los grupos
+por su código, lista los tiempos que no alcanzan el entretiempo o el verde mínimo calculado, y
+**Guardar .sig completado** devuelve el archivo con la matriz agregada. Los programas originales no cambian. Si
+los grupos coinciden uno a uno, lleva además el plan elegido. Los grupos de otra intersección, los sonoros y
+los de protección se conservan sin entretiempo. El archivo abierto no se guarda con la intersección.
+
+Las diferencias dependen de la geometría, las velocidades y los movimientos permitidos del dibujo. Confírmelas
+antes de concluir que un programa incumple.
+
 ## 9. Mensajes frecuentes
 
 | Mensaje | Qué hacer |
@@ -172,6 +218,23 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 | Hacer que un carril empiece a mitad del acceso | Elija el carril y escriba su **Longitud** |
 | Ver las X, las M y las D | Marque **Trayectorias y puntos de conflicto** |
 
+- **Cebra por mitades.** En la cebra, marque **Cruzar por mitades**: la entrada (21 a 24) y la salida (31 a 34) quedan con
+  semáforo y tiempos propios. Si falta el refugio, se crea.
+- **Cicloruta junto a la cebra.** Se marca en la cebra. Pasa con los peatones o con semáforo propio, y va del lado del
+  cruce o del lado de la línea de parada.
+- **Derecha canalizada.** En el acceso, **+ Derecha canalizada** abre el carril si hace falta y dibuja el canal con su isla.
+  Si hay dos carriles solo de derecha, los dos van por el canal. El cruce peatonal del canal se puede correr por la curva o
+  quitar, y el canal puede ceder el paso. También funciona en una glorieta.
+- **Cicloruta por el separador.** En el acceso, márquela: pone un carril de bicicletas por sentido, juntos, con verde a cada
+  lado. Si el acceso de enfrente también la tiene, las bicicletas siguen derecho con sus grupos (41 y 42, o 43 y 44). Si no,
+  la cicloruta termina ahí y solo se dibuja.
+- **Cicloruta junto al andén.** Se marca en el acceso, del lado de la entrada o de la salida, y se une con los cruces de
+  bicicletas de las esquinas. No cambia el cálculo.
+- **Desplazamiento lateral.** Corre todo el acceso, para vías que no quedan enfrentadas.
+- **Calzada lateral.** En un carril, **Separador antes del carril** lo aparta de los demás con un separador.
+- **Izquierda.** En cada acceso se elige permitida, protegida o la general de Parámetros.
+- **Glorieta.** **Semáforos: Solo en las cebras** detiene entradas y salidas ante cada cebra. **Avenida por el centro** hace
+  que los directos de dos accesos opuestos atraviesen la isla.
 - Un refugio de 1,80 m o más que cubre la cebra de borde a borde la divide. La longitud pasa a leerse por
   tramos, por ejemplo `4.0 × (9.4 + 9.4) m`, y cambian el verde mínimo y el despeje.
 - Si un carril reúne cuatro movimientos o más, aparece una advertencia arriba de los resultados y en el

@@ -180,7 +180,7 @@ def test_la_derecha_cede_a_la_bicicleta(doc):
     def tratamiento():
         geo, lista = puntos(doc)
         return {clasificar(geo, p) for p in lista
-                if p.tipo == "cruce" and {p.a, p.b} == {"9(1)", "1 bici"}}
+                if p.tipo == "cruce" and {p.a, p.b} == {"9(1)", "41"}}
 
     assert tratamiento() == {PERMITIDO}
     doc["intersections"][0]["parameters"]["giro_con_bicicletas"] = False

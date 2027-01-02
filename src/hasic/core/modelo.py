@@ -15,6 +15,8 @@ from .codificacion import (
     ACCESOS,
     BICI,
     BRT,
+    CANAL,
+    DERECHA,
     GIROS,
     MIXTO,
     NOMBRE_GIRO,
@@ -22,6 +24,7 @@ from .codificacion import (
     TODOS_LOS_ACCESOS,
     clase_giro,
     codigo_flujo,
+    codigo_peatonal,
     destino,
     giros_de,
 )
@@ -34,9 +37,11 @@ LARGO_TRAMO = 45.0  # largo dibujado de cada acceso, desde la línea de detenci�
 SOLO_COMPLEJO = {
     "interseccion": ("complejo", "glorieta"),
     "acceso": ("salidas", "volumenes_brt", "volumenes_bici", "largo", "separador_dibujado",
-               "avance_semaforo", "laterales_semaforo", "radio_entrada", "radio_salida"),
-    "carril": ("tipo", "largo"),
-    "isla": ("vertices", "clase", "nombre", "acceso", "estacion", "lateral", "radio"),
+               "avance_semaforo", "laterales_semaforo", "radio_entrada", "radio_salida",
+               "izquierda", "canal_derecha", "corrimiento", "ciclorutas"),
+    "carril": ("tipo", "largo", "separacion"),
+    "cebra": ("por_mitades", "ciclo"),
+    "isla": ("vertices", "clase", "nombre", "acceso", "estacion", "lateral", "radio", "seleccion"),
     "parametros": ("longitud_brt", "eq_brt", "saturacion_bici", "v_entrada_bicicleta",
                    "giro_con_bicicletas"),
 }
@@ -71,6 +76,7 @@ class Carril:
     giros: list[str] = field(default_factory=lambda: ["directo"])
     tipo: str = MIXTO
     largo: float | None = None  # m desde la línea de detención; None: todo el acceso
+    separacion: float = 0.0  # m de separador entre el carril anterior y este: aquí empieza una calzada lateral
 
 
 @dataclass
@@ -80,16 +86,46 @@ class Glorieta:
     radio_isla: float = 15.0
     carriles: list[Carril] = field(default_factory=lambda: [Carril(4.0, []), Carril(4.0, [])])
     # "per_access": una señal por acceso; "per_lane": una por carril; "partial": solo los accesos de
-    # `semaforizados`, y los demás ceden el paso al anillo; "yield": ninguno tiene semáforo.
+    # `semaforizados`, y los demás ceden el paso al anillo; "yield": ninguno tiene semáforo;
+    # "crosswalk": los semáforos solo protegen las cebras, en la entrada y en la salida, y el anillo cede.
     modo: str = "per_access"
     semaforizados: list[str] = field(default_factory=list)
     clase: str = "conventional"  # o "mini", que admite radios menores que los del INVIAS
     bicicletas: str = "mixed"  # por el anillo, con el tráfico; "segregated": por una senda exterior
     capacidad: str = "hcm2010"  # entradas que ceden: "hcm2010" (el del NCHRP 672) o "hcm6"
+    avenida: list[str] = field(default_factory=list)  # dos accesos opuestos cuyo directo atraviesa la isla
 
     @property
     def senda_bici(self) -> bool:
         return self.bicicletas == "segregated"
+
+
+@dataclass
+class Ciclo:
+    """Cicloruta de doble sentido que cruza el acceso junto a la cebra."""
+
+    ancho: float = 2.4
+    lado: str = "inner"  # del lado del cruce; "outer": del lado de la línea de detención
+    propio: bool = False  # semáforo propio; si no, las bicicletas pasan con los peatones
+
+
+@dataclass
+class Canal:
+    """Derecha canalizada: los últimos carriles, si solo giran a la derecha, pasan por detrás de una isla."""
+
+    radio: float = 15.0  # del bordillo
+    cede: bool = False  # sin semáforo: cede el paso al peatón y a la vía a la que entra
+    cruce: float = 0.5  # dónde se cruza a pie, como fracción de la curva
+    cebra: bool = True
+
+
+@dataclass
+class Cicloruta:
+    """Cicloruta de doble sentido junto a un acceso, por fuera del bordillo. Solo se dibuja."""
+
+    lado: str = "in"  # del lado de la entrada; "out": del lado de la salida
+    ancho: float = 2.4
+    separacion: float = 1.5  # del bordillo
 
 
 @dataclass
@@ -101,6 +137,8 @@ class Cebra:
     volumen: float = 0  # peatones/h, ambos sentidos
     refugio: bool = False  # el separador sirve de refugio peatonal
     caras_peatonales: int = 2
+    por_mitades: bool = False  # la entrada y la salida se cruzan con semáforos distintos
+    ciclo: Ciclo | None = None
 
 
 @dataclass
@@ -130,6 +168,10 @@ class Acceso:
     # Solo en una glorieta: bordillos de la entrada y la salida. None: el radio de esquina
     radio_entrada: float | None = None
     radio_salida: float | None = None
+    izquierda: str = ""  # "permissive" o "protected"; vacío: la del parámetro izquierda_permisiva
+    canal_derecha: Canal | None = None
+    corrimiento: float = 0.0  # m del eje del acceso respecto al centro del cruce, positivos hacia la entrada
+    ciclorutas: list[Cicloruta] = field(default_factory=list)
 
     def giros_habilitados(self, tipo: str | None = None) -> set[str]:
         return {g for c in self.carriles if tipo in (None, c.tipo) for g in c.giros}
@@ -169,6 +211,7 @@ class Isla:
     estacion: float | None = None  # m del centro al borde del cruce; None: la usual
     lateral: float = 0.0  # m al eje del acceso, positivo hacia la entrada
     radio: float = 0.0  # del círculo o de las esquinas
+    seleccion: list = field(default_factory=list)  # si la dibuja Geometria: el elemento del que sale
 
 
 @dataclass
@@ -258,7 +301,44 @@ class Interseccion:
     def sin_semaforo(self, a: str) -> bool:
         """Accesos de una glorieta que solo ceden el paso."""
         g = self.glorieta
-        return g is not None and (g.modo == "yield" or g.modo == "partial" and a not in g.semaforizados)
+        return g is not None and (
+            g.modo == "yield" or g.modo == "partial" and a not in g.semaforizados
+            or g.modo == "crosswalk" and not self.accesos[a].cebra.existe)
+
+    @property
+    def solo_cebras(self) -> bool:
+        """Glorieta donde los semáforos detienen el tráfico ante las cebras, no ante el anillo."""
+        return self.glorieta is not None and self.glorieta.modo == "crosswalk"
+
+    def carriles_de_canal(self, a: str) -> int:
+        """Cuántos carriles van por el canal de la derecha: los últimos, si solo tienen ese giro."""
+        acc = self.accesos[a]
+        if not acc.canal_derecha:
+            return 0
+        # El canal lleva al acceso que sigue por la derecha, no a uno que esté más allá.
+        junto = min((b for b in self.accesos if b != a), key=lambda b: (acc.rumbo - self.accesos[b].rumbo) % 360, default="")
+        n = 0
+        for c in reversed(acc.carriles[1:]):  # al menos uno se queda en la calzada
+            if not c.giros or any(clase_giro(a, g) != DERECHA or destino(a, g) != junto for g in c.giros):
+                break
+            n += 1
+        return n
+
+    def por_el_canal(self, a: str, carril: int) -> bool:
+        return carril >= len(self.accesos[a].carriles) - self.carriles_de_canal(a)
+
+    def cede(self, a: str, carril: int) -> bool:
+        """Carril de entrada sin semáforo."""
+        return self.sin_semaforo(a) or self.por_el_canal(a, carril) and self.accesos[a].canal_derecha.cede
+
+    def cruce_sin_semaforo(self, a: str, cod: str) -> bool:
+        """Parte de la cebra de un acceso que no tiene semáforo."""
+        return self.sin_semaforo(a) or cod == codigo_peatonal(a, CANAL) and self.accesos[a].canal_derecha.cede
+
+    def izquierda_cede(self, a: str) -> bool:
+        """La izquierda avanza con el directo de enfrente y le cede el paso."""
+        propia = self.accesos[a].izquierda
+        return propia == "permissive" if propia else self.parametros.izquierda_permisiva
 
     def movimientos(self) -> list[tuple[str, str]]:
         """Pares (acceso, giro) que tienen al menos un carril."""
@@ -288,7 +368,7 @@ class Interseccion:
             if acc.cebra.existe and acc.cebra.ancho <= 0:
                 errores.append(f"Acceso {a}: el ancho de la cebra debe ser mayor que cero.")
             for i, c in enumerate(acc.carriles, 1):
-                if not c.giros:
+                if not c.giros and not (self.complejo and c.tipo == BICI):  # la cicloruta que termina aquí solo se dibuja
                     errores.append(f"Acceso {a}, carril {i}: no tiene ningún movimiento.")
             for g in acc.giros_habilitados():
                 if g not in (giros_de(a) if self.complejo else GIROS):
@@ -331,7 +411,7 @@ class Interseccion:
             partes = {
                 "interseccion": [d], "acceso": d["accesos"].values(), "isla": d["islas"],
                 "carril": [c for a in d["accesos"].values() for c in a["carriles"]],
-                "parametros": [d["parametros"]],
+                "parametros": [d["parametros"]], "cebra": [a["cebra"] for a in d["accesos"].values()],
             }
             for parte, lista in partes.items():
                 for x in lista:

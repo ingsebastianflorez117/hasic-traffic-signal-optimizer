@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 from matplotlib.figure import Figure
-from matplotlib.patches import Circle, Patch, Polygon, Rectangle
+from matplotlib.patches import Circle, FancyBboxPatch, Patch, Polygon, Rectangle
 
 from ..core.codificacion import BICI, BRT, NOMBRE_ACCESO, codigo_flujo, nombre_grupo
 from ..core.conflictos import PERMITIDO
@@ -18,7 +18,6 @@ from .planta import (
     ANDEN,
     CALZADA,
     COLOR_CARRIL,
-    COLOR_ISLA,
     COLOR_PUNTO,
     DESPEJE,
     GUIA,
@@ -29,14 +28,20 @@ from .planta import (
     TINTA_SUAVE,
     VERDE,
     VERDE_CLARO,
+    amarillo_de,
     carriles_exclusivos,
+    color_isla,
     esquinas_rectangulo,
     extremos_cebra,
     flechas_carril,
     franjas_cebra,
+    franjas_ciclo,
+    inicio_flechas,
+    linea_de_cruce,
     linea_de_detencion,
     lineas_de_carril,
     lineas_del_anillo,
+    marcas,
     posiciones_semaforos,
     puntos_isla,
     rotulo_cebra,
@@ -63,31 +68,33 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
         if g.carriles and g.salidas:
             medio = acc.separador / 2
             if acc.separador_dibujado:  # el espacio entre calzadas; el separador es una isla
-                for d in (-medio, medio):
+                for d in g.medio:
                     _linea(ax, g.punto(g.detencion, d), g.punto(lejos, d), AMARILLO, 0.9)
             elif medio > 0:
                 for t0, t1 in tramos_separador(g, acc):
                     ax.add_patch(Polygon(
-                        esquinas_rectangulo(g, t0, t1, -medio, medio), fc=SEPARADOR, ec=TINTA, lw=0.4
+                        esquinas_rectangulo(g, t0, t1, *g.medio), fc=SEPARADOR, ec=TINTA, lw=0.4
                     ))
             else:
-                _linea(ax, g.punto(g.detencion, 0), g.punto(lejos, 0), AMARILLO, 1.2)
+                _linea(ax, g.punto(g.detencion, g.eje), g.punto(lejos, g.eje), AMARILLO, 1.2,
+                       (0, (4, 4)) if g.ciclo_central else "-")
         for (p, q), discontinua in lineas_de_carril(geo, g):
             _linea(ax, p, q, "white", 0.7, (0, (6, 5)) if discontinua else "-")
         if g.carriles:
             ax.add_patch(Polygon(linea_de_detencion(g, acc), fc="white", ec="none"))
             for (desvio, _), carril in zip(g.carriles, acc.carriles):
-                for linea in flechas_carril(g, desvio, carril.giros, g.detencion + 3):
+                for linea in flechas_carril(g, desvio, carril.giros, inicio_flechas(geo, g, desvio)):
                     _flecha(ax, linea, "white", 1.0)
         if g.cebra_ini is not None:
             for f in franjas_cebra(g, extremos_cebra(g, acc.cebra) if inter.complejo else None):
                 ax.add_patch(Polygon(f, fc="white", ec="none"))
+            for f in franjas_ciclo(g):
+                ax.add_patch(Polygon(f, fc=COLOR_CARRIL[BICI], ec="white", lw=0.4))
             if cotas:
                 _texto(ax, g.punto((g.cebra_ini + g.cebra_fin) / 2, g.lado_cebra[1] + (7.5 if inter.complejo else 5.5)),
                        rotulo_cebra(geo, a), 6.5)
         for p in posiciones_semaforos(geo, a):
-            ax.add_patch(Circle(p, 0.75, fc=TINTA, ec="white", lw=0.5, zorder=5))
-            ax.add_patch(Circle(p, 0.35, fc=VERDE, ec="none", zorder=6))
+            _semaforo(ax, p)
         _texto(ax, g.punto(g.detencion + 27, g.borde_entrada + 5), f"{NOMBRE_ACCESO[a]}", 9, True)
     if geo.anillo:
         for franja in geo.anillo.senda():
@@ -97,7 +104,13 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
     for n in geo.nacimientos:
         ax.add_patch(Polygon(n.sobrante, fc=SEPARADOR, ec=TINTA, lw=0.4))
     for isla in geo.islas:
-        ax.add_patch(Polygon(puntos_isla(isla), fc=COLOR_ISLA[isla.clase], ec=TINTA, lw=0.5))
+        relleno, borde = color_isla(isla)
+        ax.add_patch(Polygon(puntos_isla(isla), fc=relleno, ec=borde, lw=0.7, zorder=2.5))
+    for que, pts, color, *resto in marcas(geo):
+        if que == "p":
+            ax.add_patch(Polygon(pts, fc=color, ec=resto[0] or "none", lw=0.5, zorder=3))
+        else:
+            ax.plot(*np.array(pts).T, color=color, lw=0.7, ls=(0, (4, 4)) if resto[1] else "-", zorder=3)
     if puntos is not None:
         for t in geo.trayectorias:
             ax.plot(*t.puntos.T, color="white", lw=0.6, alpha=0.7)
@@ -115,6 +128,15 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
     ax.set(xlim=(-lim, lim), ylim=(-lim, lim), aspect="equal", xticks=[], yticks=[])
     ax.annotate("N", (0.95, 0.97), (0.95, 0.88), xycoords="axes fraction", ha="center",
                 color=TINTA, fontsize=9, arrowprops={"arrowstyle": "-|>", "color": TINTA})
+
+
+def _semaforo(ax, p, alto=3.2) -> None:
+    """Figura del semáforo, como en el editor: caja negra con las tres luces."""
+    x, y = p[0], p[1]
+    ax.add_patch(FancyBboxPatch((x - alto * 0.2, y - alto / 2), alto * 0.4, alto, fc=TINTA, ec="white", lw=0.5,
+                                boxstyle=f"round,pad=0,rounding_size={alto * 0.12}", zorder=9))
+    for k, color in enumerate((ROJO, AMARILLO, VERDE)):
+        ax.add_patch(Circle((x, y + alto * (0.3 - 0.3 * k)), alto * 0.125, fc=color, ec="none", zorder=10))
 
 
 def _linea(ax, p, q, color, lw, estilo="-"):
@@ -137,8 +159,11 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
     """Movimientos con verde en la fase k; en línea discontinua los que ceden el paso."""
     geo, fase = res.geo, plan.fases[k]
     ax.add_patch(Polygon(geo.contorno(), closed=True, fc="#e6e8eb", ec="#b5bac0", lw=0.6))
-    if geo.anillo:
+    if geo.anillo and not geo.avenida:
         ax.add_patch(Circle((0, 0), geo.inter.glorieta.radio_isla, fc="white", ec="#b5bac0", lw=0.6))
+    for isla in geo.islas:
+        if isla.seleccion and (geo.avenida or isla.seleccion != ["anillo"]):
+            ax.add_patch(Polygon(isla.vertices, closed=True, fc="white", ec="#b5bac0", lw=0.6))
     ceden = {
         c
         for i in fase.grupos
@@ -156,7 +181,7 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
         if t.clave not in activos:
             continue
         corte = t.s <= t.s[-1] - 6
-        cede = t.codigo in ceden and (t.clase != "directo" or geo.inter.sin_semaforo(t.acceso))
+        cede = t.codigo in ceden and (t.clase != "directo" or geo.inter.cede(t.acceso, t.carril))
         color = {BRT: COLOR_CARRIL[BRT], BICI: COLOR_CARRIL[BICI]}.get(t.tipo, VERDE)
         _flecha(ax, t.puntos[corte], color, 1.6, 9, ls=(0, (3, 2)) if cede else "-")
         if geo.inter.complejo:  # un rótulo por carril, con todos sus movimientos
@@ -175,11 +200,13 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
                    t.codigo, 6.5)
     for i in fase.grupos:
         if res.grupos[i].peatonal:
-            g = geo.accesos[res.grupos[i].acceso]
-            m = (g.cebra_ini + g.cebra_fin) / 2
-            ax.annotate("", g.punto(m, g.lado_cebra[0]), g.punto(m, g.lado_cebra[1]),
-                        arrowprops={"arrowstyle": "<|-|>", "color": "#2a78d6", "lw": 1.4})
-            _texto(ax, g.punto(m, g.lado_cebra[1] + 3), res.grupos[i].nombre, 6.5)
+            p, q, rotulo, ciclo = linea_de_cruce(geo, res.grupos[i])
+            ax.annotate("", p, q, arrowprops={
+                "arrowstyle": "<|-|>", "color": COLOR_CARRIL[BICI] if ciclo else "#2a78d6", "lw": 1.4})
+            _texto(ax, rotulo, res.grupos[i].nombre, 6.5)
+    for t in geo.salidas_controladas():
+        if t.clave in activos:
+            _flecha(ax, t.puntos, VERDE, 1.6, 9)
     lim = max(g.detencion for g in geo.accesos.values()) + 12
     ax.set(xlim=(-lim, lim), ylim=(-lim, lim), aspect="equal", xticks=[], yticks=[])
     for lado in ax.spines.values():
@@ -207,11 +234,11 @@ def dibujar_tiempos(ax, res: Resultado, ev: PlanEvaluado) -> None:
         barra(fila, ini, dur, VERDE)
         if dur < c:
             if res.grupos[g].peatonal:
-                extra = min(despeje_peatonal(res.geo, res.grupos[g].acceso), c - dur)
+                extra = min(despeje_peatonal(res.geo, res.grupos[g].acceso, res.grupos[g].codigos[0]), c - dur)
                 barra(fila, ini + dur, extra, DESPEJE)
                 barra(fila, ini + dur - INTERMITENTE, INTERMITENTE, VERDE_CLARO)
             else:
-                barra(fila, ini + dur, _amarillo_de(plan, res, g), AMARILLO)
+                barra(fila, ini + dur, amarillo_de(plan, res, g), AMARILLO)
             if res.inter.parametros.rojo_amarillo and not res.grupos[g].peatonal:
                 ra = res.inter.parametros.rojo_amarillo
                 barra(fila, ini - ra, ra, "#eb8a1c")
@@ -237,16 +264,6 @@ def dibujar_tiempos(ax, res: Resultado, ev: PlanEvaluado) -> None:
         leyenda.append(Patch(color="#eb8a1c", label="Rojo y amarillo"))
     ax.legend(handles=leyenda, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=5,
               fontsize=7.5, frameon=False)
-
-
-def _amarillo_de(plan, res: Resultado, g: int) -> float:
-    """Amarillo propio del grupo; en un plan existente, el de la fase donde termina."""
-    if res.existente is not None and plan is res.existente.plan:
-        fin = (plan.ventanas[g][0] + plan.ventanas[g][1]) % plan.ciclo
-        for k, f in enumerate(plan.fases):
-            if abs((plan.inicio_fase(k) + f.verde) % plan.ciclo - fin) < 0.5:
-                return f.amarillo
-    return float(res.datos.amarillo[g])
 
 
 # --- figuras completas ------------------------------------------------------------------

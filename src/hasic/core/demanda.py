@@ -15,6 +15,7 @@ from .codificacion import (
     TIPOS_CARRIL,
     clase_giro,
     codigo_flujo,
+    destino,
 )
 from .conflictos import PERMITIDO, Grupo, PuntoConflicto, clasificar, indice_de_grupos
 from .geometria import Geometria
@@ -22,6 +23,7 @@ from .glorieta import Seccion, capacidad_cediendo, coeficientes
 from .modelo import TIPOS_VEHICULO, Interseccion, Parametros, Volumen
 
 PASOS_REPARTO = 200
+BRECHA_CRITICA, INTERVALO_SEGUIMIENTO = 6.2, 3.3  # s, derecha desde la vía secundaria (HCM)
 # Automóviles equivalentes en una glorieta (INVIAS 2008, tabla 6.9), para los flujos sin semáforo.
 EQ_GLORIETA = {"eq_livianos": 1.0, "eq_buses": 2.8, "eq_camiones": 2.8, "eq_motos": 0.75, "eq_bicicletas": 0.5}
 EQ_BICI_ANILLO = EQ_GLORIETA["eq_bicicletas"]
@@ -119,6 +121,28 @@ def saturacion_carril(par: Parametros, pendiente: float, giros) -> float:
     )
 
 
+def carga_de_salida(geo: Geometria, a: str) -> float:
+    """Factor de carga de una salida con semáforo: todo lo que sale por `a`, repartido en sus carriles."""
+    par = geo.inter.parametros
+    llegan = sum(flujo_de_demanda(d, par) for d in asignar_demanda(geo.inter)
+                 if d.carril and d.carril != BICI and destino(d.acceso, d.giro) == a)
+    carriles = max(1, sum(t != BICI for t in geo.accesos[a].tipos_salida))
+    return llegan / carriles / saturacion_carril(par, 0.0, [])
+
+
+def _canal_cediendo(geo: Geometria, a: str, asignadas: list[Demanda]) -> dict:
+    """Datos de la derecha canalizada que cede el paso al flujo por carril de la vía a la que entra.
+
+    c = 3600/tf · e^(-(tc - tf/2)·vc/3600), la fórmula de Siegloch con las brechas del HCM para la derecha.
+    """
+    canal = next(t for t in geo.trayectorias if (t.acceso, t.carril) == (a, len(geo.accesos[a].carriles) - 1))
+    llegan = sum(flujo_de_demanda(d, geo.inter.parametros) for d in asignadas
+                 if d.carril and d.carril != BICI and d.acceso != a and destino(d.acceso, d.giro) == canal.salida)
+    vc = llegan / max(1, sum(t != BICI for t in geo.accesos[canal.salida].tipos_salida))
+    return {"cede": True, "circulante": vc,
+            "brecha": (3600 / INTERVALO_SEGUIMIENTO, (BRECHA_CRITICA - INTERVALO_SEGUIMIENTO / 2) / 3600)}
+
+
 def cargar_carriles(
     geo: Geometria, grupos: list[Grupo], puntos: list[PuntoConflicto]
 ) -> list[CarrilCargado]:
@@ -145,6 +169,8 @@ def cargar_carriles(
 
     def por_brechas(a: str, i: int) -> dict:
         """Datos del carril `i` de una entrada que cede el paso."""
+        if not sin_semaforo(a):
+            return _canal_cediendo(geo, a, asignadas)
         glorieta, tipos = geo.inter.glorieta, geo.accesos[a].tipos
         if tipos[i] == BICI and glorieta.senda_bici:
             return {"cede": True}  # no entra al anillo
@@ -176,8 +202,8 @@ def cargar_carriles(
         carriles = [
             CarrilCargado(a, i, de[f"{a}{i + 1}"],
                           {codigo_flujo(a, g, c.tipo): 0.0 for g in c.giros}, tipo=c.tipo,
-                          **(por_brechas(a, i) if sin_semaforo(a) else {}))
-            for i, c in enumerate(acc.carriles)
+                          **(por_brechas(a, i) if geo.inter.cede(a, i) else {}))
+            for i, c in enumerate(acc.carriles) if c.giros
         ]
 
         demanda = {}

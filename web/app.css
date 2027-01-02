@@ -97,7 +97,7 @@ body[data-modo=simple] .solo-editor{display:none}
 .leyenda .l-d::before{content:"D";background:#0f8b8d}.leyenda .l-p::before{width:12px;height:12px;background:#2a78d6;vertical-align:-1px}
 .leyenda .l-nucleo::before{width:20px;height:0;border:0;border-top:3px dashed #f2b705;background:none;vertical-align:4px}
 body:not(.puntos) .con-puntos{display:none}
-.leyenda .l-island::before{background:#b9c6a7}.leyenda .l-separator::before{background:#9a9489}.leyenda .l-refuge::before{background:#f0d48a}
+.leyenda .l-island::before{background:#b9c6a7}.leyenda .l-separator::before{background:#9a9489}.leyenda .l-refuge::before{background:#e4ddcf;box-shadow:inset 0 0 0 1.5px #c9a227}
 
 .rejilla{width:max-content;min-width:100%;border-collapse:collapse;font-size:14px}
 .rejilla th{padding:6px 3px;font-size:13px;text-align:left;font-weight:600;white-space:nowrap}
@@ -181,3 +181,4 @@ body:not(.puntos) .con-puntos{display:none}
   .leyenda{padding-block:4px;font-size:13px}
 }
 @media(pointer:coarse){button,input:not([type=checkbox]),select{min-height:44px}}
+@media (max-width:1480px){#modos .detalle{display:none}}
