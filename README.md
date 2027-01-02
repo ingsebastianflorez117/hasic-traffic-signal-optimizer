@@ -5,7 +5,7 @@ Herramienta de Análisis y Optimización de Intersecciones Semaforizadas para Co
 HASIC es una aplicación de escritorio en Python para dibujar una intersección, ingresar sus
 volúmenes y obtener la matriz de conflictos, los entretiempos según RILSA, las fases, el ciclo y
 los verdes. También diagnostica la geometría y la señalización, evalúa el plan que opera hoy y
-exporta el informe a PDF y Excel, y el programa de señales `.sig` para PTV Vissim.
+exporta el informe a PDF y Excel, el planeamiento en PDF y el programa de señales `.sig` para PTV Vissim.
 
 ![Dibujo de la intersección](docs/img/dibujo.png)
 
@@ -105,7 +105,7 @@ pip install -e .
 ```bash
 hasic                                             # abre la interfaz
 hasic abrir data/interseccion_tipo.json           # abre un caso
-hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xlsx --sig programa.sig
+hasic calcular data/interseccion_tipo.json --pdf informe.pdf --excel informe.xlsx --sig programa.sig --planeamiento plan.pdf
 ```
 
 ## Estructura del repositorio

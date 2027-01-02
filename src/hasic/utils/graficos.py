@@ -28,6 +28,7 @@ from .planta import (
     TINTA_SUAVE,
     VERDE,
     VERDE_CLARO,
+    amarillo_de,
     carriles_exclusivos,
     color_isla,
     esquinas_rectangulo,
@@ -237,7 +238,7 @@ def dibujar_tiempos(ax, res: Resultado, ev: PlanEvaluado) -> None:
                 barra(fila, ini + dur, extra, DESPEJE)
                 barra(fila, ini + dur - INTERMITENTE, INTERMITENTE, VERDE_CLARO)
             else:
-                barra(fila, ini + dur, _amarillo_de(plan, res, g), AMARILLO)
+                barra(fila, ini + dur, amarillo_de(plan, res, g), AMARILLO)
             if res.inter.parametros.rojo_amarillo and not res.grupos[g].peatonal:
                 ra = res.inter.parametros.rojo_amarillo
                 barra(fila, ini - ra, ra, "#eb8a1c")
@@ -263,16 +264,6 @@ def dibujar_tiempos(ax, res: Resultado, ev: PlanEvaluado) -> None:
         leyenda.append(Patch(color="#eb8a1c", label="Rojo y amarillo"))
     ax.legend(handles=leyenda, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=5,
               fontsize=7.5, frameon=False)
-
-
-def _amarillo_de(plan, res: Resultado, g: int) -> float:
-    """Amarillo propio del grupo; en un plan existente, el de la fase donde termina."""
-    if res.existente is not None and plan is res.existente.plan:
-        fin = (plan.ventanas[g][0] + plan.ventanas[g][1]) % plan.ciclo
-        for k, f in enumerate(plan.fases):
-            if abs((plan.inicio_fase(k) + f.verde) % plan.ciclo - fin) < 0.5:
-                return f.amarillo
-    return float(res.datos.amarillo[g])
 
 
 # --- figuras completas ------------------------------------------------------------------

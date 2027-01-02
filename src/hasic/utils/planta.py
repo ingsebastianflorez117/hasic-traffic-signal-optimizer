@@ -341,3 +341,13 @@ def tramos_separador(g, acc) -> list[tuple[float, float]]:
     if acc.cebra.refugio:  # nariz de protección antes de la cebra
         return [(max(0.0, g.cebra_ini - 1.0), g.cebra_ini), (g.cebra_fin, lejos)]
     return [(g.cebra_fin, lejos)]
+
+
+def amarillo_de(plan, res, g: int) -> float:
+    """Amarillo propio del grupo; en un plan existente, el de la fase donde termina."""
+    if res.existente is not None and plan is res.existente.plan:
+        fin = (plan.ventanas[g][0] + plan.ventanas[g][1]) % plan.ciclo
+        for k, f in enumerate(plan.fases):
+            if abs((plan.inicio_fase(k) + f.verde) % plan.ciclo - fin) < 0.5:
+                return f.amarillo
+    return float(res.datos.amarillo[g])

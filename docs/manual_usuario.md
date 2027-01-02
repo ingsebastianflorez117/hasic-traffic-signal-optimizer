@@ -132,6 +132,28 @@ diagnóstico señala los que son menos exigentes que el Manual.
 **Archivo** permite guardar la intersección en un archivo `.json` y exportar el plan elegido a PDF o
 Excel. El Excel incluye el cálculo de entretiempos de todos los puntos de conflicto.
 
+### Planeamiento en PDF
+
+El botón **Planeamiento PDF** guarda el plan elegido con las hojas y los nombres que usan los planeamientos de
+Bogotá. El **Informe PDF**, con la capacidad, las demoras y el diagnóstico, sigue igual.
+
+| Hoja | Contenido |
+|---|---|
+| 1 | Ficha y grupos de señales |
+| 2 | Mapa: el dibujo a escala con el número de cada grupo |
+| 3 | Matriz de conflictos (MC) |
+| 4 | Matriz de tiempos intermedios (MI) |
+| 5 | Programa de señales (PS): barras por grupo, TVI, TVF, TFD, RES y fases |
+| 6 | Fases |
+
+TVI es el inicio del verde; TVF, su final; TFD, su duración; RES, los segundos por encima del verde mínimo.
+El número externo y la dirección salen del nombre: "3290 KR 81A x CL 59 S" es el externo 3290. El encargado,
+la fecha y el periodo se escriben en **Proyecto**.
+
+No lleva escudos, firmas ni vistos buenos, y cada hoja dice que es un borrador. Tampoco lleva los programas de conexión
+y desconexión, los horarios ni los detectores, porque HASIC no los calcula. El programa es uno, el del periodo
+calculado: para otros periodos se cambian los volúmenes y se exporta de nuevo.
+
 ### Programa de señales para Vissim (.sig)
 
 El botón **Vissim .sig** guarda un archivo para el control de tiempo fijo de PTV Vissim con:

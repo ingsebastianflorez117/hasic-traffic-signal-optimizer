@@ -218,7 +218,7 @@ def vissim_grupos(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
     for g in v.grupos_nuevos(res):
         grupo = res.grupos[g.propio]
         verde, rojo = v.tiempos(res, ev.plan, g.propio)
-        am, ra = v.fijos(res, g.propio)
+        am, ra = v.fijos(res, g.propio, ev.plan)
         filas.append({
             "N.º": g.id, "Grupo de señales": g.nombre, "Grupo de HASIC": grupo.nombre, "Descripción": grupo.descripcion,
             "Inicio del verde (s)": verde, "Inicio del rojo (s)": rojo,

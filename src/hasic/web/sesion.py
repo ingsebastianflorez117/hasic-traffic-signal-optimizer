@@ -286,7 +286,9 @@ class Sesion:
 
     def exportar(self, tipo: str, plan: int) -> bytes:
         ruta = f"/tmp/informe.{tipo}"
-        if tipo == "pdf":
+        if tipo == "planeamiento":
+            from ..utils.planeamiento import exportar_planeamiento as exportar
+        elif tipo == "pdf":
             from ..utils.pdf import exportar_pdf as exportar
         else:
             from ..utils.excel import exportar_excel as exportar

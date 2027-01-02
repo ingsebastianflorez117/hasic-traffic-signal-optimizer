@@ -181,3 +181,4 @@ body:not(.puntos) .con-puntos{display:none}
   .leyenda{padding-block:4px;font-size:13px}
 }
 @media(pointer:coarse){button,input:not([type=checkbox]),select{min-height:44px}}
+@media (max-width:1480px){#modos .detalle{display:none}}

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from ..core.codificacion import ACCESOS, BRT, DIRECTO, MIXTO, clase_giro, codigo
 from ..core.conflictos import CICLO, ENTRADA, INCOMPATIBLE, SALIDA
 from ..core.modelo import ErrorDeDatos
-from .planta import INTERMITENTE
+from .planta import INTERMITENTE, amarillo_de
 
 VEHICULAR, PEATONAL = "3", "6"  # secuencias: rojo, rojo y amarillo, verde, amarillo; rojo, verde, intermitente
 ROJO_AMARILLO = 2  # s, el que usan los .sig de la SDM
@@ -87,10 +87,10 @@ def _codigos(res) -> dict[int, list[str]]:
 
 
 def grupos_nuevos(res) -> list[GrupoSig]:
-    """Un grupo de señales por cada grupo de HASIC, primero los vehiculares, con el código de su directo."""
+    """Un grupo de señales por cada grupo de HASIC, primero los vehiculares y luego los peatonales por código."""
     lista, usados = [], set()
     codigos = _codigos(res)
-    for i in sorted(codigos, key=lambda i: res.grupos[i].peatonal):
+    for i in sorted(codigos, key=lambda i: (res.grupos[i].peatonal, codigos[i][0] if res.grupos[i].peatonal else "")):
         base = nombre = codigos[i][0]
         for letra in "CDEFG":
             if nombre in usados:
@@ -108,11 +108,11 @@ def _entretiempo(res, a: list[int], b: list[int]) -> float:
     return max(valores, default=math.nan)
 
 
-def fijos(res, i: int) -> tuple[int, int]:
+def fijos(res, i: int, plan=None) -> tuple[int, int]:
     """Segundos de (amarillo o intermitente, rojo y amarillo) del grupo."""
     if res.grupos[i].peatonal:
         return INTERMITENTE, 0
-    am = int(round(float(res.datos.amarillo[i]))) or AMARILLO_USUAL
+    am = int(round(amarillo_de(plan, res, i))) or AMARILLO_USUAL
     libres = [v - am for v in res.entretiempos[:, i] if not math.isnan(v)]
     pedido = int(res.inter.parametros.rojo_amarillo) or ROJO_AMARILLO
     return am, int(max(1, min([pedido, *libres])))
@@ -132,7 +132,7 @@ def siempre_verde(plan, i: int) -> bool:
 
 def tiempos(res, plan, i: int) -> tuple[int, int]:
     """Inicio del verde y del rojo. Un grupo sin conflictos queda con 1 s de rojo por ciclo: la secuencia lo exige."""
-    am, ra = fijos(res, i)
+    am, ra = fijos(res, i, plan)
     peatonal = res.grupos[i].peatonal
     if siempre_verde(plan, i):
         return ra, int(round(plan.ciclo)) - 1
@@ -203,7 +203,7 @@ def _agregar_programa(res, sc, lista, nombre: str, plan, matriz: str) -> None:
     caja = _hijo(caja, "sgs")
     for g in lista:
         peatonal = res.grupos[g.propio].peatonal
-        am, ra = fijos(res, g.propio)
+        am, ra = fijos(res, g.propio, plan)
         verde, rojo = tiempos(res, plan, g.propio)
         sg = _hijo(caja, "sg", sg_id=g.id, signal_sequence=PEATONAL if peatonal else VEHICULAR)
         ordenes = _hijo(sg, "cmds")
