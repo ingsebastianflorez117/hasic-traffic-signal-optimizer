@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .codificacion import BICI, BRT, CRUCES_BICI, DIRECTO, MIXTO
+from .codificacion import BICI, BRT, CANAL, CRUCES_BICI, DIRECTO, MIXTO
 from .conflictos import Grupo, PuntoConflicto, cruza_con_la_cebra, indice_de_grupos
 from .geometria import REFUGIO_MINIMO, Geometria, corte_con_cebra
 from .modelo import Acceso, Isla, Parametros, Volumen
@@ -82,15 +82,17 @@ def tramos_cebra(geo: Geometria, a: str, cod: str = "") -> list[tuple[float, flo
     Con `cod`, solo los de esa parte del cruce. La bicicleta cruza de borde a borde.
     """
     if cod in CRUCES_BICI:
-        return [(0.0, geo.accesos[a].longitud_cebra)]
+        return [(0.0, _largo_ciclo(geo, a))]
     if cod:
         parte = geo.accesos[a].parte(cod)
+        if parte.clase == CANAL:
+            return [(0.0, parte.fin)]
         dentro = [(max(i, parte.ini), min(f, parte.fin)) for i, f in tramos_cebra(geo, a)]
         return [t for t in dentro if t[1] - t[0] > 0.01] or [(parte.ini, parte.fin)]
     g, acc = geo.accesos[a], geo.inter.accesos[a]
     largo = g.longitud_cebra
     if acc.cebra.refugio and acc.separador > 0 and g.carriles and g.salidas:
-        ini = -acc.separador / 2 - g.lado_cebra[0]
+        ini = g.medio[0] - g.lado_cebra[0]
         tramos = [(0.0, ini), (ini + acc.separador, largo)]
     else:
         tramos = [(0.0, largo)]
@@ -100,6 +102,18 @@ def tramos_cebra(geo: Geometria, a: str, cod: str = "") -> list[tuple[float, flo
                 if f - i >= REFUGIO_MINIMO - 1e-6:
                     tramos = [t for u in tramos for t in _restar(u, i, f)]
     return tramos or [(0.0, largo)]
+
+
+def _largo_ciclo(geo: Geometria, a: str) -> float:
+    """La bicicleta cruza de borde a borde, también el canal de la derecha."""
+    g = geo.accesos[a]
+    return g.longitud_cebra + (g.via_canal.ancho if g.via_canal and g.via_canal.con_cruce else 0.0)
+
+
+def _escala(geo: Geometria, a: str, cod: str = "") -> float:
+    """De lo medido en el dibujo a la longitud que ingresó el usuario. El canal se mide siempre."""
+    canal = cod and cod not in CRUCES_BICI and geo.accesos[a].parte(cod).clase == CANAL
+    return 1.0 if canal else longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
 
 
 def cubre_cebra(geo: Geometria, a: str, isla: Isla) -> bool:
@@ -128,7 +142,7 @@ def longitud_cruce(geo: Geometria, a: str) -> float:
 
 def largos_de_tramos(geo: Geometria, a: str, cod: str = "") -> list[float]:
     """Longitud de cada tramo del cruce, o de la parte `cod`, a la escala de la longitud ingresada."""
-    escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
+    escala = _escala(geo, a, cod)
     return [(f - i) * escala for i, f in tramos_cebra(geo, a, cod)]
 
 
@@ -139,7 +153,7 @@ def verde_minimo_peatonal(geo: Geometria, a: str, cod: str = "") -> int:
     rige el par de tramos vecinos más exigente. `cod` es la parte del cruce que tiene el semáforo.
     """
     par = geo.inter.parametros
-    escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
+    escala = _escala(geo, a, cod)
     tramos = tramos_cebra(geo, a, cod)
     largos = [(f - i) * escala for i, f in tramos]
     if len(tramos) == 1:
@@ -245,7 +259,7 @@ def _despeja_vehiculo_entra_peaton(geo, p, usuario) -> DetalleEntretiempo:
     ancho = cebra.ciclo.ancho if p.b in CRUCES_BICI else cebra.ancho
     # El punto de conflicto es el centro de la cebra; si mide más de 4 m, 2 m antes del final.
     s0 = p.sa + max(0.0, ancho / 2 - 2.0)
-    if cebra.ciclo and not cebra.ciclo.propio and (
+    if cebra.ciclo and not cebra.ciclo.propio and not t.por_canal and (
             g.ciclo_ini > g.cebra_ini) == (t.controlada or a != t.acceso):
         s0 += g.ciclo_fin - g.ciclo_ini  # las bicicletas pasan con los peatones, del lado más lejano
     tu, v, largo, tr = _despeje(geo, t, s0, usuario)
@@ -259,10 +273,10 @@ def _despeja_vehiculo_entra_peaton(geo, p, usuario) -> DetalleEntretiempo:
 def _despeja_peaton(geo, p) -> DetalleEntretiempo:
     """El peatón recorre toda la calzada o, con refugio, el tramo donde está el conflicto."""
     par, a = geo.inter.parametros, p.cruce
-    escala = longitud_cruce(geo, a) / geo.accesos[a].longitud_cebra
+    escala = _escala(geo, a, p.b)
     ve, cebra = _v_entrada(par, p.tray_a), geo.inter.accesos[a].cebra
     if p.b in CRUCES_BICI:  # circula en los dos sentidos: rige el que entra por el borde más lejano
-        s0 = escala * max(p.franja[1], geo.accesos[a].longitud_cebra - p.franja[0])
+        s0 = escala * max(p.franja[1], _largo_ciclo(geo, a) - p.franja[0])
         se = max(0.0, p.sa - cebra.ciclo.ancho / 2)
         tu, v, te = par.sobrepaso_bicicleta, par.v_despeje_bicicleta, se / ve
         return DetalleEntretiempo(

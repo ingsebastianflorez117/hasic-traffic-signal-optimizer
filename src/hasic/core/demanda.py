@@ -203,7 +203,7 @@ def cargar_carriles(
             CarrilCargado(a, i, de[f"{a}{i + 1}"],
                           {codigo_flujo(a, g, c.tipo): 0.0 for g in c.giros}, tipo=c.tipo,
                           **(por_brechas(a, i) if geo.inter.cede(a, i) else {}))
-            for i, c in enumerate(acc.carriles)
+            for i, c in enumerate(acc.carriles) if c.giros
         ]
 
         demanda = {}

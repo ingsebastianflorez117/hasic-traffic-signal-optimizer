@@ -264,6 +264,11 @@ cada parte usan su propia longitud.
 
 - **Canal de la derecha.** Su giro cruza la parte 29n y no la 2n. Si cede el paso no tiene semáforo ni fase, y su
   capacidad sale de la fórmula de Siegloch con brecha crítica de 6,2 s y seguimiento de 3,3 s (HCM).
+- **Canal de varios carriles.** Todos sus carriles cruzan el 29n. El cruce es perpendicular al canal, así que su largo es el
+  ancho del canal. Los que siguen por la calzada no lo cruzan, y la cebra principal termina en la isla.
+- **Cicloruta por el separador.** Las dos direcciones van juntas. Su plataforma es el refugio: cada mitad de la cebra se cruza
+  aparte, y las bicicletas pasan entre las dos sin conflicto con ellas. Si termina en el acceso no tiene grupo.
+- **Cicloruta junto al andén y figuras del dibujo.** No crean conflictos ni entretiempos.
 - **Calzada lateral.** Un giro de la calzada central que corta un directo de la lateral con el mismo verde es un
   incumplimiento. HASIC no los separa solo: hay que pasar el giro a la calzada contigua.
 - **Izquierda por acceso.** `left_turn` manda sobre el parámetro general en los conflictos de esa izquierda.
@@ -278,6 +283,5 @@ cada parte usan su propia longitud.
   que puede formarse dentro.
 - En una glorieta que una avenida atraviesa no hay líneas de espera dentro de la isla. No se puede dibujar una glorieta
   tangente a una avenida.
-- Una cicloruta cruza un acceso solo junto a una cebra.
 - Se interpreta una intersección. `connections` y `level` se guardan, pero no intervienen.
 - La geometría de las trayectorias es de diseño, no la huella barrida de un bus articulado.

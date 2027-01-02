@@ -95,6 +95,7 @@ class Anillo:
         Si el acceso tiene un solo carril mixto, su izquierda y su giro en U van por el interior.
         """
         carriles, ultimo = self.geo.inter.accesos[a].carriles, len(self.radios) - 1
+        carriles = carriles[:len(carriles) - self.geo.accesos[a].canal]  # los del canal no entran al anillo
         if carriles[i].tipo == BICI:
             return ultimo
         if carriles[i].tipo == MIXTO and sum(c.tipo == MIXTO for c in carriles) == 1:
@@ -144,12 +145,12 @@ class Anillo:
 
     def _borde(self, a: str, lado: int) -> float:
         g = self.geo.accesos[a]
-        return -g.borde_salida if lado else g.borde_entrada
+        return -g.borde_salida if lado else g.borde_principal
 
     def _apertura(self, a: str, lado: int, radio: float) -> float:
         """Ángulo, desde el eje del acceso, hasta donde llegan el bordillo y los carriles de ese lado."""
         g, borde = self.geo.accesos[a], self._borde(a, lado)
-        carriles = g.salidas if lado else g.carriles
+        carriles = g.salidas if lado else g.carriles[:len(g.carriles) - g.canal]
         lineas = [(borde, radio, self.exterior)]
         n, m = len(carriles), len(self.radios)
         for j, (d, _) in enumerate(carriles):
@@ -185,9 +186,14 @@ class Anillo:
         extremos = len(partes[0]) - 1, len(partes[0]) + len(arco) - 2
         return medio, Arco(k, inicio % 360, giro_total), extremos, minimo
 
-    def contorno(self, a: str) -> list[np.ndarray]:
-        """Bordillos desde la salida del acceso `a` hasta la entrada del siguiente, en sentido horario."""
+    def contorno(self, a: str, canales: bool = True) -> list[np.ndarray]:
+        """Bordillos desde la salida del acceso `a` hasta la entrada del siguiente, en sentido horario.
+
+        Si la derecha de ese acceso tiene canal, el bordillo es el de afuera del canal.
+        """
         b = self.geo.siguiente(a)
+        if canales and (via := self.geo.accesos[b].via_canal):
+            return [via.punto(s, 0.0) for s in np.linspace(abs(via.giro) * via.medio, 0, 25)]
         ini, fin = self._rumbo(a) - self.angulos[a, 1], self._rumbo(b) + self.angulos[b, 0]
         x = np.radians(ini - np.linspace(0, (ini - fin) % 360, 16)[1:-1])
         arco = self.exterior * np.stack([np.cos(x), np.sin(x)], -1)
@@ -215,7 +221,7 @@ class Anillo:
             if not aa.carriles or not ab.lista_salidas():
                 continue
             largo = math.radians(geo.angulo_a_siguiente(b)) * medio - (aa.separador + ab.separador) / 2
-            e1 = sum(c.ancho for c in aa.carriles if not (self.dato.senda_bici and c.tipo == BICI))
+            e1 = sum(c.ancho for i, c in enumerate(aa.carriles) if not geo.va_por_el_canal(a, i) and not (self.dato.senda_bici and c.tipo == BICI))
             entran = {(t.acceso, t.giro, t.tipo) for t in geo.trayectorias if t.arco and t.acceso == a}
             demanda = self.circulante(a, flujos) + sum(flujos.get(k, 0.0) for k in entran)
             lista.append(Seccion(a, b, ancho, max(largo, 0.1), (e1 + ancho) / 2, demanda))
@@ -264,10 +270,10 @@ class Anillo:
         for a in self.geo.accesos:
             b = next(x for x in self.geo.orden if self.geo.siguiente(x) == a)
             lineas += [np.array(self._entre_accesos(a, b)), np.array(self._lados(a))]
-        return [_franja(x, ANCHO_SENDA) for x in lineas]
+        return [franja(x, ANCHO_SENDA) for x in lineas]
 
 
-def _franja(linea: np.ndarray, ancho: float) -> np.ndarray:
+def franja(linea: np.ndarray, ancho: float) -> np.ndarray:
     d = np.gradient(linea, axis=0)
     n = np.stack([-d[:, 1], d[:, 0]], -1) / np.hypot(*d.T)[:, None] * ancho / 2
     return np.concatenate([linea + n, (linea - n)[::-1]])

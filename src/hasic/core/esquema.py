@@ -40,6 +40,7 @@ from .modelo import (
     Carril,
     Cebra,
     Ciclo,
+    Cicloruta,
     ErrorDeDatos,
     Glorieta,
     Interseccion,
@@ -50,6 +51,7 @@ from .modelo import (
 
 VERSION = "2.0"
 ANCHO_USUAL = {MIXTO: 3.3, BRT: 3.5, BICI: 1.5}
+ANCHO_CICLO_CENTRAL = 1.3  # m de cada sentido de una cicloruta por el separador
 MAX_ACCESOS = 6  # por omisión; `max_accesses` lo cambia hasta los 8 que tienen código
 ISLA_CENTRAL = "Isla central"
 CLASES_ISLA = ("island", "separator", "refuge")
@@ -188,7 +190,12 @@ _ACCESS = _objeto({
     "grade_pct": _num(-15, 15, 0),
     "corner_radius_m": _num(0, 40, 6),
     "left_turn": _texto("", ("", "permissive", "protected")),
-    "right_turn_channel": _o_nulo(_objeto({"radius_m": _num(5, 80, 15), "yield": _bool(False)})),
+    "right_turn_channel": _o_nulo(_objeto({
+        "radius_m": _num(5, 150, 20), "yield": _bool(False), "crossing": _num(0, 1, 0.5),
+        "crosswalk": _bool(True)})),
+    "lateral_shift_m": _num(-30, 30, 0),
+    "side_paths": _lista(_objeto({"side": _texto("in", ("in", "out")), "width_m": _num(1, 6, 2.4),
+                                  "gap_m": _num(0, 20, 1.5)}), 0, 2),
     "entry_radius_m": _num(1, 150, None, True), "exit_radius_m": _num(1, 150, None, True),
     "lanes": _lista(_LANE, maximo=24),
     "crosswalk": _objeto({
@@ -354,6 +361,8 @@ def _normalizar_acceso(a: dict) -> None:
     if not carriles:
         _error(lugar, "no tiene carriles.")
     a["lanes"] = carriles
+    if len({x["side"] for x in a["side_paths"]}) < len(a["side_paths"]):
+        _error(lugar, "side_paths: solo cabe una cicloruta de cada lado.")
     for usuario, movimientos in a["volumes"].items():
         if ajenos := set(movimientos) - validos:
             _error(f"{lugar}, volumes.{usuario}",
@@ -514,7 +523,9 @@ def _acceso(a: dict) -> Acceso:
             cebra["pedestrians_per_hour"], False, cebra["signal_faces"], cebra["split"],
             Ciclo(ciclo["width_m"], ciclo["side"], ciclo["own_signal"]) if ciclo else None,
         ),
-        izquierda=a["left_turn"], canal_derecha=Canal(canal["radius_m"], canal["yield"]) if canal else None,
+        izquierda=a["left_turn"], corrimiento=a["lateral_shift_m"],
+        canal_derecha=Canal(canal["radius_m"], canal["yield"], canal["crossing"], canal["crosswalk"]) if canal else None,
+        ciclorutas=[Cicloruta(x["side"], x["width_m"], x["gap_m"]) for x in a["side_paths"]],
         distancia_detencion=a["stop_line"]["offset_m"],
         ancho_linea_detencion=a["stop_line"]["width_m"],
         caras_semaforo=a["signals"]["faces"], distancia_sp23=a["signals"]["sp23_m"],

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.codificacion import BICI, CICLO, NOMBRE_ACCESO
+from ..core.codificacion import BICI, CANAL, CICLO, NOMBRE_ACCESO
 from ..core.conflictos import puntos_de_conflicto
 from ..core.geometria import Geometria
 from ..gui.controles import controles_de_acceso, controles_de_islas
@@ -37,7 +37,9 @@ class Escena:
         for n in geo.nacimientos:
             self._poligono(n.sobrante, gr.COLOR_ISLA["separator"], gr.TINTA)
         for isla in geo.islas:
-            self._poligono(gr.puntos_isla(isla), gr.COLOR_ISLA[isla.clase], gr.TINTA)
+            self._poligono(gr.puntos_isla(isla), *gr.color_isla(isla))
+        for que, *dato in gr.marcas(geo):
+            (self._poligono if que == "p" else self._linea)(*dato)
         if ver_conflictos:
             if inter.complejo:
                 nucleo = geo.contorno(nucleo=True)
@@ -67,20 +69,19 @@ class Escena:
             self._poligono(zona, color)
         if g.carriles and g.salidas:
             if acc.separador_dibujado:  # el espacio entre calzadas; el separador es una isla
-                for d in (-acc.separador / 2, acc.separador / 2):
+                for d in g.medio:
                     self._linea([g.punto(g.detencion, d), g.punto(lejos, d)], gr.AMARILLO, 0.15)
             elif acc.separador > 0:
-                m = acc.separador / 2
                 for t0, t1 in gr.tramos_separador(g, acc):
-                    self._poligono(gr.esquinas_rectangulo(g, t0, t1, -m, m), gr.SEPARADOR, gr.TINTA)
+                    self._poligono(gr.esquinas_rectangulo(g, t0, t1, *g.medio), gr.SEPARADOR, gr.TINTA)
             else:
-                self._linea([g.punto(g.detencion, 0), g.punto(lejos, 0)], gr.AMARILLO, 0.15)
+                self._linea([g.punto(g.detencion, g.eje), g.punto(lejos, g.eje)], gr.AMARILLO, 0.15, g.ciclo_central)
         for linea, discontinua in gr.lineas_de_carril(self.geo, g):
             self._linea(linea, BLANCO, 0.12, discontinua)
         if g.carriles:
             self._poligono(gr.linea_de_detencion(g, acc), BLANCO)
             for (desvio, _), carril in zip(g.carriles, acc.carriles):
-                for linea in gr.flechas_carril(g, desvio, carril.giros, g.detencion + 3):
+                for linea in gr.flechas_carril(g, desvio, carril.giros, gr.inicio_flechas(self.geo, g, desvio)):
                     self._flecha(linea)
         for desvio, _ in g.salidas:
             self._flecha(np.array(
@@ -94,6 +95,11 @@ class Escena:
             t = (g.cebra_ini + g.cebra_fin) / 2
             if complejo:
                 for p in g.partes:  # código de cada parte del cruce, del lado de la intersección
+                    if p.clase == CANAL:
+                        via = g.via_canal
+                        x, y = via.punto(via.s_cruce + via.ancho_cruce / 2 + 1.0, via.ancho / 2)
+                        self.formas.append(["t", _r(x), _r(-y), p.codigo, 1.15, True, None, BLANCO])
+                        continue
                     medio = g.lado_cebra[0] + (p.ini + p.fin) / 2
                     en = g.ciclo_ini + (g.ciclo_fin - g.ciclo_ini) / 2 if p.clase == CICLO else g.banda_ini - 1.0
                     self.formas.append(["t", *(_r(x) for x in g.punto(en, medio) * [1, -1]), p.codigo, 1.15, True,

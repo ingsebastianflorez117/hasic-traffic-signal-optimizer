@@ -225,7 +225,7 @@ Notas de interpretación:
 - `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`,
   `aceptacion_1a1.js`, `aceptacion_1a2.js`, `aceptacion_1b.js`, `aceptacion_1b1.js`, `aceptacion_1c.js` y `aceptacion_1c1.js` hacen en el navegador las pruebas de aceptación
   [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md), [1A.2](prueba_aceptacion_1a2.md), [1B](prueba_aceptacion_1b.md),
-  [1B.1](prueba_aceptacion_1b1.md), [1C](prueba_aceptacion_1c.md) [1C.1](prueba_aceptacion_1c1.md) y [0.7.0](prueba_aceptacion_1d.md). Las cuatro últimas corren también en Windows, con Edge y sin red, en cada cambio del repositorio.
+  [1B.1](prueba_aceptacion_1b1.md), [1C](prueba_aceptacion_1c.md) [1C.1](prueba_aceptacion_1c1.md), [0.7.0](prueba_aceptacion_1d.md) y [0.8.0](prueba_aceptacion_1e.md). Las cinco últimas corren también en Windows, con Edge y sin red, en cada cambio del repositorio.
 
 ## 12. Límites
 

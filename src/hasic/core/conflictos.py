@@ -31,7 +31,7 @@ from .codificacion import (
     nombre_grupo,
     son_opuestos,
 )
-from .geometria import Geometria, Trayectoria
+from .geometria import Geometria, Trayectoria, cortes_de_lineas
 
 COMPATIBLE, PERMITIDO, INCOMPATIBLE = 0, 1, 2
 SEPARACION_CONVERGENCIA = 0.3  # m entre líneas medias para considerarlas unidas
@@ -302,11 +302,36 @@ def _con_peatones(geo: Geometria, tr: Trayectoria) -> list[PuntoConflicto]:
     puntos = []
     for a in sorted(accesos):
         g = geo.accesos[a]
+        if tr.por_canal and a == tr.acceso and not g.via_canal.despues:
+            puntos += _con_el_canal(g, tr)
+            continue
         if g.cebra_ini is None:
             continue
+        if tr.por_canal and a != tr.acceso and (geo.anillo or (g.cebra_ini + g.cebra_fin) / 2 < sum(g.curvas[1][:2])):
+            continue  # se incorpora después de la cebra, que termina en la isla
         puntos += _con_la_franja(g, tr, (g.cebra_ini + g.cebra_fin) / 2, [p for p in g.partes if p.clase != CICLO])
         puntos += _con_la_franja(g, tr, ((g.ciclo_ini or 0) + (g.ciclo_fin or 0)) / 2,
                                  [p for p in g.partes if p.clase == CICLO])
+    return puntos
+
+
+def _con_el_canal(g, tr: Trayectoria) -> list[PuntoConflicto]:
+    """Cruce peatonal y ciclista del canal de la derecha, perpendiculares a él."""
+    via, puntos = g.via_canal, []
+    for p in g.partes:
+        if p.clase == CANAL or p.clase == CICLO and via.con_cruce:
+            # El cruce de las bicicletas sigue al de la entrada: sus distancias se suman.
+            ini = g.longitud_cebra if p.clase == CICLO else 0.0
+            a, b = via.cruce(p.clase == CICLO)
+            corte = cortes_de_lineas(tr.puntos, [a, b])
+            if corte:
+                k, xy = corte[0]
+                i = int(k)
+                s = tr.s[i] + (k - i) * (tr.s[i + 1] - tr.s[i])
+                centro = ini + float(np.linalg.norm(xy - a))
+                franja = max(ini, centro - tr.ancho / 2), min(ini + via.ancho, centro + tr.ancho / 2)
+                puntos.append(PuntoConflicto(tr.codigo, p.codigo, "peatonal", *map(float, xy), float(s), tray_a=tr,
+                                             franja=franja, cruce=g.nombre))
     return puntos
 
 
@@ -327,6 +352,8 @@ def _con_la_franja(g, tr: Trayectoria, medio: float, partes) -> list[PuntoConfli
                 continue  # corta la prolongación de la cebra, no la cebra
             franja = (max(0.0, centro - tr.ancho / 2), min(g.longitud_cebra, centro + tr.ancho / 2))
             parte = min(partes, key=lambda p: max(p.ini - centro, centro - p.fin))
+            if g.ciclo_central and max(parte.ini - centro, centro - parte.fin) > tr.ancho / 2 - 0.01:
+                continue  # la bicicleta pasa por la plataforma central, entre las dos mitades
             x, y = tr.en(s)
             puntos.append(
                 PuntoConflicto(
@@ -355,9 +382,11 @@ def formar_grupos(geo: Geometria) -> list[Grupo]:
                 if carril.tipo != tipo:
                     continue
                 nuevo, propios = set(carril.giros), [i]
-                sin_senal = geo.inter.cede(a, i)
-                for c in [c for c in conjuntos if _misma_senal(modo, c[0], nuevo) and not (
-                        sin_senal and not geo.inter.sin_semaforo(a))]:
+                canal = geo.inter.por_el_canal(a, i)
+                if not nuevo:
+                    continue  # cicloruta que termina en el acceso: no entra al cruce
+                for c in [c for c in conjuntos if _misma_senal(modo, c[0], nuevo)
+                          and geo.inter.por_el_canal(a, c[1][0]) == canal]:
                     nuevo |= c[0]
                     propios = c[1] + propios
                     conjuntos.remove(c)
@@ -368,10 +397,12 @@ def formar_grupos(geo: Geometria) -> list[Grupo]:
                 nombre = nombre_grupo(cods)
                 if modo == "per_lane":
                     nombre += f" ({a}{propios[0] + 1})"
+                elif nombre in {g.nombre for g in grupos}:
+                    nombre += " canal"  # la misma derecha por la calzada y por el canal
                 grupos.append(Grupo(nombre, cods, a, False, giros, tipo, propios, not geo.inter.cede(a, propios[0])))
     grupos.sort(key=lambda g: [TODOS_LOS_ACCESOS.index(g.acceso), TIPOS_CARRIL.index(g.tipo), g.nombre])
     for a in TODOS_LOS_ACCESOS:
-        if a in geo.accesos and geo.accesos[a].cebra_ini is not None:
+        if a in geo.accesos:
             partes = geo.accesos[a].partes
             sola = sum(p.clase in (ENTRADA, SALIDA) for p in partes) == 1
             for p in partes:

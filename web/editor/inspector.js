@@ -64,6 +64,30 @@ function distanciaAlAnillo(a) {
 const IZQUIERDA = {'': 'La general, de Parámetros', permissive: 'Permitida: cede al directo de enfrente', protected: 'Protegida: con su propia fase'};
 const LADO_CICLO = {inner: 'Hacia el cruce', outer: 'Hacia la línea de parada'};
 const CLASE_PARTE = {entrada: 'la entrada', salida: 'la salida', canal: 'el canal de la derecha', ciclo: 'bicicletas'};
+const LADO_SENDA = {in: 'la entrada', out: 'la salida'};
+// Cicloruta de doble sentido por el separador: el primer carril de cada sentido es de bicicletas.
+const cicloCentral = x => ['in', 'out'].every(s => x.lanes.some(c => c.direction === s && c.index === 0 && c.type === 'bici'));
+const conmuta = (titulo, id, op, valor) => `<label class="marca"><input type="checkbox" id="${id}" data-conmuta='${JSON.stringify(op)}'${valor ? ' checked' : ''}>${titulo}</label>`;
+function camposDeCanal(a, x) {
+  const r = (...k) => rutaAcceso('right_turn_channel', ...k), c = x.right_turn_channel;
+  const boton = `<div class="fila chica">${accion(c ? 'Quitar el canal de la derecha' : '+ Derecha canalizada', 'canal_derecha', a, !c)}</div>`;
+  if (!c) return boton;
+  return num('Radio del canal de la derecha', r('radius_m'), 5, 150, 1, 'm', 'Del bordillo. La isla sale del espacio entre el canal y los demás carriles') +
+    marca('La derecha canalizada cede el paso', r('yield'), 'Sin semáforo, con la señal SR-02.') +
+    (x.crosswalk.enabled || c.crosswalk ? marca('Cruce peatonal en el canal', r('crosswalk'), 'Perpendicular al canal, del andén a la isla.') : '') +
+    (c.crosswalk ? num('Lugar del cruce en la curva', r('crossing'), 0, 1, 2, '', '0 al empezar la curva, 0,5 en la mitad y 1 al final') : '') +
+    (est.canales[a] ? '' : '<p class="mal">La isla no se puede dibujar. El último carril debe ser solo de derecha y el radio, suficiente.</p>') + boton;
+}
+function camposDeCiclorutas(a, x) {
+  const doble = new Set(x.lanes.map(c => c.direction)).size === 2;
+  return (doble ? conmuta('Cicloruta de doble sentido por el separador', 'ciclo-central', ['cicloruta_central', a], cicloCentral(x)) : '') +
+    Object.entries(LADO_SENDA).map(([s, n]) => {
+      const k = x.side_paths.findIndex(p => p.side === s);
+      return conmuta(`Cicloruta junto al andén de ${n}`, `senda-${s}`, ['cicloruta_lateral', a, s], k >= 0) +
+        (k < 0 ? '' : num('Ancho de la cicloruta', rutaAcceso('side_paths', k, 'width_m'), 1, 6, 2, 'm') +
+          num('Separación de la calzada', rutaAcceso('side_paths', k, 'gap_m'), 0, 20, 2, 'm'));
+    }).join('');
+}
 const TIPO_CRUCE = {orthogonal: 'Cruce', roundabout: 'Glorieta'};
 
 // Pares de accesos opuestos, por donde una avenida puede atravesar la glorieta.
@@ -97,6 +121,7 @@ const FICHAS = {
       (hay('in') ? numOp('Ancho de la entrada', ['anchos', a, 'in'], 1, 40, 2, 'm', ['ancho_total', a, 'in'], 'Se reparte entre sus carriles') : '') +
       (hay('out') ? numOp('Ancho de la salida', ['anchos', a, 'out'], 1, 40, 2, 'm', ['ancho_total', a, 'out'], 'Se reparte entre sus carriles') : '') +
       mas('in') + mas('out') +
+      num('Desplazamiento lateral', r('lateral_shift_m'), -30, 30, 2, 'm', 'Corre todo el acceso; positivo hacia la entrada') +
       `<div class="fila chica">${x.crosswalk.enabled ? irA('Ver cebra', 'cebra', a) : accion('+ Cebra', 'cebra', a, true)}${
         tieneSeparador(x) ? irA('Ver separador', 'separador', a) : accion('+ Separador', 'agregar_separador', a, false)}${
         est.accesos.length > 1 ? accion('Eliminar acceso', 'quitar_acceso', a) : ''}</div>` +
@@ -105,10 +130,7 @@ const FICHAS = {
       (cruce().roundabout ? num('Radio de entrada', r('entry_radius_m'), 1, 150, 1, 'm', 'INVIAS: 30 m o más') + num('Radio de salida', r('exit_radius_m'), 1, 150, 1, 'm', 'INVIAS: 40 m o más')
         : num('Radio de esquina', r('corner_radius_m'), 0, 40, 1, 'm', 'Esquina a la derecha de quien entra')) +
       (hay('in') ? listaOp('Izquierda', 'izquierda', ['izquierda', a], IZQUIERDA, x.left_turn) : '') +
-      (hay('in') && !cruce().roundabout ? (x.right_turn_channel ? num('Radio del canal de la derecha', r('right_turn_channel', 'radius_m'), 5, 80, 1, 'm', 'Del bordillo. La isla sale del espacio entre el canal y los demás carriles') +
-        marca('La derecha canalizada cede el paso', r('right_turn_channel', 'yield'), 'Sin semáforo, con la señal SR-02.') +
-        (est.canales[a] ? '' : '<p class="mal">La isla no se puede dibujar. El último carril debe ser solo de derecha y el radio, suficiente.</p>') : '') +
-        `<div class="fila chica">${accion(x.right_turn_channel ? 'Quitar el canal de la derecha' : '+ Derecha canalizada', 'canal_derecha', a, !x.right_turn_channel)}</div>` : '') +
+      (hay('in') ? camposDeCanal(a, x) : '') + camposDeCiclorutas(a, x) +
       (hay('in') ? `<div class="fila chica">${irA('Ver línea de parada', 'linea', a)}${est.cabezas[a].length ? irA('Ver semáforos', 'semaforos', a)
         : ['partial', 'yield'].includes(cruce().roundabout?.signal_mode) && !cruce().roundabout.signalized_accesses.includes(a) ? accion('+ Semáforo', 'poner_semaforo', a) : ''}</div>` : '');
   },

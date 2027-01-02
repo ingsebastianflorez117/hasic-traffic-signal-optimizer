@@ -41,7 +41,7 @@ from .entretiempos import (
     largos_de_tramos,
     verde_minimo_peatonal,
 )
-from .geometria import Geometria, recortar
+from .geometria import Geometria, pisa, recortar
 
 RUTA = Path(__file__).resolve().parent / "normativa.json"
 CUMPLE, ADVERTENCIA, INCUMPLE = "Cumple", "Advertencia", "No cumple"
@@ -474,7 +474,7 @@ def _cruces_y_canales(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo
         if g.cebra_ini is not None and (acc.cebra.por_mitades or inter.solo_cebras) and g.carriles and g.salidas:
             protege = any(isla.clase != "separator" and cubre_cebra(geo, a, isla)
                           and any(f - i >= refugio - 1e-6 for i, f in isla_en_cebra(geo, a, isla))
-                          for isla in geo.islas if isla.acceso == a)
+                          for isla in geo.islas if a in (isla.acceso, *isla.seleccion[1:2]))
             etapas = ", ".join(f"{p.codigo} de {sum(largos_de_tramos(geo, a, p.codigo)):.1f} m con verde mínimo de "
                                f"{verde_minimo_peatonal(geo, a, p.codigo)} s" for p in g.partes if p.clase in (ENTRADA, SALIDA))
             h.append(Hallazgo(
@@ -483,15 +483,21 @@ def _cruces_y_canales(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo
                 "La cebra se cruza en dos etapas y el peatón no tiene dónde esperar en el medio. Ponga un separador que "
                 f"sirva de refugio, de {refugio:.2f} m o más, que cubra la cebra de borde a borde.",
                 norma.cita("refugio_ancho")))
-        if acc.canal_derecha and not geo.anillo:
+        if acc.canal_derecha:
             isla = next((x for x in geo.islas if x.seleccion == ["canal", a]), None)
-            if not g.canal or isla is None:
+            if isla is None:
                 h.append(Hallazgo(
                     INCUMPLE, lugar, "Derecha canalizada",
-                    "No se puede dibujar: el último carril de entrada debe ser solo de derecha y debe haber otro a su lado."
-                    if not g.canal else "No cabe la isla entre el canal y los demás carriles. Amplíe el radio del canal.",
+                    "No se puede dibujar. El último carril de entrada debe ser solo de derecha y tener otro a su lado, y el "
+                    "radio del canal debe dejar espacio para la isla.",
                     norma.cita("isla_trayectoria")))
-            elif acc.canal_derecha.cede:
+            elif g.cebra_ini is not None and g.via_canal.espera < refugio:
+                h.append(Hallazgo(
+                    INCUMPLE, lugar, "Derecha canalizada",
+                    f"Frente a la cebra la isla mide {g.via_canal.espera:.2f} m y el peatón espera en ella antes de cruzar el "
+                    f"canal; mínimo {refugio:.2f} m. Aumente el radio del canal o acerque la cebra al cruce.",
+                    norma.cita("refugio_ancho")))
+            if isla is not None and acc.canal_derecha.cede:
                 h.append(Hallazgo(
                     ADVERTENCIA, lugar, "Derecha canalizada",
                     "Gira sin semáforo: cede el paso al peatón y a la vía a la que entra, con la señal SR-02. Su "
@@ -606,7 +612,12 @@ def _islas(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
         invadidos, pisados = _carriles_invadidos(geo, isla), set()
         if isla.seleccion[:1] == ["canal"]:  # su propio carril se desvía por el canal antes de la isla
             a = isla.seleccion[1]
-            invadidos.pop((a, "entrada", len(geo.accesos[a].carriles) - 1), None)
+            for i in range(len(geo.accesos[a].carriles)):
+                if geo.va_por_el_canal(a, i):
+                    invadidos.pop((a, "entrada", i), None)
+        plataforma = isla.seleccion[:1] == ["acceso"]  # las bicicletas de la cicloruta central pasan por ella
+        if plataforma:
+            invadidos = {k: v for k, v in invadidos.items() if k[2] or not geo.accesos[k[0]].ciclo_central}
         for (a, sentido, i), ancho in invadidos.items():
             pisados.add((a, sentido, i))
             h.append(Hallazgo(
@@ -616,9 +627,10 @@ def _islas(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
             ))
         pisan = dict.fromkeys(
             t.codigo for t in geo.trayectorias
-            if not (t.senda and isla.acceso)  # la senda cruza cada ramal, y el separador se corta allí
+            if not (plataforma and t.tipo == BICI)
+            and not (t.senda and isla.acceso)  # la senda cruza cada ramal, y el separador se corta allí
             and (t.acceso, "entrada", t.carril) not in pisados
-            and (t.salida, "salida", t.carril_salida) not in pisados and _pisa(t, isla.vertices, _ancho_junto_a(geo, t, isla)))
+            and (t.salida, "salida", t.carril_salida) not in pisados and pisa(t, isla.vertices, _ancho_junto_a(geo, t, isla)))
         if pisan:
             h.append(Hallazgo(
                 INCUMPLE, lugar, "Isla en la trayectoria",
@@ -658,11 +670,7 @@ def _isla_en_cebra(geo: Geometria, norma: Normativa, a: str, isla, lugar: str) -
         detalle = f"Ocupa {f - i:.2f} m de {donde}; mínimo {minimo:.2f} m."
         if not completa:
             detalle += " No llega de un borde al otro de la cebra."
-        if isla.seleccion[:1] == ["canal"]:
-            completa = True
-            detalle = (f"Ocupa {f - i:.2f} m de {donde}; mínimo {minimo:.2f} m. El peatón espera en ella antes de "
-                       "cruzar el canal." + ("" if ancho else " Aumente el radio del canal."))
-        elif ancho and completa and geo.por_mitades(a):
+        if ancho and completa and geo.por_mitades(a):
             detalle += " El peatón espera en él entre las dos etapas."
         elif ancho and completa:
             tramos = " y ".join(f"{x:.1f}" for x in largos_de_tramos(geo, a))
@@ -694,24 +702,6 @@ def _ancho_junto_a(geo: Geometria, t, isla) -> float:
     if geo.anillo and t.arco and isla.nombre.startswith("Isla central"):
         return min(t.ancho, geo.inter.glorieta.carriles[t.arco.carril].ancho)
     return t.ancho
-
-
-def _pisa(t, vertices, ancho) -> bool:
-    """La franja de medio carril a cada lado de la línea media toca el polígono."""
-    s = np.arange(0, t.s[-1], 0.25)
-    p, v = t.en(s), np.array(vertices, dtype=float)
-    q, w = v, np.roll(v, -1, axis=0) - v
-    d = p[:, None] - q[None]
-    largo = np.maximum((w**2).sum(1), 1e-12)
-    k = np.clip((d * w).sum(-1) / largo, 0, 1)
-    if np.linalg.norm(d - k[..., None] * w, axis=-1).min() < ancho / 2 - 0.05:
-        return True
-    # Punto dentro del polígono, por conteo de cortes con una horizontal.
-    y0, y1 = q[:, 1], q[:, 1] + w[:, 1]
-    cruza = (y0 > p[:, 1:]) != (y1 > p[:, 1:])
-    with np.errstate(divide="ignore", invalid="ignore"):
-        x = q[:, 0] + (p[:, 1:] - y0) * w[:, 0] / w[:, 1]
-    return bool(((cruza & (p[:, :1] < x)).sum(1) % 2).any())
 
 
 def _parametros(par, norma: Normativa) -> list[Hallazgo]:

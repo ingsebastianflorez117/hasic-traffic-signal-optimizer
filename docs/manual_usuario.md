@@ -177,7 +177,14 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 - **Cicloruta junto a la cebra.** Se marca en la cebra. Pasa con los peatones o con semáforo propio, y va del lado del
   cruce o del lado de la línea de parada.
 - **Derecha canalizada.** En el acceso, **+ Derecha canalizada** abre el carril si hace falta y dibuja el canal con su isla.
-  Cambie el radio hasta que la isla tenga 1,80 m o más sobre la cebra. Puede llevar semáforo o ceder el paso.
+  Si hay dos carriles solo de derecha, los dos van por el canal. El cruce peatonal del canal se puede correr por la curva o
+  quitar, y el canal puede ceder el paso. También funciona en una glorieta.
+- **Cicloruta por el separador.** En el acceso, márquela: pone un carril de bicicletas por sentido, juntos, con verde a cada
+  lado. Si el acceso de enfrente también la tiene, las bicicletas siguen derecho con sus grupos (41 y 42, o 43 y 44). Si no,
+  la cicloruta termina ahí y solo se dibuja.
+- **Cicloruta junto al andén.** Se marca en el acceso, del lado de la entrada o de la salida, y se une con los cruces de
+  bicicletas de las esquinas. No cambia el cálculo.
+- **Desplazamiento lateral.** Corre todo el acceso, para vías que no quedan enfrentadas.
 - **Calzada lateral.** En un carril, **Separador antes del carril** lo aparta de los demás con un separador.
 - **Izquierda.** En cada acceso se elige permitida, protegida o la general de Parámetros.
 - **Glorieta.** **Semáforos: Solo en las cebras** detiene entradas y salidas ante cada cebra. **Avenida por el centro** hace

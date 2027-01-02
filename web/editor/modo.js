@@ -33,7 +33,7 @@ const paraFirma = a => [a.id, a.crosswalk.enabled, a.splitter_island.enabled, a.
   a.lanes.map(c => [c.direction, c.type])];
 const paraFirmaAnillo = g => g && [g.ring_lanes.length, g.signal_mode, g.signalized_accesses, g.kind, g.bike_treatment, g.capacity_model, g.through_axis];
 // Lo que cambia los campos de la cebra y del acceso elegidos.
-const paraFirmaCruce = x => x && [x.crosswalk.split, !!x.crosswalk.bike_crossing, x.left_turn, !!x.right_turn_channel, est.canales[x.id]];
+const paraFirmaCruce = x => x && [x.crosswalk.split, !!x.crosswalk.bike_crossing, x.left_turn, x.right_turn_channel && x.right_turn_channel.crosswalk, x.side_paths.map(p => p.side), est.canales[x.id]];
 
 MODOS.complejo = {
   clave: 'hasic.v2.documento',

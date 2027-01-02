@@ -76,7 +76,9 @@ abre, pero necesita más accesos para calcular.
 | `crosswalk` | | `enabled` (true), `width_m` (2, el mínimo del Manual), `length_m` (`null`: se mide en el dibujo), `offset_m` (2), `pedestrians_per_hour` (0), `signal_faces` (2), `split` (false) y `bike_crossing` (`null`), ver abajo |
 | `splitter_island` | | Separador central, ver abajo |
 | `left_turn` | `""` | Izquierda de este acceso: `permissive` cede al directo de enfrente, `protected` lleva fase propia. `""`: lo que digan los parámetros |
-| `right_turn_channel` | `null` | Canal de la derecha: `radius_m` (15, de 5 a 80) del bordillo y `yield` (false), si cede el paso en vez de tener semáforo. El último carril de entrada debe ser solo de derecha. La isla se dibuja sola |
+| `right_turn_channel` | `null` | Canal de la derecha, también en glorietas: `radius_m` (20, de 5 a 150) del bordillo; `yield` (false), si cede el paso en vez de tener semáforo; `crosswalk` (true), si tiene cruce peatonal, y `crossing` (0,5), su lugar en la curva: 0 al empezar y 1 al final. Por él van todos los últimos carriles que sean solo de derecha. La isla se dibuja sola |
+| `lateral_shift_m` | 0 | Corre todo el acceso, de −30 a 30. Positivo hacia el lado de la entrada |
+| `side_paths` | `[]` | Ciclorutas de doble sentido junto al andén, una por lado como máximo: `side` (`in`, la entrada, u `out`, la salida), `width_m` (2,4) y `gap_m` (1,5) hasta la calzada. Se unen con los cruces de bicicletas de las esquinas. Solo se dibujan: no cambian el cálculo |
 | `stop_line` | | `offset_m` (1,2) hasta la cebra y `width_m` (0,5) |
 | `signals` | | `faces` (2), cabezas para los carriles mixtos; `sp23_m` (80; `null` si no hay señal SP-23); `ahead_m` (0, de 0 a 30), de la línea de parada al semáforo hacia el cruce; `lateral_m` (`[]`), distancia de cada cabeza al eje del acceso, con `null` en las que van en su lugar usual. Los dos últimos solo cambian la ubicación |
 | `volumes` | | Volúmenes por hora, ver abajo |
@@ -89,7 +91,7 @@ abre, pero necesita más accesos para calcular.
 | `direction` | `"in"` | `in` entra al cruce, `out` sale |
 | `width_m` | 3,3 | De 0,8 a 8 |
 | `type` | `"mixed"` | `mixed`, `brt` (rojo) o `bici` (azul) |
-| `movements` | `[]` | Códigos permitidos. Solo en carriles de entrada |
+| `movements` | `[]` | Códigos permitidos. Solo en carriles de entrada. Un carril `bici` sin movimientos termina en el acceso y no entra al cálculo |
 | `length_m` | `null` | Solo en carriles de entrada: longitud desde la línea de detención. Si es menor que la del acceso, el carril nace ahí y se separa del vecino (divergencia). `null`: todo el acceso |
 
 | `gap_m` | 0 | Separador antes de este carril, de 0 a 40. Si es mayor que cero, aquí empieza una calzada lateral. Desde 1,80 m sirve de refugio |
@@ -125,7 +127,14 @@ directo del Norte y 49(1), su derecha.
 | `split` | La entrada y la salida se cruzan con semáforos distintos. Necesita un separador entre las dos |
 | `bike_crossing` | Cicloruta de doble sentido junto a la cebra: `width_m` (2,4), `side` (`inner`, hacia el cruce, u `outer`, hacia la línea de parada) y `own_signal` (false: pasan con los peatones). Con semáforo propio su grupo es, por ejemplo, `43-44 (N)` |
 
-Los archivos anteriores a la 0.7.0 se abren igual. Los que usan estos campos no abren en versiones anteriores.
+Con `enabled` en `false` y `bike_crossing`, solo cruzan las bicicletas.
+
+**Cicloruta por el separador.** Es un carril `bici` con `index` 0 en cada sentido y sin separador central: los dos
+quedan juntos. El `gap_m` del carril `index` 1 de cada sentido es el verde que los separa de los vehículos. La plataforma
+central sirve de refugio si mide 1,80 m o más, y permite cruzar por mitades.
+
+Los archivos anteriores se abren igual. Los que usan `right_turn_channel`, `split` o `bike_crossing` necesitan la 0.7.0, y
+los que usan `side_paths`, `lateral_shift_m`, `crossing` o `crosswalk` del canal, la 0.8.0.
 
 ### Separador (`splitter_island`)
 

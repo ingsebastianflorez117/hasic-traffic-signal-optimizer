@@ -38,7 +38,7 @@ SOLO_COMPLEJO = {
     "interseccion": ("complejo", "glorieta"),
     "acceso": ("salidas", "volumenes_brt", "volumenes_bici", "largo", "separador_dibujado",
                "avance_semaforo", "laterales_semaforo", "radio_entrada", "radio_salida",
-               "izquierda", "canal_derecha"),
+               "izquierda", "canal_derecha", "corrimiento", "ciclorutas"),
     "carril": ("tipo", "largo", "separacion"),
     "cebra": ("por_mitades", "ciclo"),
     "isla": ("vertices", "clase", "nombre", "acceso", "estacion", "lateral", "radio", "seleccion"),
@@ -111,10 +111,21 @@ class Ciclo:
 
 @dataclass
 class Canal:
-    """Derecha canalizada: el último carril de entrada gira por detrás de una isla."""
+    """Derecha canalizada: los últimos carriles, si solo giran a la derecha, pasan por detrás de una isla."""
 
     radio: float = 15.0  # del bordillo
     cede: bool = False  # sin semáforo: cede el paso al peatón y a la vía a la que entra
+    cruce: float = 0.5  # dónde se cruza a pie, como fracción de la curva
+    cebra: bool = True
+
+
+@dataclass
+class Cicloruta:
+    """Cicloruta de doble sentido junto a un acceso, por fuera del bordillo. Solo se dibuja."""
+
+    lado: str = "in"  # del lado de la entrada; "out": del lado de la salida
+    ancho: float = 2.4
+    separacion: float = 1.5  # del bordillo
 
 
 @dataclass
@@ -159,6 +170,8 @@ class Acceso:
     radio_salida: float | None = None
     izquierda: str = ""  # "permissive" o "protected"; vacío: la del parámetro izquierda_permisiva
     canal_derecha: Canal | None = None
+    corrimiento: float = 0.0  # m del eje del acceso respecto al centro del cruce, positivos hacia la entrada
+    ciclorutas: list[Cicloruta] = field(default_factory=list)
 
     def giros_habilitados(self, tipo: str | None = None) -> set[str]:
         return {g for c in self.carriles if tipo in (None, c.tipo) for g in c.giros}
@@ -297,16 +310,26 @@ class Interseccion:
         """Glorieta donde los semáforos detienen el tráfico ante las cebras, no ante el anillo."""
         return self.glorieta is not None and self.glorieta.modo == "crosswalk"
 
-    def canaliza(self, a: str) -> bool:
-        """El último carril de entrada es solo de derecha y tiene su canal."""
+    def carriles_de_canal(self, a: str) -> int:
+        """Cuántos carriles van por el canal de la derecha: los últimos, si solo tienen ese giro."""
         acc = self.accesos[a]
-        return bool(acc.canal_derecha and not self.glorieta and len(acc.carriles) > 1
-                    and all(clase_giro(a, g) == DERECHA for g in acc.carriles[-1].giros))
+        if not acc.canal_derecha:
+            return 0
+        # El canal lleva al acceso que sigue por la derecha, no a uno que esté más allá.
+        junto = min((b for b in self.accesos if b != a), key=lambda b: (acc.rumbo - self.accesos[b].rumbo) % 360, default="")
+        n = 0
+        for c in reversed(acc.carriles[1:]):  # al menos uno se queda en la calzada
+            if not c.giros or any(clase_giro(a, g) != DERECHA or destino(a, g) != junto for g in c.giros):
+                break
+            n += 1
+        return n
+
+    def por_el_canal(self, a: str, carril: int) -> bool:
+        return carril >= len(self.accesos[a].carriles) - self.carriles_de_canal(a)
 
     def cede(self, a: str, carril: int) -> bool:
         """Carril de entrada sin semáforo."""
-        canal = self.canaliza(a) and carril == len(self.accesos[a].carriles) - 1
-        return self.sin_semaforo(a) or canal and self.accesos[a].canal_derecha.cede
+        return self.sin_semaforo(a) or self.por_el_canal(a, carril) and self.accesos[a].canal_derecha.cede
 
     def cruce_sin_semaforo(self, a: str, cod: str) -> bool:
         """Parte de la cebra de un acceso que no tiene semáforo."""
@@ -345,7 +368,7 @@ class Interseccion:
             if acc.cebra.existe and acc.cebra.ancho <= 0:
                 errores.append(f"Acceso {a}: el ancho de la cebra debe ser mayor que cero.")
             for i, c in enumerate(acc.carriles, 1):
-                if not c.giros:
+                if not c.giros and not (self.complejo and c.tipo == BICI):  # la cicloruta que termina aquí solo se dibuja
                     errores.append(f"Acceso {a}, carril {i}: no tiene ningún movimiento.")
             for g in acc.giros_habilitados():
                 if g not in (giros_de(a) if self.complejo else GIROS):
