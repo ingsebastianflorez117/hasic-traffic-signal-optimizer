@@ -29,14 +29,17 @@ from .codificacion import (
     codigo,
     destino,
     giros_de,
+    opuesto,
 )
 from .conflictos import COMPATIBLE, INCOMPATIBLE, PERMITIDO, PuntoConflicto, clasificar
 from .geometria import Geometria
 from .modelo import (
     LARGO_TRAMO,
     Acceso,
+    Canal,
     Carril,
     Cebra,
+    Ciclo,
     ErrorDeDatos,
     Glorieta,
     Interseccion,
@@ -52,7 +55,8 @@ ISLA_CENTRAL = "Isla central"
 CLASES_ISLA = ("island", "separator", "refuge")
 FORMAS_ISLA = ("rectangle", "ogive", "triangle", "circle", "polygon")
 GLORIETA = "roundabout"
-MODOS_SEMAFORO = ("per_access", "per_lane", "partial", "yield")
+MODOS_SEMAFORO = ("per_access", "per_lane", "partial", "yield", "crosswalk")
+LEJOS_CEBRA = 80  # m, máximo del borde del cruce o del anillo a la cebra
 TIPO_PUNTO = {"cruce": "X", "convergencia": "M", "divergencia": "D", "proximidad": "proximity", "peatonal": "ped"}
 TRATAMIENTO = {INCOMPATIBLE: "separate_phases", PERMITIDO: "yield", COMPATIBLE: "compatible"}
 _VOLUMEN = {"cars": "livianos", "buses": "buses", "trucks": "camiones", "motorcycles": "motos",
@@ -165,11 +169,16 @@ def _parametros(v, ruta):
     return {k: x for k, x in v.items() if x != getattr(USUALES, k)}
 
 
+def _o_nulo(lector: Lector) -> Lector:
+    return lambda v, ruta: None if v is _FALTA or v is None else lector(v, ruta)
+
+
 _conteo, _fhp = _num(0, 1e5, 0), _num(0.05, 1, 1)
 _LANE = _objeto({
     "index": _num(0, 50, 0), "direction": _texto("in", ("in", "out")),
     "width_m": _num(0.8, 8, 3.3), "type": _texto(MIXTO, TIPOS_CARRIL),
     "movements": _lista(_texto()), "length_m": _num(5, 500, None, True),
+    "gap_m": _num(0, 40, 0),
 })
 _ACCESS = _objeto({
     "id": _texto(_FALTA, TODOS_LOS_ACCESOS),
@@ -178,12 +187,16 @@ _ACCESS = _objeto({
     "speed_kmh": _num(5, 120, 50),
     "grade_pct": _num(-15, 15, 0),
     "corner_radius_m": _num(0, 40, 6),
+    "left_turn": _texto("", ("", "permissive", "protected")),
+    "right_turn_channel": _o_nulo(_objeto({"radius_m": _num(5, 80, 15), "yield": _bool(False)})),
     "entry_radius_m": _num(1, 150, None, True), "exit_radius_m": _num(1, 150, None, True),
     "lanes": _lista(_LANE, maximo=24),
     "crosswalk": _objeto({
         "enabled": _bool(True), "width_m": _num(0.5, 15, 2), "length_m": _num(1, 120, None, True),
-        "offset_m": _num(0, 30, 2), "pedestrians_per_hour": _conteo,
-        "signal_faces": _num(0, 8, 2),
+        "offset_m": _num(0, LEJOS_CEBRA, 2), "pedestrians_per_hour": _conteo,
+        "signal_faces": _num(0, 8, 2), "split": _bool(False),
+        "bike_crossing": _o_nulo(_objeto({
+            "width_m": _num(1, 6, 2.4), "side": _texto("inner", ("inner", "outer")), "own_signal": _bool(False)})),
     }),
     "splitter_island": _objeto({
         "enabled": _bool(False), "length_m": _num(0.5, 500, 8), "width_m": _num(0.2, 30, 2),
@@ -230,6 +243,7 @@ _ROUNDABOUT = _objeto({
     "kind": _texto("conventional", ("conventional", "mini")),
     "bike_treatment": _texto("mixed", ("mixed", "segregated")),
     "capacity_model": _texto("hcm2010", ("hcm2010", "hcm6")),
+    "through_axis": _lista(_texto(_FALTA, TODOS_LOS_ACCESOS), 0, 2),
 })
 _DOCUMENT = _objeto({
     "project": _objeto({
@@ -288,6 +302,9 @@ def _normalizar_glorieta(inter: dict, accesos: list[str]) -> None:
         c["index"] = i
     if ajenos := set(g["signalized_accesses"]) - set(accesos):
         _error("roundabout.signalized_accesses", f"no existe el acceso {', '.join(sorted(ajenos))}.")
+    eje = g["through_axis"]
+    if eje and (len(eje) != 2 or opuesto(eje[0]) != eje[1] or set(eje) - set(accesos)):
+        _error("roundabout.through_axis", "debe tener dos accesos opuestos de la glorieta, como N y S.")
     if g["signal_mode"] == "partial":
         g["signalized_accesses"] = [a for a in TODOS_LOS_ACCESOS if a in g["signalized_accesses"]]
     else:
@@ -322,6 +339,8 @@ def _normalizar_acceso(a: dict) -> None:
                        key=lambda c: c["index"])
         for i, c in enumerate(lista):
             c["index"] = i
+            if not i:
+                c["gap_m"] = 0  # lo que separa las dos calzadas centrales es el separador del acceso
             if ajenos := [m for m in c["movements"] if m not in validos]:
                 _error(lugar, f"el carril {i} tiene movimientos que no son de este acceso: "
                        f"{', '.join(ajenos)}. Los suyos son {', '.join(sorted(validos))}.")
@@ -376,7 +395,7 @@ def completar_salidas(doc: dict) -> bool:
 # --- creación -----------------------------------------------------------------------------
 def carril(tipo=MIXTO, sentido="in", indice=0, movimientos=(), ancho=None) -> dict:
     return {"index": indice, "direction": sentido, "width_m": ancho or ANCHO_USUAL[tipo],
-            "type": tipo, "movements": list(movimientos), "length_m": None}
+            "type": tipo, "movements": list(movimientos), "length_m": None, "gap_m": 0}
 
 
 def acceso_nuevo(a: str, angulo: float) -> dict:
@@ -455,7 +474,8 @@ def a_interseccion(doc: dict) -> Interseccion:
     if g := i.get("roundabout"):
         glorieta = Glorieta(
             g["central_island_radius_m"], [Carril(c["width_m"], []) for c in g["ring_lanes"]],
-            g["signal_mode"], g["signalized_accesses"], g["kind"], g["bike_treatment"], g["capacity_model"])
+            g["signal_mode"], g["signalized_accesses"], g["kind"], g["bike_treatment"], g["capacity_model"],
+            g["through_axis"])
         r = glorieta.radio_isla
         centro = [Isla(largo=2 * r, ancho=2 * r, forma="circle", nombre=ISLA_CENTRAL, radio=r)]
     return Interseccion(
@@ -471,9 +491,10 @@ def a_interseccion(doc: dict) -> Interseccion:
 
 def _acceso(a: dict) -> Acceso:
     giro_de = {codigo(a["id"], g): g for g in giros_de(a["id"])}
-    carriles = {s: [Carril(c["width_m"], [giro_de[m] for m in c["movements"]], c["type"], c["length_m"])
+    carriles = {s: [Carril(c["width_m"], [giro_de[m] for m in c["movements"]], c["type"], c["length_m"], c["gap_m"])
                     for c in a["lanes"] if c["direction"] == s] for s in ("in", "out")}
     cebra, sep = a["crosswalk"], a["splitter_island"]
+    ciclo, canal = cebra["bike_crossing"], a["right_turn_channel"]
     centro = sep["width_m"] if sep["median_width_m"] is None else sep["median_width_m"]
 
     def volumenes(usuario):
@@ -490,8 +511,10 @@ def _acceso(a: dict) -> Acceso:
         volumenes_bici=volumenes("bici"),
         cebra=Cebra(
             cebra["enabled"], cebra["width_m"], cebra["length_m"], cebra["offset_m"],
-            cebra["pedestrians_per_hour"], False, cebra["signal_faces"],
+            cebra["pedestrians_per_hour"], False, cebra["signal_faces"], cebra["split"],
+            Ciclo(ciclo["width_m"], ciclo["side"], ciclo["own_signal"]) if ciclo else None,
         ),
+        izquierda=a["left_turn"], canal_derecha=Canal(canal["radius_m"], canal["yield"]) if canal else None,
         distancia_detencion=a["stop_line"]["offset_m"],
         ancho_linea_detencion=a["stop_line"]["width_m"],
         caras_semaforo=a["signals"]["faces"], distancia_sp23=a["signals"]["sp23_m"],
@@ -534,7 +557,7 @@ def conflictos_a_json(geo: Geometria, puntos: list[PuntoConflicto]) -> list[dict
     for p in puntos:
         ta, tb = p.tray_a, p.tray_b
         ua, ub = p.usuarios
-        a = {"movement": codigo(ta.acceso, ta.giro), "user": ua, "access": ta.acceso,
+        a = {"movement": ta.codigo if ta.controlada else codigo(ta.acceso, ta.giro), "user": ua, "access": ta.acceso,
              "lane": ta.carril}
         b = {"movement": codigo(tb.acceso, tb.giro), "user": ub, "access": tb.acceso,
              "lane": tb.carril} if tb else {"movement": p.b, "user": ub}

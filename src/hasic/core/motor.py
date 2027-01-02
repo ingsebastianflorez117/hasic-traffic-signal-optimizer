@@ -7,13 +7,14 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .conflictos import (
+    INCOMPATIBLE,
     Grupo,
     PuntoConflicto,
     formar_grupos,
     matriz_de_conflictos,
     puntos_de_conflicto,
 )
-from .demanda import CarrilCargado, cargar_carriles
+from .demanda import CarrilCargado, carga_de_salida, cargar_carriles
 from .desempeno import (
     DesempenoCarril,
     demora_media,
@@ -104,14 +105,17 @@ def calcular(inter: Interseccion, normativa: Normativa | None = None) -> Resulta
         if not grupos[c.grupo].semaforo:
             continue  # no necesita verde
         carga[c.grupo] = max(carga[c.grupo], c.carga)
+    for i, g in enumerate(grupos):
+        if g.salida:
+            carga[i] = carga_de_salida(geo, g.acceso)
     verde_min = np.array([
-        0 if not g.semaforo else verde_minimo_peatonal(geo, g.acceso) if g.peatonal else par.verde_minimo_vehicular
+        0 if not g.semaforo else verde_minimo_peatonal(geo, g.acceso, g.codigos[0]) if g.peatonal else par.verde_minimo_vehicular
         for g in grupos
     ], dtype=float)
     amar = np.array([
         0 if g.peatonal or not g.semaforo else amarillo(inter.accesos[g.acceso], par) for g in grupos
     ], dtype=float)
-    datos = Datos(grupos, conflictos, tz, carga, verde_min, amar, par, geo.anillo is not None,
+    datos = Datos(grupos, _dos_tiempos(grupos, conflictos) if inter.solo_cebras else conflictos, tz, carga, verde_min, amar, par, geo.anillo is not None,
                   geo.anillo is not None and inter.glorieta.senda_bici)
 
     largos = {(a, i): min(c.largo or acc.largo, acc.largo) for a, acc in inter.accesos.items()
@@ -139,6 +143,20 @@ def calcular(inter: Interseccion, normativa: Normativa | None = None) -> Resulta
         except ErrorDeDatos as e:  # no impide calcular el plan nuevo
             resultado.error_existente = str(e)
     return resultado
+
+
+def _dos_tiempos(grupos: list[Grupo], conflictos: np.ndarray) -> np.ndarray:
+    """Conflictos con los que se buscan las fases de una glorieta que solo tiene semáforos en las cebras.
+
+    Cada cebra es independiente de las demás. Se coordinan en dos tiempos, todos los peatones y todos los
+    vehículos, para no probar las miles de combinaciones equivalentes.
+    """
+    m = np.zeros_like(conflictos)
+    for i, a in enumerate(grupos):
+        for j, b in enumerate(grupos):
+            if a.peatonal != b.peatonal and a.semaforo and b.semaforo:
+                m[i, j] = INCOMPATIBLE
+    return m
 
 
 def _fases_manuales(inter: Interseccion, grupos: list[Grupo]) -> list[Fase]:

@@ -172,6 +172,16 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 | Hacer que un carril empiece a mitad del acceso | Elija el carril y escriba su **Longitud** |
 | Ver las X, las M y las D | Marque **Trayectorias y puntos de conflicto** |
 
+- **Cebra por mitades.** En la cebra, marque **Cruzar por mitades**: la entrada (21 a 24) y la salida (31 a 34) quedan con
+  semáforo y tiempos propios. Si falta el refugio, se crea.
+- **Cicloruta junto a la cebra.** Se marca en la cebra. Pasa con los peatones o con semáforo propio, y va del lado del
+  cruce o del lado de la línea de parada.
+- **Derecha canalizada.** En el acceso, **+ Derecha canalizada** abre el carril si hace falta y dibuja el canal con su isla.
+  Cambie el radio hasta que la isla tenga 1,80 m o más sobre la cebra. Puede llevar semáforo o ceder el paso.
+- **Calzada lateral.** En un carril, **Separador antes del carril** lo aparta de los demás con un separador.
+- **Izquierda.** En cada acceso se elige permitida, protegida o la general de Parámetros.
+- **Glorieta.** **Semáforos: Solo en las cebras** detiene entradas y salidas ante cada cebra. **Avenida por el centro** hace
+  que los directos de dos accesos opuestos atraviesen la isla.
 - Un refugio de 1,80 m o más que cubre la cebra de borde a borde la divide. La longitud pasa a leerse por
   tramos, por ejemplo `4.0 × (9.4 + 9.4) m`, y cambian el verde mínimo y el despeje.
 - Si un carril reúne cuatro movimientos o más, aparece una advertencia arriba de los resultados y en el

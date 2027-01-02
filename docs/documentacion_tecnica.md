@@ -225,7 +225,7 @@ Notas de interpretación:
 - `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`,
   `aceptacion_1a1.js`, `aceptacion_1a2.js`, `aceptacion_1b.js`, `aceptacion_1b1.js`, `aceptacion_1c.js` y `aceptacion_1c1.js` hacen en el navegador las pruebas de aceptación
   [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md), [1A.2](prueba_aceptacion_1a2.md), [1B](prueba_aceptacion_1b.md),
-  [1B.1](prueba_aceptacion_1b1.md), [1C](prueba_aceptacion_1c.md) y [1C.1](prueba_aceptacion_1c1.md). Las tres últimas corren también en Windows, con Edge y sin red, en cada cambio del repositorio.
+  [1B.1](prueba_aceptacion_1b1.md), [1C](prueba_aceptacion_1c.md) [1C.1](prueba_aceptacion_1c1.md) y [0.7.0](prueba_aceptacion_1d.md). Las cuatro últimas corren también en Windows, con Edge y sin red, en cada cambio del repositorio.
 
 ## 12. Límites
 
@@ -240,7 +240,9 @@ Notas de interpretación:
   accionado.
 - El volumen peatonal se informa, pero no limita la capacidad de los giros.
 - No adelanta el verde peatonal frente a los giros permitidos (RILSA 2.7.5).
-- Los códigos 21 a 28 para peatones y los `origen>destino` de las diagonales son convenciones de esta herramienta.
+- Los códigos peatonales 21 a 24 y 31 a 34 y el 4 antepuesto de las bicicletas siguen la figura 4-7 del Manual de
+  Planeación y Diseño (STT Bogotá, 2005); 29n es el uso de los planeamientos de la ciudad. Los de las diagonales (25 a 28,
+  35 a 38 y `origen>destino`) son convenciones de esta herramienta.
 
 ## 13. Versión web
 

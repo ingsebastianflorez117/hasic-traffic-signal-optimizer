@@ -9,21 +9,24 @@ import numpy as np
 from .codificacion import (
     BICI,
     BRT,
-    CODIGOS_PEATONALES,
+    CANAL,
+    CICLO,
+    CRUCES_BICI,
     DERECHA,
     DIRECTO,
+    ENTRADA,
     GIRO_U,
     IZQUIERDA,
     MIXTO,
     NOMBRE_ACCESO,
     NOMBRE_TIPO,
     PEATON,
+    SALIDA,
     TIPOS_CARRIL,
     TODOS_LOS_ACCESOS,
     USUARIO,
     clase_giro,
     codigo_flujo,
-    codigo_peatonal,
     nombre_giro,
     nombre_grupo,
     son_opuestos,
@@ -55,6 +58,7 @@ class PuntoConflicto:
     tray_a: Trayectoria | None = None
     tray_b: Trayectoria | None = None
     franja: tuple[float, float] = (0.0, 0.0)
+    cruce: str = ""  # acceso de la cebra, en los conflictos con peatones
     en_acceso: bool = False  # divergencia donde nace un carril, antes de la línea de detención
 
     @property
@@ -65,7 +69,8 @@ class PuntoConflicto:
     @property
     def usuarios(self) -> tuple[str, str]:
         """Usuarios de las dos corrientes: vehicle, brt, bici o ped."""
-        return USUARIO[self.tray_a.tipo], USUARIO[self.tray_b.tipo] if self.tray_b else PEATON
+        cruza = USUARIO[BICI] if self.b in CRUCES_BICI else PEATON
+        return USUARIO[self.tray_a.tipo], USUARIO[self.tray_b.tipo] if self.tray_b else cruza
 
 
 @dataclass
@@ -79,11 +84,15 @@ class Grupo:
     giros: list[str] = field(default_factory=list)
     tipo: str = MIXTO
     carriles: list[int] = field(default_factory=list)
-    semaforo: bool = True  # False en la entrada de una glorieta que solo cede el paso
+    semaforo: bool = True  # False si solo cede el paso: entrada de una glorieta o derecha canalizada
+    parte: str = ""  # de la cebra, si es peatonal: ENTRADA, SALIDA, CANAL o CICLO; vacío: completa
+    salida: bool = False  # salida de una glorieta que se detiene ante la cebra
 
     @property
     def claves(self) -> list[str]:
-        return self.codigos if self.peatonal else [f"{self.acceso}{i + 1}" for i in self.carriles]
+        if self.peatonal:
+            return self.codigos
+        return [f"{'s' if self.salida else ''}{self.acceso}{i + 1}" for i in self.carriles]
 
     @property
     def descripcion(self) -> str:
@@ -92,7 +101,11 @@ class Grupo:
     def _descripcion(self) -> str:
         lado = NOMBRE_ACCESO[self.acceso]
         if self.peatonal:
-            return f"Peatones, cruce del acceso {lado}"
+            que = {ENTRADA: "Peatones, entrada", SALIDA: "Peatones, salida", CANAL: "Peatones, canal de la derecha",
+                   CICLO: "Bicicletas, cruce"}.get(self.parte, "Peatones, cruce")
+            return f"{que} del acceso {lado}"
+        if self.salida:
+            return f"Salida por el {lado}, ante la cebra"
         clase = "" if self.tipo == MIXTO else f" ({NOMBRE_TIPO[self.tipo]})"
         return f"{lado}{clase}: " + ", ".join(_minuscula(nombre_giro(self.acceso, g)) for g in self.giros)
 
@@ -110,14 +123,22 @@ def puntos_de_conflicto(geo: Geometria) -> list[PuntoConflicto]:
             # ejemplo, la izquierda mixta que cruza el carril BRT central.
             if ta.senda or tb.senda:
                 puntos += _con_la_senda(ta, tb)
-            elif ta.arco:
+            elif ta.arco and tb.arco:
                 puntos += _en_el_anillo(ta, tb)
-            elif ta.acceso != tb.acceso or ta.tipo != tb.tipo:
+            elif ta.acceso != tb.acceso or ta.tipo != tb.tipo or _de_otra_calzada(geo, ta, tb):
                 puntos += _entre_vehiculos(ta, tb, geo.inter.complejo)
             elif geo.inter.complejo and ta.carril == tb.carril:
                 puntos += _divergencia(ta, tb)
         puntos += _con_peatones(geo, ta)
+    for t in geo.salidas_controladas():
+        puntos += _con_peatones(geo, t)
     return puntos + _nacen_en_el_acceso(geo)
+
+
+def _de_otra_calzada(geo: Geometria, ta: Trayectoria, tb: Trayectoria) -> bool:
+    """Del mismo acceso, pero uno por la calzada central y otro por la lateral."""
+    g = geo.accesos[ta.acceso]
+    return g.calzada(ta.carril) != g.calzada(tb.carril)
 
 
 def _punto(tipo, ta: Trayectoria, tb: Trayectoria, sa: float, sb: float) -> PuntoConflicto:
@@ -197,7 +218,7 @@ def cruza_con_la_cebra(p: PuntoConflicto) -> bool:
     ta, tb = p.tray_a, p.tray_b
     if tb:
         return ta.senda or tb.senda
-    return ta.senda and p.b != codigo_peatonal(ta.acceso)
+    return ta.senda and p.cruce != ta.acceso
 
 
 def lugares(puntos: list[PuntoConflicto], tipo: str, radio: float = 1.5) -> int:
@@ -275,14 +296,26 @@ def _intersecciones(ta: Trayectoria, tb: Trayectoria) -> list[tuple[float, float
 
 
 def _con_peatones(geo: Geometria, tr: Trayectoria) -> list[PuntoConflicto]:
+    """Cruces del recorrido con cada cebra y con su cicloruta."""
+    # Si la salida tiene semáforo propio, su conflicto con la cebra es de ese semáforo.
+    accesos = {tr.acceso} if geo.inter.solo_cebras else {tr.acceso, tr.salida}
     puntos = []
-    for a in sorted({tr.acceso, tr.salida}):
+    for a in sorted(accesos):
         g = geo.accesos[a]
         if g.cebra_ini is None:
             continue
+        puntos += _con_la_franja(g, tr, (g.cebra_ini + g.cebra_fin) / 2, [p for p in g.partes if p.clase != CICLO])
+        puntos += _con_la_franja(g, tr, ((g.ciclo_ini or 0) + (g.ciclo_fin or 0)) / 2,
+                                 [p for p in g.partes if p.clase == CICLO])
+    return puntos
+
+
+def _con_la_franja(g, tr: Trayectoria, medio: float, partes) -> list[PuntoConflicto]:
+    """Puntos donde el recorrido corta la línea a la distancia `medio` del centro."""
+    puntos = []
+    if partes:
         rel_t = tr.puntos @ g.u
         rel_o = tr.puntos @ g.r
-        medio = (g.cebra_ini + g.cebra_fin) / 2
         signo = rel_t - medio
         # Se compara el lado, no el signo del producto: un vértice puede caer justo en el eje.
         for k in np.nonzero(np.diff(signo > 0))[0]:
@@ -293,11 +326,12 @@ def _con_peatones(geo: Geometria, tr: Trayectoria) -> list[PuntoConflicto]:
             if not -tr.ancho / 2 < centro < g.longitud_cebra + tr.ancho / 2:
                 continue  # corta la prolongación de la cebra, no la cebra
             franja = (max(0.0, centro - tr.ancho / 2), min(g.longitud_cebra, centro + tr.ancho / 2))
+            parte = min(partes, key=lambda p: max(p.ini - centro, centro - p.fin))
             x, y = tr.en(s)
             puntos.append(
                 PuntoConflicto(
-                    tr.codigo, codigo_peatonal(a), "peatonal", float(x), float(y), float(s),
-                    tray_a=tr, franja=franja,
+                    tr.codigo, parte.codigo, "peatonal", float(x), float(y), float(s),
+                    tray_a=tr, franja=franja, cruce=g.nombre,
                 )
             )
     return puntos
@@ -321,7 +355,9 @@ def formar_grupos(geo: Geometria) -> list[Grupo]:
                 if carril.tipo != tipo:
                     continue
                 nuevo, propios = set(carril.giros), [i]
-                for c in [c for c in conjuntos if _misma_senal(modo, c[0], nuevo)]:
+                sin_senal = geo.inter.cede(a, i)
+                for c in [c for c in conjuntos if _misma_senal(modo, c[0], nuevo) and not (
+                        sin_senal and not geo.inter.sin_semaforo(a))]:
                     nuevo |= c[0]
                     propios = c[1] + propios
                     conjuntos.remove(c)
@@ -332,12 +368,18 @@ def formar_grupos(geo: Geometria) -> list[Grupo]:
                 nombre = nombre_grupo(cods)
                 if modo == "per_lane":
                     nombre += f" ({a}{propios[0] + 1})"
-                grupos.append(Grupo(nombre, cods, a, False, giros, tipo, propios, not geo.inter.sin_semaforo(a)))
+                grupos.append(Grupo(nombre, cods, a, False, giros, tipo, propios, not geo.inter.cede(a, propios[0])))
     grupos.sort(key=lambda g: [TODOS_LOS_ACCESOS.index(g.acceso), TIPOS_CARRIL.index(g.tipo), g.nombre])
     for a in TODOS_LOS_ACCESOS:
         if a in geo.accesos and geo.accesos[a].cebra_ini is not None:
-            cod = codigo_peatonal(a)
-            grupos.append(Grupo(cod, [cod], a, True, semaforo=not geo.inter.sin_semaforo(a)))
+            partes = geo.accesos[a].partes
+            sola = sum(p.clase in (ENTRADA, SALIDA) for p in partes) == 1
+            for p in partes:
+                grupos.append(Grupo(p.codigo, [p.codigo], a, True, semaforo=not geo.inter.cruce_sin_semaforo(a, p.codigo),
+                                    parte="" if sola and p.clase in (ENTRADA, SALIDA) else p.clase))
+    for a in dict.fromkeys(t.acceso for t in geo.salidas_controladas()):
+        nombre = f"Salida {a}"
+        grupos.append(Grupo(nombre, [nombre], a, carriles=list(range(len(geo.accesos[a].salidas))), salida=True))
     return grupos
 
 
@@ -361,7 +403,12 @@ def clasificar(geo: Geometria, p: PuntoConflicto) -> int:
     ta, tb = p.tray_a, p.tray_b
     if p.tipo == "divergencia":
         return COMPATIBLE
-    if any(map(geo.inter.sin_semaforo, (ta.acceso, tb.acceso if tb else CODIGOS_PEATONALES[p.b]))):
+    if tb and geo.inter.solo_cebras:
+        return PERMITIDO  # el semáforo protege la cebra; en el anillo la entrada cede el paso
+    inter = geo.inter
+    if ta.controlada:
+        return INCOMPATIBLE
+    if inter.cede(ta.acceso, ta.carril) or (inter.cede(tb.acceso, tb.carril) if tb else inter.cruce_sin_semaforo(p.cruce, p.b)):
         return PERMITIDO  # señal SR-02: cede el paso a quien circula por el anillo y al peatón
     if cruza_con_la_cebra(p):
         return PERMITIDO
@@ -371,8 +418,9 @@ def clasificar(geo: Geometria, p: PuntoConflicto) -> int:
                 and p.sa > ta.arco.s_fin and len(geo.accesos[ta.salida].salidas) == 1)
         return PERMITIDO if cede else INCOMPATIBLE
     if p.tipo == "peatonal":
-        cruza_al_salir = p.b == codigo_peatonal(ta.salida) and ta.clase != GIRO_U
-        if not par.giro_con_peatones or par.fase_peatonal_exclusiva or not cruza_al_salir:
+        cruza_al_salir = p.cruce == ta.salida and ta.clase != GIRO_U
+        cede = par.giro_con_bicicletas if p.b in CRUCES_BICI else par.giro_con_peatones
+        if not cede or par.fase_peatonal_exclusiva or not cruza_al_salir:
             return INCOMPATIBLE
         if ta.clase == DERECHA:
             return PERMITIDO
@@ -381,7 +429,7 @@ def clasificar(geo: Geometria, p: PuntoConflicto) -> int:
         con_directo = any(
             clase_giro(ta.acceso, g) == DIRECTO
             for g in geo.inter.accesos[ta.acceso].carriles[ta.carril].giros)
-        if ta.clase == IZQUIERDA and (par.izquierda_permisiva or con_directo):
+        if ta.clase == IZQUIERDA and (inter.izquierda_cede(ta.acceso) or con_directo):
             return PERMITIDO
         return INCOMPATIBLE
     if cede_a_bicicleta(p):
@@ -390,8 +438,9 @@ def clasificar(geo: Geometria, p: PuntoConflicto) -> int:
         return PERMITIDO  # se incorpora al carril mixto al salir; lo informa el diagnóstico
     if BRT in (ta.tipo, tb.tipo):
         return INCOMPATIBLE
-    enfrentados = son_opuestos(ta.acceso, tb.acceso) and not ta.arco
-    if par.izquierda_permisiva and enfrentados and {ta.clase, tb.clase} & {IZQUIERDA, GIRO_U}:
+    giran = [t.acceso for t in (ta, tb) if t.clase in (IZQUIERDA, GIRO_U)]
+    enfrentados = son_opuestos(ta.acceso, tb.acceso) and not (ta.arco or tb.arco)
+    if enfrentados and giran and all(map(inter.izquierda_cede, giran)):
         return PERMITIDO
     return INCOMPATIBLE
 

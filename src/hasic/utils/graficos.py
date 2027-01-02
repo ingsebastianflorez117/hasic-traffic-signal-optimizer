@@ -34,6 +34,8 @@ from .planta import (
     extremos_cebra,
     flechas_carril,
     franjas_cebra,
+    franjas_ciclo,
+    linea_de_cruce,
     linea_de_detencion,
     lineas_de_carril,
     lineas_del_anillo,
@@ -82,6 +84,8 @@ def dibujar_planta(ax, geo: Geometria, puntos=None, cotas=True) -> None:
         if g.cebra_ini is not None:
             for f in franjas_cebra(g, extremos_cebra(g, acc.cebra) if inter.complejo else None):
                 ax.add_patch(Polygon(f, fc="white", ec="none"))
+            for f in franjas_ciclo(g):
+                ax.add_patch(Polygon(f, fc=COLOR_CARRIL[BICI], ec="white", lw=0.4))
             if cotas:
                 _texto(ax, g.punto((g.cebra_ini + g.cebra_fin) / 2, g.lado_cebra[1] + (7.5 if inter.complejo else 5.5)),
                        rotulo_cebra(geo, a), 6.5)
@@ -137,8 +141,11 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
     """Movimientos con verde en la fase k; en línea discontinua los que ceden el paso."""
     geo, fase = res.geo, plan.fases[k]
     ax.add_patch(Polygon(geo.contorno(), closed=True, fc="#e6e8eb", ec="#b5bac0", lw=0.6))
-    if geo.anillo:
+    if geo.anillo and not geo.avenida:
         ax.add_patch(Circle((0, 0), geo.inter.glorieta.radio_isla, fc="white", ec="#b5bac0", lw=0.6))
+    for isla in geo.islas:
+        if isla.seleccion and (geo.avenida or isla.seleccion != ["anillo"]):
+            ax.add_patch(Polygon(isla.vertices, closed=True, fc="white", ec="#b5bac0", lw=0.6))
     ceden = {
         c
         for i in fase.grupos
@@ -156,7 +163,7 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
         if t.clave not in activos:
             continue
         corte = t.s <= t.s[-1] - 6
-        cede = t.codigo in ceden and (t.clase != "directo" or geo.inter.sin_semaforo(t.acceso))
+        cede = t.codigo in ceden and (t.clase != "directo" or geo.inter.cede(t.acceso, t.carril))
         color = {BRT: COLOR_CARRIL[BRT], BICI: COLOR_CARRIL[BICI]}.get(t.tipo, VERDE)
         _flecha(ax, t.puntos[corte], color, 1.6, 9, ls=(0, (3, 2)) if cede else "-")
         if geo.inter.complejo:  # un rótulo por carril, con todos sus movimientos
@@ -175,11 +182,13 @@ def dibujar_fase(ax, res: Resultado, plan, k: int) -> None:
                    t.codigo, 6.5)
     for i in fase.grupos:
         if res.grupos[i].peatonal:
-            g = geo.accesos[res.grupos[i].acceso]
-            m = (g.cebra_ini + g.cebra_fin) / 2
-            ax.annotate("", g.punto(m, g.lado_cebra[0]), g.punto(m, g.lado_cebra[1]),
-                        arrowprops={"arrowstyle": "<|-|>", "color": "#2a78d6", "lw": 1.4})
-            _texto(ax, g.punto(m, g.lado_cebra[1] + 3), res.grupos[i].nombre, 6.5)
+            p, q, rotulo, ciclo = linea_de_cruce(geo, res.grupos[i])
+            ax.annotate("", p, q, arrowprops={
+                "arrowstyle": "<|-|>", "color": COLOR_CARRIL[BICI] if ciclo else "#2a78d6", "lw": 1.4})
+            _texto(ax, rotulo, res.grupos[i].nombre, 6.5)
+    for t in geo.salidas_controladas():
+        if t.clave in activos:
+            _flecha(ax, t.puntos, VERDE, 1.6, 9)
     lim = max(g.detencion for g in geo.accesos.values()) + 12
     ax.set(xlim=(-lim, lim), ylim=(-lim, lim), aspect="equal", xticks=[], yticks=[])
     for lado in ax.spines.values():
@@ -207,7 +216,7 @@ def dibujar_tiempos(ax, res: Resultado, ev: PlanEvaluado) -> None:
         barra(fila, ini, dur, VERDE)
         if dur < c:
             if res.grupos[g].peatonal:
-                extra = min(despeje_peatonal(res.geo, res.grupos[g].acceso), c - dur)
+                extra = min(despeje_peatonal(res.geo, res.grupos[g].acceso, res.grupos[g].codigos[0]), c - dur)
                 barra(fila, ini + dur, extra, DESPEJE)
                 barra(fila, ini + dur - INTERMITENTE, INTERMITENTE, VERDE_CLARO)
             else:

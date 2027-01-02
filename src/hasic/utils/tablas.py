@@ -8,6 +8,7 @@ import pandas as pd
 
 from ..core.codificacion import (
     BICI,
+    CICLO,
     NOMBRE_ACCESO,
     NOMBRE_GIRO,
     NOMBRE_TIPO,
@@ -144,7 +145,7 @@ def movimientos_rotacionales(res: Resultado) -> pd.DataFrame:
             "Movimiento rotacional": f"{t.acceso}→{t.salida}, {n}.ª salida", "Equivalente RILSA": t.codigo,
             "Giro equivalente": nombre_giro(t.acceso, t.giro), "Carril de entrada": t.clave,
             "Carril del anillo": f"{t.arco.carril + 1} de {len(geo.anillo.radios)}, desde la isla" if t.arco
-            else "Senda ciclista exterior",
+            else "Senda ciclista exterior" if t.senda else "Directo por la avenida",
             "Arco (grados)": _num(t.arco.giro, 0) if t.arco else "",
             "Recorrido en el anillo (m)": _num(t.arco.s_fin - t.arco.s_ini) if t.arco else "",
         })
@@ -177,11 +178,13 @@ def peatones(res: Resultado) -> pd.DataFrame:
             c = res.inter.accesos[g.acceso].cebra
             i = res.grupos.index(g)
             filas.append({
-                "Movimiento": g.nombre, "Acceso": NOMBRE_ACCESO[g.acceso], "Ancho (m)": c.ancho,
-                "Longitud (m)": _num(longitud_cruce(res.geo, g.acceso)),
-                **({"Tramos (m)": " + ".join(f"{x:.1f}" for x in largos_de_tramos(res.geo, g.acceso)),
-                    "Despeje (s)": despeje_peatonal(res.geo, g.acceso)} if res.inter.complejo else {}),
-                "Volumen (peat/h)": c.volumen, "Verde mínimo (s)": _num(res.datos.verde_min[i], 0),
+                "Movimiento": g.nombre, "Acceso": NOMBRE_ACCESO[g.acceso],
+                "Ancho (m)": c.ciclo.ancho if g.parte == CICLO else c.ancho,
+                "Longitud (m)": _num(longitud_cruce(res.geo, g.acceso)
+                                     if not g.parte else sum(largos_de_tramos(res.geo, g.acceso, g.nombre))),
+                **({"Tramos (m)": " + ".join(f"{x:.1f}" for x in largos_de_tramos(res.geo, g.acceso, g.nombre)),
+                    "Despeje (s)": despeje_peatonal(res.geo, g.acceso, g.nombre)} if res.inter.complejo else {}),
+                "Volumen (peat/h)": "" if g.parte == CICLO else c.volumen, "Verde mínimo (s)": _num(res.datos.verde_min[i], 0),
             })
     return pd.DataFrame(filas)
 
@@ -289,6 +292,13 @@ NOTA_BRECHAS = (
     "de 50 s o x mayor que 1. La cola es la del percentil 95. Equivalencias en glorietas del INVIAS (2008), tabla 6.9: bus y "
     "camión 2,8, motocicleta 0,75 y bicicleta 0,5; el bus BRT usa la de Parámetros. "
     "No se descuenta el efecto de los peatones sobre la entrada.")
+NOTA_CANAL = (
+    "Canal de la derecha que cede el paso: capacidad por aceptación de brechas c = A·e^(-B·vc), de Siegloch, con brecha crítica "
+    "de 6,2 s y tiempo de seguimiento de 3,3 s (HCM), donde vc es el flujo que llega a la misma salida. Su demora de control y "
+    "su cola se calculan como las de una entrada sin semáforo.")
+NOTA_CEBRAS = (
+    "La demora incluye la espera ante la cebra de la entrada; no incluye la de ceder el paso al anillo ni la de la cebra de la "
+    "salida. Revise que la cola de la salida no llegue al anillo.")
 MODELOS = {"hcm2010": "NCHRP 672 y HCM 2010", "hcm6": "HCM, 6.ª edición"}
 NOTA_SECCIONES = (
     "Capacidad de cada tramo del anillo según el INVIAS (2008), numeral 6.3.1.3: Qp = 160·W·(1 + e/W)/(1 + W/L), en "
@@ -299,13 +309,17 @@ def nota_demora(res: Resultado) -> str:
     """Fórmulas de demora que se usaron: con semáforo, cediendo el paso o las dos."""
     ceden = {c.cede for c in res.carriles}
     notas = [NOTA_DEMORA] if False in ceden or not ceden else []
-    if True in ceden:
+    if res.inter.solo_cebras:
+        notas.append(NOTA_CEBRAS)
+    if True in ceden and not res.inter.glorieta:
+        notas.append(NOTA_CANAL)
+    elif True in ceden:
         notas.append(NOTA_BRECHAS.format(modelo=MODELOS[res.inter.glorieta.capacidad]))
     return " ".join(notas)
 
 
 def entradas_cediendo(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
-    """Aceptación de brechas en cada carril de entrada de una glorieta que cede el paso."""
+    """Aceptación de brechas en cada carril de entrada que cede el paso."""
     return pd.DataFrame([{
         "Carril": f"{r.carril.acceso}{r.carril.indice + 1}", "Tipo": NOMBRE_TIPO[r.carril.tipo],
         "Circulante vc (ADE/h)": _num(r.carril.circulante, 0) if r.carril.brecha else "",
@@ -429,17 +443,24 @@ def semaforos(res: Resultado) -> pd.DataFrame:
         acc = res.inter.accesos[a]
         desde = "la cebra" if g.cebra_fin is not None else "el borde del cruce"
         for k, c in enumerate(cabezas(res.geo, a), 1):
-            grupo = [x.nombre for x in res.grupos if x.acceso == a and not x.peatonal and x.tipo == c.tipo]
+            grupo = [x.nombre for x in res.grupos if x.acceso == a and not (x.peatonal or x.salida) and x.semaforo and x.tipo == c.tipo]
             filas.append({
                 "Acceso": NOMBRE_ACCESO[a], "Cabeza": f"{a}-{k}", "Controla": ", ".join(grupo), "Ubicación": c.lugar,
                 "Al eje (m)": _num(c.lateral, 2), "De la línea al semáforo (m)": _num(acc.avance_semaforo, 2),
                 "Línea de parada": f"A {acc.distancia_detencion:.2f} m de {desde}",
             })
-        if g.cebra_ini is not None and acc.cebra.caras_peatonales and not res.inter.sin_semaforo(a):
+        for x in res.grupos:
+            if x.acceso != a or not (x.peatonal or x.salida) or not x.semaforo or not acc.cebra.caras_peatonales:
+                continue
+            if x.salida:
+                cabeza, lugar = f"Salida: {acc.caras_semaforo}", "Antes de la cebra, del lado del anillo"
+            else:
+                cabeza = ("Ciclistas: 2" if x.parte == CICLO else f"Peatonales: {acc.cebra.caras_peatonales}")
+                lugar = f"Extremos de la {'cicloruta' if x.parte == CICLO else 'cebra'}"
+                lugar = lugar.replace("la cebra", "su parte de la cebra") if x.parte not in ("", CICLO) else lugar
             filas.append({
-                "Acceso": NOMBRE_ACCESO[a], "Cabeza": f"Peatonales: {acc.cebra.caras_peatonales}",
-                "Controla": next(x.nombre for x in res.grupos if x.acceso == a and x.peatonal),
-                "Ubicación": "Extremos de la cebra", "Al eje (m)": "", "De la línea al semáforo (m)": "",
+                "Acceso": NOMBRE_ACCESO[a], "Cabeza": cabeza, "Controla": x.nombre,
+                "Ubicación": lugar, "Al eje (m)": "", "De la línea al semáforo (m)": "",
                 "Línea de parada": "",
             })
     return pd.DataFrame(filas)

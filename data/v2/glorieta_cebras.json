@@ -1,0 +1,516 @@
+{
+  "project": {
+    "name": "Glorieta con semáforos solo en las cebras",
+    "version": "2.0",
+    "city": "Bogotá",
+    "analyst": "",
+    "date": "",
+    "period": "",
+    "notes": "Ejemplo inventado: geometría y volúmenes no corresponden a un cruce real."
+  },
+  "intersections": [
+    {
+      "id": "I1",
+      "type": "roundabout",
+      "level": 0,
+      "max_accesses": 6,
+      "accesses": [
+        {
+          "id": "N",
+          "angle_deg": 90,
+          "length_m": 45,
+          "speed_kmh": 50,
+          "grade_pct": 0,
+          "corner_radius_m": 20,
+          "left_turn": "",
+          "right_turn_channel": null,
+          "entry_radius_m": null,
+          "exit_radius_m": null,
+          "lanes": [
+            {
+              "index": 0,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "5",
+                "1"
+              ],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 1,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "9(1)"
+              ],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 0,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 1,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null,
+              "gap_m": 0
+            }
+          ],
+          "crosswalk": {
+            "enabled": true,
+            "width_m": 4,
+            "length_m": null,
+            "offset_m": 30,
+            "pedestrians_per_hour": 200,
+            "signal_faces": 2,
+            "split": false,
+            "bike_crossing": null
+          },
+          "splitter_island": {
+            "enabled": true,
+            "length_m": 18,
+            "width_m": 4,
+            "refuge": true,
+            "shape": "rectangle",
+            "station_m": null,
+            "lateral_m": 0,
+            "angle_deg": 0,
+            "radius_m": 0,
+            "median_width_m": null
+          },
+          "stop_line": {
+            "offset_m": 1.2,
+            "width_m": 0.5
+          },
+          "signals": {
+            "faces": 2,
+            "sp23_m": 80,
+            "ahead_m": 0,
+            "lateral_m": []
+          },
+          "volumes": {
+            "vehicle": {
+              "1": {
+                "cars": 220,
+                "buses": 11,
+                "trucks": 0,
+                "motorcycles": 73,
+                "bicycles": 0,
+                "phf": 1
+              },
+              "5": {
+                "cars": 90,
+                "buses": 4,
+                "trucks": 0,
+                "motorcycles": 30,
+                "bicycles": 0,
+                "phf": 1
+              },
+              "9(1)": {
+                "cars": 80,
+                "buses": 4,
+                "trucks": 0,
+                "motorcycles": 26,
+                "bicycles": 0,
+                "phf": 1
+              }
+            },
+            "brt": {},
+            "bici": {}
+          }
+        },
+        {
+          "id": "E",
+          "angle_deg": 0,
+          "length_m": 45,
+          "speed_kmh": 50,
+          "grade_pct": 0,
+          "corner_radius_m": 20,
+          "left_turn": "",
+          "right_turn_channel": null,
+          "entry_radius_m": null,
+          "exit_radius_m": null,
+          "lanes": [
+            {
+              "index": 0,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "8",
+                "4"
+              ],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 1,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "9(4)"
+              ],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 0,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 1,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null,
+              "gap_m": 0
+            }
+          ],
+          "crosswalk": {
+            "enabled": true,
+            "width_m": 4,
+            "length_m": null,
+            "offset_m": 30,
+            "pedestrians_per_hour": 200,
+            "signal_faces": 2,
+            "split": false,
+            "bike_crossing": null
+          },
+          "splitter_island": {
+            "enabled": true,
+            "length_m": 18,
+            "width_m": 4,
+            "refuge": true,
+            "shape": "rectangle",
+            "station_m": null,
+            "lateral_m": 0,
+            "angle_deg": 0,
+            "radius_m": 0,
+            "median_width_m": null
+          },
+          "stop_line": {
+            "offset_m": 1.2,
+            "width_m": 0.5
+          },
+          "signals": {
+            "faces": 2,
+            "sp23_m": 80,
+            "ahead_m": 0,
+            "lateral_m": []
+          },
+          "volumes": {
+            "vehicle": {
+              "4": {
+                "cars": 300,
+                "buses": 15,
+                "trucks": 0,
+                "motorcycles": 100,
+                "bicycles": 0,
+                "phf": 1
+              },
+              "8": {
+                "cars": 80,
+                "buses": 4,
+                "trucks": 0,
+                "motorcycles": 26,
+                "bicycles": 0,
+                "phf": 1
+              },
+              "9(4)": {
+                "cars": 90,
+                "buses": 4,
+                "trucks": 0,
+                "motorcycles": 30,
+                "bicycles": 0,
+                "phf": 1
+              }
+            },
+            "brt": {},
+            "bici": {}
+          }
+        },
+        {
+          "id": "S",
+          "angle_deg": 270,
+          "length_m": 45,
+          "speed_kmh": 50,
+          "grade_pct": 0,
+          "corner_radius_m": 20,
+          "left_turn": "",
+          "right_turn_channel": null,
+          "entry_radius_m": null,
+          "exit_radius_m": null,
+          "lanes": [
+            {
+              "index": 0,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "6",
+                "2"
+              ],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 1,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "9(2)"
+              ],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 0,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 1,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null,
+              "gap_m": 0
+            }
+          ],
+          "crosswalk": {
+            "enabled": true,
+            "width_m": 4,
+            "length_m": null,
+            "offset_m": 30,
+            "pedestrians_per_hour": 200,
+            "signal_faces": 2,
+            "split": false,
+            "bike_crossing": null
+          },
+          "splitter_island": {
+            "enabled": true,
+            "length_m": 18,
+            "width_m": 4,
+            "refuge": true,
+            "shape": "rectangle",
+            "station_m": null,
+            "lateral_m": 0,
+            "angle_deg": 0,
+            "radius_m": 0,
+            "median_width_m": null
+          },
+          "stop_line": {
+            "offset_m": 1.2,
+            "width_m": 0.5
+          },
+          "signals": {
+            "faces": 2,
+            "sp23_m": 80,
+            "ahead_m": 0,
+            "lateral_m": []
+          },
+          "volumes": {
+            "vehicle": {
+              "2": {
+                "cars": 220,
+                "buses": 11,
+                "trucks": 0,
+                "motorcycles": 73,
+                "bicycles": 0,
+                "phf": 1
+              },
+              "6": {
+                "cars": 90,
+                "buses": 4,
+                "trucks": 0,
+                "motorcycles": 30,
+                "bicycles": 0,
+                "phf": 1
+              },
+              "9(2)": {
+                "cars": 80,
+                "buses": 4,
+                "trucks": 0,
+                "motorcycles": 26,
+                "bicycles": 0,
+                "phf": 1
+              }
+            },
+            "brt": {},
+            "bici": {}
+          }
+        },
+        {
+          "id": "O",
+          "angle_deg": 180,
+          "length_m": 45,
+          "speed_kmh": 50,
+          "grade_pct": 0,
+          "corner_radius_m": 20,
+          "left_turn": "",
+          "right_turn_channel": null,
+          "entry_radius_m": null,
+          "exit_radius_m": null,
+          "lanes": [
+            {
+              "index": 0,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "7",
+                "3"
+              ],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 1,
+              "direction": "in",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [
+                "9(3)"
+              ],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 0,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null,
+              "gap_m": 0
+            },
+            {
+              "index": 1,
+              "direction": "out",
+              "width_m": 3.3,
+              "type": "mixed",
+              "movements": [],
+              "length_m": null,
+              "gap_m": 0
+            }
+          ],
+          "crosswalk": {
+            "enabled": true,
+            "width_m": 4,
+            "length_m": null,
+            "offset_m": 30,
+            "pedestrians_per_hour": 200,
+            "signal_faces": 2,
+            "split": false,
+            "bike_crossing": null
+          },
+          "splitter_island": {
+            "enabled": true,
+            "length_m": 18,
+            "width_m": 4,
+            "refuge": true,
+            "shape": "rectangle",
+            "station_m": null,
+            "lateral_m": 0,
+            "angle_deg": 0,
+            "radius_m": 0,
+            "median_width_m": null
+          },
+          "stop_line": {
+            "offset_m": 1.2,
+            "width_m": 0.5
+          },
+          "signals": {
+            "faces": 2,
+            "sp23_m": 80,
+            "ahead_m": 0,
+            "lateral_m": []
+          },
+          "volumes": {
+            "vehicle": {
+              "3": {
+                "cars": 320,
+                "buses": 16,
+                "trucks": 0,
+                "motorcycles": 106,
+                "bicycles": 0,
+                "phf": 1
+              },
+              "7": {
+                "cars": 70,
+                "buses": 3,
+                "trucks": 0,
+                "motorcycles": 23,
+                "bicycles": 0,
+                "phf": 1
+              },
+              "9(3)": {
+                "cars": 90,
+                "buses": 4,
+                "trucks": 0,
+                "motorcycles": 30,
+                "bicycles": 0,
+                "phf": 1
+              }
+            },
+            "brt": {},
+            "bici": {}
+          }
+        }
+      ],
+      "islands": [],
+      "conflicts": [],
+      "signs": {
+        "keep_clear": false,
+        "sr47": false
+      },
+      "parameters": {},
+      "roundabout": {
+        "central_island_radius_m": 25,
+        "ring_lanes": [
+          {
+            "index": 0,
+            "width_m": 4
+          },
+          {
+            "index": 1,
+            "width_m": 4
+          }
+        ],
+        "signal_mode": "crosswalk",
+        "signalized_accesses": [],
+        "kind": "conventional",
+        "bike_treatment": "mixed",
+        "capacity_model": "hcm2010",
+        "through_axis": []
+      }
+    }
+  ],
+  "connections": []
+}

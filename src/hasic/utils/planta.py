@@ -7,9 +7,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..core.codificacion import BICI, BRT, MIXTO, NOMBRE_TIPO, clase_giro
+from ..core.codificacion import BICI, BRT, CICLO, MIXTO, NOMBRE_TIPO, SALIDA, clase_giro
 from ..core.entretiempos import largos_de_tramos, longitud_cruce
 from ..core.geometria import Geometria
+from ..core.glorieta import ensanche
 
 TINTA, TINTA_SUAVE, GUIA = "#1f2328", "#59636e", "#d9dde2"
 CALZADA, ANDEN, SEPARADOR = "#6b7178", "#eef0ea", "#b9c6a7"
@@ -47,7 +48,7 @@ def carriles_exclusivos(geo: Geometria, g) -> list[tuple[np.ndarray, str]]:
     Si hay calzada recta entre la cebra y el cruce, el carril sigue por ella y termina en punta.
     """
     lista, previo = [], tramo_previo(geo, g)
-    junto = g.cebra_fin if geo.inter.complejo and g.cebra_fin is not None else g.detencion
+    junto = g.banda_fin if geo.inter.complejo and g.cebra_fin is not None else g.detencion
     for carriles, tipos, ini in ((g.carriles, g.tipos, g.detencion), (g.salidas, g.tipos_salida, junto)):
         for (d, ancho), tipo in zip(carriles, tipos):
             if tipo not in COLOR_CARRIL:
@@ -68,8 +69,10 @@ def lineas_de_carril(geo: Geometria, g) -> list[tuple[np.ndarray, bool]]:
     """
     lineas, previo = [], tramo_previo(geo, g)
     for lista, tipos in ((g.carriles, g.tipos), (g.salidas, g.tipos_salida)):
-        for (d1, w1), (d2, _), t1, t2 in zip(lista, lista[1:], tipos, tipos[1:]):
+        for (d1, w1), (d2, w2), t1, t2 in zip(lista, lista[1:], tipos, tipos[1:]):
             b = d1 + math.copysign(w1 / 2, d2 - d1)
+            if abs(d2 - b) > w2 / 2 + 0.01:
+                continue  # entre los dos hay un separador lateral
             lineas.append((np.array([g.punto(g.detencion, b), g.punto(g.lejos, b)]), t1 == t2))
             if previo:
                 ini = previo[0] + (0 if t1 == t2 else REMATE)
@@ -78,13 +81,18 @@ def lineas_de_carril(geo: Geometria, g) -> list[tuple[np.ndarray, bool]]:
 
 
 def lineas_del_anillo(geo: Geometria) -> list[np.ndarray]:
-    """Líneas que separan los carriles del anillo."""
+    """Líneas que separan los carriles del anillo y los de la avenida que lo atraviesa."""
     if not geo.anillo:
         return []
     x = np.linspace(0, 2 * math.pi, 121)
     circulo = np.stack([np.cos(x), np.sin(x)], -1)
     bordes = [r + c.ancho / 2 for r, c in zip(geo.anillo.radios, geo.inter.glorieta.carriles)]
-    return [b * circulo for b in bordes[:-1]]
+    lineas = [b * circulo for b in bordes[:-1]]
+    for a in geo.avenida:  # los carriles de la avenida siguen pintados sobre la isla que atraviesa
+        g, t = geo.accesos[a], geo.inter.glorieta.radio_isla
+        bordes = [d - w / 2 for d, w in g.carriles[1:]]
+        lineas += [np.array([g.punto(t, d), g.punto(-t, d)]) for d in bordes]
+    return lineas
 
 
 def extremos_cebra(g, cebra) -> tuple[float, float]:
@@ -103,6 +111,27 @@ def rotulo_cebra(geo: Geometria, a: str) -> str:
     if not geo.inter.complejo or len(tramos) == 1:
         return f"{ancho:.1f} × {longitud_cruce(geo, a):.1f} m"
     return f"{ancho:.1f} × ({' + '.join(f'{x:.1f}' for x in tramos)}) m"
+
+
+def franjas_ciclo(g) -> list[np.ndarray]:
+    """Superficie del cruce de la cicloruta que va junto a la cebra."""
+    return [] if g.ciclo_ini is None else [esquinas_rectangulo(g, g.ciclo_ini, g.ciclo_fin, *g.lado_cebra)]
+
+
+def linea_de_cruce(geo: Geometria, grupo) -> tuple[np.ndarray, np.ndarray, np.ndarray, bool]:
+    """Extremos de la parte del cruce que controla un grupo, lugar de su rótulo y si es de bicicletas."""
+    g = geo.accesos[grupo.acceso]
+    parte = g.parte(grupo.codigos[0])
+    ciclo = parte.clase == CICLO
+    t = (g.ciclo_ini + g.ciclo_fin) / 2 if ciclo else (g.cebra_ini + g.cebra_fin) / 2
+    ini, fin = (g.lado_cebra[0] + x for x in (parte.ini, parte.fin))
+    if parte.clase == SALIDA:
+        rotulo = g.punto(t, ini - 3)
+    elif ciclo:
+        rotulo = g.punto(t + (3 if g.ciclo_ini > g.cebra_ini else -2), fin + 5)
+    else:
+        rotulo = g.punto(t, fin + 3 if fin > g.lado_cebra[1] - 0.1 else (ini + fin) / 2)
+    return g.punto(t, ini), g.punto(t, fin), rotulo, ciclo
 
 
 def franjas_cebra(g, extremos=None) -> list[np.ndarray]:
@@ -176,7 +205,8 @@ def cabezas(geo: Geometria, a: str) -> list[Cabeza]:
     mixtos = [(i, d) for i, (d, _) in enumerate(g.carriles) if g.tipos[i] == MIXTO]
     lista: list[tuple[float, str, str]] = []
     if mixtos:
-        anden = (g.borde_entrada + 1.2, MIXTO, "Poste en el andén derecho")
+        fuera = ensanche(g.detencion, *g.curvas[0]) if g.canal else 0.0
+        anden = (g.borde_entrada + fuera + 1.2, MIXTO, "Poste en el andén derecho")
         por_carril = geo.inter.glorieta is not None and geo.inter.glorieta.modo == "per_lane"
         if por_carril:
             lista = [(d, MIXTO, f"Ménsula, sobre el carril {a}{i + 1}") for i, d in mixtos][:n]
@@ -203,7 +233,8 @@ def cabezas(geo: Geometria, a: str) -> list[Cabeza]:
 
 def linea_de_detencion(g, acc) -> np.ndarray:
     ini = g.carriles[0][0] - g.carriles[0][1] / 2
-    return esquinas_rectangulo(g, g.detencion, g.detencion + acc.ancho_linea_detencion, ini, g.borde_entrada)
+    fuera = ensanche(g.detencion, *g.curvas[0]) if g.canal else 0.0
+    return esquinas_rectangulo(g, g.detencion, g.detencion + acc.ancho_linea_detencion, ini, g.borde_entrada + fuera)
 
 
 def posiciones_semaforos(geo: Geometria, a: str) -> list[np.ndarray]:

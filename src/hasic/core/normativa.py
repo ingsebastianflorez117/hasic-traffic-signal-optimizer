@@ -19,18 +19,20 @@ from .codificacion import (
     CODIGOS_PEATONALES,
     DERECHA,
     DIRECTO,
+    ENTRADA,
     GIRO_U,
     IZQUIERDA,
     MIXTO,
     NOMBRE_ACCESO,
     NOMBRE_TIPO,
+    SALIDA,
     clase_giro,
     codigo_flujo,
     destino,
     giros_de,
     orden_giro,
 )
-from .conflictos import PERMITIDO
+from .conflictos import PERMITIDO, formar_grupos
 from .demanda import asignar_demanda, secciones_del_anillo
 from .entretiempos import (
     cubre_cebra,
@@ -228,6 +230,7 @@ def diagnosticar_geometria(geo: Geometria, puntos, norma: Normativa) -> list[Hal
         h += _nucleo(geo, puntos, norma)
         if geo.anillo:
             h += _glorieta(geo, puntos, norma)
+        h += _cruces_y_canales(geo, puntos, norma)
         h += _tipos_de_carril(geo, norma) + _demanda_sin_carril(geo) + _islas(geo, norma)
     if not all(map(inter.sin_semaforo, geo.accesos)):  # sin semáforos no hay entretiempos
         h += _parametros(inter.parametros, norma)
@@ -462,6 +465,67 @@ def _bicicletas_en_glorieta(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
     return h
 
 
+def _cruces_y_canales(geo: Geometria, puntos, norma: Normativa) -> list[Hallazgo]:
+    """Cruces por etapas, derechas canalizadas, calzadas laterales, y glorietas con avenida o con solo cebras."""
+    h, inter, refugio = [], geo.inter, norma.valor("refugio_ancho")
+    grupo = {c: g for g in formar_grupos(geo) for c in g.claves}
+    for a, acc in inter.accesos.items():
+        g, lugar = geo.accesos[a], f"Acceso {NOMBRE_ACCESO[a]}"
+        if g.cebra_ini is not None and (acc.cebra.por_mitades or inter.solo_cebras) and g.carriles and g.salidas:
+            protege = any(isla.clase != "separator" and cubre_cebra(geo, a, isla)
+                          and any(f - i >= refugio - 1e-6 for i, f in isla_en_cebra(geo, a, isla))
+                          for isla in geo.islas if isla.acceso == a)
+            etapas = ", ".join(f"{p.codigo} de {sum(largos_de_tramos(geo, a, p.codigo)):.1f} m con verde mínimo de "
+                               f"{verde_minimo_peatonal(geo, a, p.codigo)} s" for p in g.partes if p.clase in (ENTRADA, SALIDA))
+            h.append(Hallazgo(
+                CUMPLE if protege else INCUMPLE, lugar, "Cruce por mitades",
+                f"La cebra se cruza en dos etapas: {etapas}." if protege else
+                "La cebra se cruza en dos etapas y el peatón no tiene dónde esperar en el medio. Ponga un separador que "
+                f"sirva de refugio, de {refugio:.2f} m o más, que cubra la cebra de borde a borde.",
+                norma.cita("refugio_ancho")))
+        if acc.canal_derecha and not geo.anillo:
+            isla = next((x for x in geo.islas if x.seleccion == ["canal", a]), None)
+            if not g.canal or isla is None:
+                h.append(Hallazgo(
+                    INCUMPLE, lugar, "Derecha canalizada",
+                    "No se puede dibujar: el último carril de entrada debe ser solo de derecha y debe haber otro a su lado."
+                    if not g.canal else "No cabe la isla entre el canal y los demás carriles. Amplíe el radio del canal.",
+                    norma.cita("isla_trayectoria")))
+            elif acc.canal_derecha.cede:
+                h.append(Hallazgo(
+                    ADVERTENCIA, lugar, "Derecha canalizada",
+                    "Gira sin semáforo: cede el paso al peatón y a la vía a la que entra, con la señal SR-02. Su "
+                    "capacidad se estima por brechas, como si los vehículos de esa vía llegaran al azar.",
+                    norma.cita("isla_trayectoria")))
+        cortan = dict.fromkeys(
+            f"{p.a} ({p.tray_a.clave}) y {p.b} ({p.tray_b.clave})" for p in puntos
+            if p.tray_b and p.tipo in ("cruce", "convergencia") and p.tray_a.acceso == p.tray_b.acceso == a
+            and g.calzada(p.tray_a.carril) != g.calzada(p.tray_b.carril)
+            and grupo[p.tray_a.clave] is grupo[p.tray_b.clave])
+        if cortan and not geo.anillo:
+            h.append(Hallazgo(
+                INCUMPLE, lugar, "Giro que corta la calzada lateral",
+                f"Reciben el mismo verde y sus recorridos se cruzan: {'; '.join(cortan)}. Pase el giro a la calzada "
+                "contigua o no repita el mismo movimiento en las dos, para que tengan grupos distintos.",
+                norma.cita("isla_trayectoria")))
+    if inter.solo_cebras:
+        h.append(Hallazgo(
+            ADVERTENCIA, "Glorieta", "Semáforos solo en las cebras",
+            "Los semáforos detienen las entradas y las salidas ante cada cebra. En el anillo, las entradas ceden el paso "
+            "y esa demora no está en el resultado. Las cebras se coordinan en dos tiempos.", norma.cita("cola_glorieta")))
+    if geo.avenida:
+        a, b = geo.avenida
+        cruzan = dict.fromkeys(t.codigo for t in geo.trayectorias if t.arco and t.acceso in geo.avenida
+                               and t.clase in (IZQUIERDA, GIRO_U))
+        h.append(Hallazgo(
+            ADVERTENCIA, "Glorieta", "Avenida que atraviesa la glorieta",
+            f"Los directos entre {a} y {b} pasan por el centro y cortan el anillo dos veces. Se calcula una sola línea de "
+            "detención por acceso; no hay línea de espera dentro de la isla."
+            + (f" Los movimientos {', '.join(cruzan)} vuelven a cortar la avenida desde el anillo con su propio verde: "
+               "necesitan esa línea interior, o prohibirse." if cruzan else ""), norma.cita("anillo")))
+    return h
+
+
 def _tipos_de_carril(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
     """Carriles BRT y bici: ancho, continuidad al salir y semáforo propio."""
     h, inter = [], geo.inter
@@ -540,6 +604,9 @@ def _islas(geo: Geometria, norma: Normativa) -> list[Hallazgo]:
                 "Su centro no está en el núcleo, en una esquina ni en la calzada de un acceso. No "
                 "influye en el cálculo; muévala o elimínela.", norma.cita("nucleo_radio")))
         invadidos, pisados = _carriles_invadidos(geo, isla), set()
+        if isla.seleccion[:1] == ["canal"]:  # su propio carril se desvía por el canal antes de la isla
+            a = isla.seleccion[1]
+            invadidos.pop((a, "entrada", len(geo.accesos[a].carriles) - 1), None)
         for (a, sentido, i), ancho in invadidos.items():
             pisados.add((a, sentido, i))
             h.append(Hallazgo(
@@ -591,7 +658,13 @@ def _isla_en_cebra(geo: Geometria, norma: Normativa, a: str, isla, lugar: str) -
         detalle = f"Ocupa {f - i:.2f} m de {donde}; mínimo {minimo:.2f} m."
         if not completa:
             detalle += " No llega de un borde al otro de la cebra."
-        if ancho and completa:
+        if isla.seleccion[:1] == ["canal"]:
+            completa = True
+            detalle = (f"Ocupa {f - i:.2f} m de {donde}; mínimo {minimo:.2f} m. El peatón espera en ella antes de "
+                       "cruzar el canal." + ("" if ancho else " Aumente el radio del canal."))
+        elif ancho and completa and geo.por_mitades(a):
+            detalle += " El peatón espera en él entre las dos etapas."
+        elif ancho and completa:
             tramos = " y ".join(f"{x:.1f}" for x in largos_de_tramos(geo, a))
             detalle += (f" El cruce queda en tramos de {tramos} m, con verde mínimo de "
                         f"{verde_minimo_peatonal(geo, a)} s y despeje de {despeje_peatonal(geo, a)} s.")
@@ -618,7 +691,7 @@ def _carriles_invadidos(geo: Geometria, isla) -> dict[tuple[str, str, int], floa
 
 def _ancho_junto_a(geo: Geometria, t, isla) -> float:
     """Junto a la isla central el vehículo ya va por un carril del anillo, no por el ancho del de entrada."""
-    if geo.anillo and t.arco and not isla.acceso and isla.nombre == "Isla central":
+    if geo.anillo and t.arco and isla.nombre.startswith("Isla central"):
         return min(t.ancho, geo.inter.glorieta.carriles[t.arco.carril].ancho)
     return t.ancho
 

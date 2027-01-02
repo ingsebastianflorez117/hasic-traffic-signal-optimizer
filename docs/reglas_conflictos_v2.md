@@ -11,7 +11,7 @@ que trae el archivo en `conflicts` no se leen.
    ubica cada carril de entrada y de salida.
 2. Cada carril `in` produce una trayectoria por cada código de `movements`: recta si es directo, curva si
    gira. Va desde la línea de detención hasta un carril `out` del acceso de destino.
-3. La corriente se identifica por el código y el tipo de carril: `1`, `1 BRT` y `1 bici` son tres
+3. La corriente se identifica por el código y el tipo de carril: `1`, `1 BRT` y `41` (bicicleta) son tres
    corrientes distintas, con grupo semafórico propio. El usuario es `vehicle`, `brt` o `bici`.
 4. BRT y bici salen por un carril de su mismo tipo. Si no hay, salen por los mixtos; la bicicleta
    conserva el lado del andén. Un vehículo mixto nunca sale por un carril BRT o bici.
@@ -247,7 +247,28 @@ el peatón, así que ese cruce no exige fase ni entretiempo propios; es un crite
 entran por un carril bici. No se calcula la espera de la bicicleta en esos cruces, así que su demora queda corta. La guía de NACTO acepta la mezcla en glorietas pequeñas y calmadas y prefiere separarlas con
 más de 6.000 vehículos al día; HASIC toma la hora pico como el 10 % del día.
 
-## 11. Límites
+### Semáforos solo en las cebras y avenida por el centro
+
+Con `signal_mode: crosswalk` cada ramal tiene un grupo de entrada, uno de salida (`Salida N`) y las dos mitades de su
+cebra. La salida es incompatible con la mitad 3n; la entrada, con la 2n. Las entradas no se excluyen entre sí, porque en
+el anillo ceden el paso. La demora en el anillo y ante la cebra de la salida no está en el resultado.
+
+Con `through_axis` los directos de la avenida van rectos por el centro y se cruzan (X) con las trayectorias del anillo.
+Se calcula una sola línea de detención por acceso: no hay espera dentro de la isla.
+
+## 11. Cebras por partes, canal y calzada lateral
+
+Cada cebra se divide en los cruces que tienen semáforo propio: entrada, salida, canal de la derecha y cicloruta. Un
+vehículo es incompatible solo con las partes que pisa su trayectoria. El verde mínimo, el despeje y el entretiempo de
+cada parte usan su propia longitud.
+
+- **Canal de la derecha.** Su giro cruza la parte 29n y no la 2n. Si cede el paso no tiene semáforo ni fase, y su
+  capacidad sale de la fórmula de Siegloch con brecha crítica de 6,2 s y seguimiento de 3,3 s (HCM).
+- **Calzada lateral.** Un giro de la calzada central que corta un directo de la lateral con el mismo verde es un
+  incumplimiento. HASIC no los separa solo: hay que pasar el giro a la calzada contigua.
+- **Izquierda por acceso.** `left_turn` manda sobre el parámetro general en los conflictos de esa izquierda.
+
+## 12. Límites
 
 - Hasta 8 accesos; el máximo usual es 6 y se cambia en Parámetros. Los movimientos de las diagonales se
   nombran `origen>destino`, porque los códigos 1 a 10 solo definen N, S, O y E.
@@ -255,7 +276,8 @@ más de 6.000 vehículos al día; HASIC toma la hora pico como el 10 % del día.
   posibles, no todos.
 - En la glorieta nadie cambia de carril dentro del anillo, no hay carriles BRT propios en él y no se calcula la cola
   que puede formarse dentro.
-- No se puede dibujar una glorieta partida, donde una avenida atraviesa la isla central, ni una tangente a una avenida:
-  todos los movimientos rodean la isla.
+- En una glorieta que una avenida atraviesa no hay líneas de espera dentro de la isla. No se puede dibujar una glorieta
+  tangente a una avenida.
+- Una cicloruta cruza un acceso solo junto a una cebra.
 - Se interpreta una intersección. `connections` y `level` se guardan, pero no intervienen.
 - La geometría de las trayectorias es de diseño, no la huella barrida de un bus articulado.

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.codificacion import BICI, NOMBRE_ACCESO
+from ..core.codificacion import BICI, CICLO, NOMBRE_ACCESO
 from ..core.conflictos import puntos_de_conflicto
 from ..core.geometria import Geometria
 from ..gui.controles import controles_de_acceso, controles_de_islas
@@ -89,8 +89,15 @@ class Escena:
         if g.cebra_ini is not None:
             for f in gr.franjas_cebra(g, gr.extremos_cebra(g, acc.cebra) if complejo else None):
                 self._poligono(f, BLANCO)
+            for f in gr.franjas_ciclo(g):
+                self._poligono(f, gr.COLOR_CARRIL[BICI], BLANCO)
             t = (g.cebra_ini + g.cebra_fin) / 2
             if complejo:
+                for p in g.partes:  # código de cada parte del cruce, del lado de la intersección
+                    medio = g.lado_cebra[0] + (p.ini + p.fin) / 2
+                    en = g.ciclo_ini + (g.ciclo_fin - g.ciclo_ini) / 2 if p.clase == CICLO else g.banda_ini - 1.0
+                    self.formas.append(["t", *(_r(x) for x in g.punto(en, medio) * [1, -1]), p.codigo, 1.15, True,
+                                        None, BLANCO])
                 fin = max(g.lado_cebra[1], gr.extremos_cebra(g, acc.cebra)[1])
                 self._rotulo(g.punto(t, fin + 0.8), g.r, gr.rotulo_cebra(self.geo, a), 1.5)
             else:

@@ -6,15 +6,22 @@ Los accesos se nombran por el lado desde el que llega el tránsito.
     Izquierdas    5 N->E    6 S->O    7 O->N    8 E->S
     Derechas   9(1) N->O 9(2) S->E 9(3) O->S 9(4) E->N
     Giros en U 10(1) N->N 10(2) S->S 10(3) O->O 10(4) E->E
-    Peatones     21 cruza el acceso N, 22 el S, 23 el O, 24 el E
+    Peatones     21 cruza la entrada N, 22 la S, 23 la O, 24 la E
+                 31 cruza la salida S, 32 la N, 33 la E, 34 la O
+                 291 a 294 cruzan el canal de la derecha 9(1) a 9(4)
+    Bicicletas   un 4 delante del código del vehículo: 41 N->S, 42 S->N, 43 O->E, 44 E->O
 
-En el editor geométrico, el mismo movimiento puede tener carriles de varios tipos. Los de BRT y
-bicicleta llevan un sufijo, porque son corrientes distintas: "1", "1 BRT" y "1 bici".
+Son los códigos de la figura 4-7 del Manual de Planeación y Diseño de Bogotá (2005), los que usa la
+Secretaría de Movilidad. La salida del acceso S es 31 porque por ella sale el directo 1. Una cebra que se cruza en
+un solo tiempo lleva el código de la entrada.
+
+En el editor geométrico, el mismo movimiento puede tener carriles de varios tipos. El de BRT lleva un
+sufijo, porque es otra corriente: "1" y "1 BRT".
 
 Esos códigos solo alcanzan para cuatro accesos. El editor geométrico admite hasta cuatro más, en las
 diagonales. Los movimientos que entran o salen por uno de ellos se nombran por su origen y su destino,
-como "N>NE", y sus cruces peatonales son 25 (NE), 26 (SE), 27 (SO) y 28 (NO). Es una convención de
-HASIC. Los movimientos entre N, S, O y E conservan siempre su código.
+como "N>NE", y sus cruces peatonales son 25 (NE), 26 (SE), 27 (SO) y 28 (NO), con 35 a 38 en las
+salidas opuestas. Es una convención de HASIC. Los movimientos entre N, S, O y E conservan siempre su código.
 """
 
 from __future__ import annotations
@@ -102,23 +109,39 @@ def codigo(acceso: str, giro: str) -> str:
 
 def codigo_flujo(acceso: str, giro: str, tipo: str = MIXTO) -> str:
     """Código de la corriente de un tipo de carril, por ejemplo ``"1 BRT"``."""
-    return codigo(acceso, giro) + _SUFIJO[tipo]
+    cod = codigo(acceso, giro)
+    return f"4{cod}" if tipo == BICI and ">" not in cod else cod + _SUFIJO[tipo]
 
 
-def codigo_peatonal(acceso: str) -> str:
-    return f"2{TODOS_LOS_ACCESOS.index(acceso) + 1}"
+ENTRADA, SALIDA, CANAL, CICLO = "entrada", "salida", "canal", "ciclo"  # qué cruza una parte de la cebra
+
+
+def opuesto(acceso: str) -> str:
+    return SENTIDO_HORARIO[(SENTIDO_HORARIO.index(acceso) + 4) % 8]
+
+
+def codigo_peatonal(acceso: str, parte: str = ENTRADA) -> str:
+    """Código de quien cruza un acceso a pie o, si `parte` es CICLO, en bicicleta junto a la cebra."""
+    if parte == CICLO:
+        i = SENTIDO_HORARIO.index(acceso)
+        lados = sorted(TODOS_LOS_ACCESOS.index(SENTIDO_HORARIO[(i + k) % 8]) + 1 for k in (2, 6))
+        return f"4{lados[0]}-4{lados[1]} ({acceso})"
+    n = TODOS_LOS_ACCESOS.index(opuesto(acceso) if parte == SALIDA else acceso) + 1
+    return {ENTRADA: "2", SALIDA: "3", CANAL: "29"}[parte] + str(n)
 
 
 CODIGOS_VEHICULARES = {codigo(a, g): (a, g) for a in ACCESOS for g in GIROS}
-CODIGOS_PEATONALES = {codigo_peatonal(a): a for a in TODOS_LOS_ACCESOS}
+# Acceso que cruza cada código, a pie o en bicicleta
+CODIGOS_PEATONALES = {codigo_peatonal(a, p): a for p in (ENTRADA, SALIDA, CANAL, CICLO) for a in TODOS_LOS_ACCESOS}
+CRUCES_BICI = frozenset(codigo_peatonal(a, CICLO) for a in TODOS_LOS_ACCESOS)
 
 
 def clave_orden(cod: str) -> tuple[int, int]:
-    """Ordena 1, 2, ..., 8, 9(1), ..., 10(4), 21, ..."""
+    """Ordena 1, 2, ..., 8, 9(1), ..., 10(4), 21, ..., 41, ..., y al final los de las diagonales."""
     cod = cod.partition(" ")[0]
     if ">" in cod:
         a, b = (TODOS_LOS_ACCESOS.index(x) for x in cod.split(">"))
-        return 30 + a, b
+        return 1000 + a, b
     base, _, resto = cod.partition("(")
     return int(base), int(resto.rstrip(")") or 0)
 
@@ -135,4 +158,4 @@ def nombre_grupo(codigos) -> str:
         else:
             textos.append(cod)
         origen = a if flecha else None
-    return "-".join(textos) + "".join(partes[0][1:])
+    return "-".join(textos) + "".join(partes[-1][1:])
