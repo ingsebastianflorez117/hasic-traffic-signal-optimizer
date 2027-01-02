@@ -19,6 +19,14 @@ _FONDO = {
 }
 _BORDE = Border(*(Side(style="thin", color="D9DDE2"),) * 4)
 
+HOJAS_CONTRASTE = {  # Excel admite 31 caracteres
+    "Las mismas fases con los dos métodos de capacidad": "IT Métodos de capacidad",
+    "Flujo de saturación por carril": "IT Flujo de saturación",
+    "Intervalo de cambio por acceso": "IT Intervalo de cambio",
+    "Cola en un ciclo promedio": "IT Cola por ciclo",
+    "Demora por acceso": "Demora por acceso",
+}
+
 
 def exportar_excel(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None:
     ev = ev or res.optimo
@@ -63,6 +71,8 @@ def exportar_excel(res: Resultado, ruta, ev: PlanEvaluado | None = None) -> None
             if con_semaforos:
                 _hoja(libro, "Demora por fase", tablas.demora_por_fase(res, ev))
             _hoja(libro, "Demora por movimiento", tablas.demora_por_movimiento(res, ev))
+    for s in tablas.contraste(res, ev):
+        _hoja(libro, HOJAS_CONTRASTE[s.titulo], s.tabla, nota=s.nota)
     _hoja(libro, "Alternativas", tablas.alternativas(res))
     _hoja(libro, "Diagnóstico", tablas.hallazgos(res.geometria + (ev.hallazgos if ev else [])))
 
@@ -124,7 +134,7 @@ def _hoja(libro, nombre, tabla, indice=None, nota=None) -> None:
             celda = hoja.cell(f, c, _seguro(v))
             celda.border = _BORDE
             celda.alignment = Alignment(wrap_text=True, vertical="top")
-            if v in _FONDO:
+            if v in _FONDO and not str(tabla.columns[c - 1]).startswith("Nivel"):
                 celda.fill = PatternFill("solid", fgColor=_FONDO[v])
     hoja.freeze_panes = "B2"
     if nota:

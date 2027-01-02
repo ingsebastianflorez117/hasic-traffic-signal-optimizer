@@ -124,6 +124,14 @@
       "ahead_m": 0,
       "lateral_m": []
      },
+     "operation": {
+      "parking": false,
+      "parking_maneuvers_per_hour": 0,
+      "stopping_buses_per_hour": 0,
+      "arrival_type": 3,
+      "initial_queue_per_lane": 0,
+      "upstream_vc": 0
+     },
      "volumes": {
       "vehicle": {
        "1": {
@@ -253,6 +261,14 @@
       "ahead_m": 0,
       "lateral_m": []
      },
+     "operation": {
+      "parking": false,
+      "parking_maneuvers_per_hour": 0,
+      "stopping_buses_per_hour": 0,
+      "arrival_type": 3,
+      "initial_queue_per_lane": 0,
+      "upstream_vc": 0
+     },
      "volumes": {
       "vehicle": {
        "2": {
@@ -342,6 +358,14 @@
       "ahead_m": 0,
       "lateral_m": []
      },
+     "operation": {
+      "parking": false,
+      "parking_maneuvers_per_hour": 0,
+      "stopping_buses_per_hour": 0,
+      "arrival_type": 3,
+      "initial_queue_per_lane": 0,
+      "upstream_vc": 0
+     },
      "volumes": {
       "vehicle": {
        "3": {
@@ -425,6 +449,14 @@
       "sp23_m": 80,
       "ahead_m": 0,
       "lateral_m": []
+     },
+     "operation": {
+      "parking": false,
+      "parking_maneuvers_per_hour": 0,
+      "stopping_buses_per_hour": 0,
+      "arrival_type": 3,
+      "initial_queue_per_lane": 0,
+      "upstream_vc": 0
      },
      "volumes": {
       "vehicle": {

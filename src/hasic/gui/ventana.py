@@ -65,7 +65,7 @@ class Ventana(QMainWindow):
         self.salida.addTab(self._pagina_dibujo(), "Dibujo")
         self.paginas = {}
         for nombre in ("Diagnóstico", "Conflictos", "Entretiempos", "Fases", "Planeamiento",
-                       "Desempeño", "Alternativas"):
+                       "Desempeño", "Contraste", "Alternativas"):
             zona = QScrollArea()
             zona.setWidgetResizable(True)
             self.paginas[nombre] = zona
@@ -243,6 +243,9 @@ class Ventana(QMainWindow):
             return [QLabel("No hay un plan para mostrar.")]
         if nombre == "Fases":
             return [_figura(graficos.figura_fases(res, ev)), _figura(graficos.figura_tiempos(res, ev))]
+        if nombre == "Contraste":
+            return [w for s in tablas.contraste(res, ev)
+                    for w in (_titulo(s.titulo), _nota(s.nota), _tabla(s.tabla, (1,)))]
         if nombre == "Planeamiento":
             return [
                 _titulo(f"Ciclo total: {ev.plan.ciclo:.0f} s"),
@@ -342,6 +345,12 @@ class Ventana(QMainWindow):
 def _titulo(texto: str) -> QLabel:
     w = QLabel(texto)
     w.setStyleSheet("font-weight: bold; padding-top: 6px")
+    return w
+
+
+def _nota(texto: str) -> QLabel:
+    w = QLabel(texto)
+    w.setWordWrap(True)
     return w
 
 

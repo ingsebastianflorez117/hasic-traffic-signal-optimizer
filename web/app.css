@@ -207,3 +207,4 @@ body.con-guia main{grid-template-columns:minmax(0,500px) minmax(0,1fr) 460px}
 @media(max-width:1000px){#guia{position:fixed;inset:0;z-index:30}}
 @media (max-width:1480px){#modos .detalle{display:none}}
 @media(max-width:1340px) and (min-width:1001px){header{gap:3px;padding-inline:12px}header button{padding-inline:8px}header h1{margin-right:6px}}
+.operacion summary{padding:10px 0 4px;font-weight:600;cursor:pointer}

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from . import ingenieria as it
 from .demanda import CarrilCargado
 from .fases import Plan
 from .modelo import Parametros
@@ -25,6 +26,8 @@ class DesempenoCarril:
     cola: float  # m al terminar el rojo; si cede el paso, la del percentil 95
     d1: float = 0.0  # demora uniforme: la espera por el rojo
     d2: float = 0.0  # demora incremental: llegadas al azar y sobresaturación
+    d3: float = 0.0  # demora por la cola que ya había al empezar el periodo
+    pf: float = 1.0  # factor de coordinación, ya incluido en d1
 
     @property
     def nivel(self) -> str:
@@ -43,11 +46,12 @@ def demora_hcm(ciclo: float, verde: float, capacidad: float, x: float) -> float:
     return sum(partes_demora(ciclo, verde, capacidad, x))
 
 
-def partes_demora(ciclo: float, verde: float, capacidad: float, x: float) -> tuple[float, float]:
+def partes_demora(ciclo: float, verde: float, capacidad: float, x: float, filtro: float = 1.0) -> tuple[float, float]:
+    """`filtro` es I, el efecto de la intersección anterior sobre las llegadas (1: aislada)."""
     lam = verde / ciclo
     d1 = 0.5 * ciclo * (1 - lam) ** 2 / (1 - min(1.0, x) * lam) if lam < 1 else 0.0
     a = x - 1
-    d2 = 900 * PERIODO * (a + math.sqrt(a * a + 4 * x / (capacidad * PERIODO)))
+    d2 = 900 * PERIODO * (a + math.sqrt(a * a + 4 * filtro * x / (capacidad * PERIODO)))
     return d1, d2
 
 
@@ -90,9 +94,15 @@ def evaluar(plan: Plan, carriles: list[CarrilCargado], par: Parametros) -> list[
         x = c.flujo / cap
         rojo = plan.ciclo - efectivo
         # Cola que se forma en rojo más el excedente si la demanda supera la capacidad
-        cola = c.flujo * rojo / 3600 + max(0.0, c.flujo - cap) * PERIODO
-        d1, d2 = partes_demora(plan.ciclo, efectivo, cap, x) if c.flujo else (0.0, 0.0)
-        salida.append(DesempenoCarril(c, efectivo, cap, x, d1 + d2, cola * ESPACIO_VEHICULO, d1, d2))
+        cola = c.cola_inicial + c.flujo * rojo / 3600 + max(0.0, c.flujo - cap) * PERIODO
+        d1 = d2 = d3 = 0.0
+        pf = it.factor_coordinacion(c.llegada, efectivo / plan.ciclo)
+        if c.flujo:
+            d1, d2 = partes_demora(plan.ciclo, efectivo, cap, x, it.factor_aguas_arriba(c.aguas_arriba))
+            d1 *= pf
+            d3 = it.demora_por_cola_inicial(c.cola_inicial, cap, x, PERIODO)
+        salida.append(DesempenoCarril(
+            c, efectivo, cap, x, d1 + d2 + d3, cola * ESPACIO_VEHICULO, d1, d2, d3, pf))
     return salida
 
 

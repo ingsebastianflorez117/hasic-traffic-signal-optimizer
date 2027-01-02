@@ -79,6 +79,7 @@ abre, pero necesita más accesos para calcular.
 | `right_turn_channel` | `null` | Canal de la derecha, también en glorietas: `radius_m` (20, de 5 a 150) del bordillo; `yield` (false), si cede el paso en vez de tener semáforo; `crosswalk` (true), si tiene cruce peatonal, y `crossing` (0,5), su lugar en la curva: 0 al empezar y 1 al final. Por él van todos los últimos carriles que sean solo de derecha. La isla se dibuja sola |
 | `lateral_shift_m` | 0 | Corre todo el acceso, de −30 a 30. Positivo hacia el lado de la entrada |
 | `side_paths` | `[]` | Ciclorutas de doble sentido junto al andén, una por lado como máximo: `side` (`in`, la entrada, u `out`, la salida), `width_m` (2,4) y `gap_m` (1,5) hasta la calzada. Se unen con los cruces de bicicletas de las esquinas. Solo se dibujan: no cambian el cálculo |
+| `operation` | | `arrival_type` (3, de 1 a 6), `initial_queue_per_lane` (0), `upstream_vc` (0), `parking` (false), `parking_maneuvers_per_hour` (0) y `stopping_buses_per_hour` (0). Ver [documentación técnica](documentacion_tecnica.md#15-complementos-de-ingeniería-de-tránsito) |
 | `stop_line` | | `offset_m` (1,2) hasta la cebra y `width_m` (0,5) |
 | `signals` | | `faces` (2), cabezas para los carriles mixtos; `sp23_m` (80; `null` si no hay señal SP-23); `ahead_m` (0, de 0 a 30), de la línea de parada al semáforo hacia el cruce; `lateral_m` (`[]`), distancia de cada cabeza al eje del acceso, con `null` en las que van en su lugar usual. Los dos últimos solo cambian la ubicación |
 | `volumes` | | Volúmenes por hora, ver abajo |

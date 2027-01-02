@@ -14,7 +14,7 @@ from .conflictos import (
     matriz_de_conflictos,
     puntos_de_conflicto,
 )
-from .demanda import CarrilCargado, carga_de_salida, cargar_carriles
+from .demanda import CarrilCargado, cargar_carriles, cargas_de_grupos
 from .desempeno import (
     DesempenoCarril,
     demora_media,
@@ -100,14 +100,7 @@ def calcular(inter: Interseccion, normativa: Normativa | None = None) -> Resulta
     tz = matriz_de_entretiempos(grupos, lista)
     carriles = cargar_carriles(geo, grupos, puntos)
 
-    carga = np.zeros(len(grupos))
-    for c in carriles:
-        if not grupos[c.grupo].semaforo:
-            continue  # no necesita verde
-        carga[c.grupo] = max(carga[c.grupo], c.carga)
-    for i, g in enumerate(grupos):
-        if g.salida:
-            carga[i] = carga_de_salida(geo, g.acceso)
+    carga = cargas_de_grupos(geo, grupos, carriles)
     verde_min = np.array([
         0 if not g.semaforo else verde_minimo_peatonal(geo, g.acceso, g.codigos[0]) if g.peatonal else par.verde_minimo_vehicular
         for g in grupos

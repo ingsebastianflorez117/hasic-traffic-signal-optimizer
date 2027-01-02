@@ -131,6 +131,8 @@ const FICHAS = {
         : num('Radio de esquina', r('corner_radius_m'), 0, 40, 1, 'm', 'Esquina a la derecha de quien entra')) +
       (hay('in') ? listaOp('Izquierda', 'izquierda', ['izquierda', a], IZQUIERDA, x.left_turn) : '') +
       (hay('in') ? camposDeCanal(a, x) : '') + camposDeCiclorutas(a, x) +
+      (hay('in') ? `<details class="operacion"><summary>Operación: llegadas, colas y paraderos</summary>${camposOperacion({llegadas: r('operation', 'arrival_type'), cola: r('operation', 'initial_queue_per_lane'),
+        anterior: r('operation', 'upstream_vc'), estacionamiento: r('operation', 'parking'), maniobras: r('operation', 'parking_maneuvers_per_hour'), buses: r('operation', 'stopping_buses_per_hour')})}</details>` : '') +
       (hay('in') ? `<div class="fila chica">${irA('Ver línea de parada', 'linea', a)}${est.cabezas[a].length ? irA('Ver semáforos', 'semaforos', a)
         : ['partial', 'yield'].includes(cruce().roundabout?.signal_mode) && !cruce().roundabout.signalized_accesses.includes(a) ? accion('+ Semáforo', 'poner_semaforo', a) : ''}</div>` : '');
   },

@@ -191,6 +191,15 @@ class PanelAcceso(Panel):
         self.numero(f, "Pendiente", acc, "pendiente", -15, 15, 1, "%", 0.5,
                     "Positiva si el vehículo sube al llegar a la intersección")
 
+        f = self.grupo("Operación")
+        self.numero(f, "Tipo de llegada", acc, "tipo_llegada", 1, 6, 0,
+                    ayuda="1: grupos densos en rojo; 3: al azar; 5: grupos densos en verde")
+        self.numero(f, "Cola inicial por carril", acc, "cola_inicial", 0, 500, 0, "veh")
+        self.numero(f, "Saturación de la intersección anterior", acc, "saturacion_aguas_arriba", 0, 1, 2, "", 0.05)
+        self.casilla(f, "Estacionamiento junto al carril derecho", acc, "estacionamiento")
+        self.numero(f, "Maniobras de estacionamiento", acc, "maniobras", 0, 180, 0, "por hora")
+        self.numero(f, "Buses que paran en la esquina", acc, "buses_paradero", 0, 250, 0, "por hora")
+
         f = self.grupo("Cruce peatonal")
         self.casilla(f, "Tiene cebra", cebra, "existe")
         self.numero(f, "Ancho de la cebra", cebra, "ancho", 1, 12, unidad="m")
@@ -385,6 +394,8 @@ class PanelParametros(Panel):
         self.numero(f, "Despeje, bicicletas", par, "v_despeje_bicicleta", 1, 10, 1, "m/s")
 
         f = self.grupo("Demanda y capacidad")
+        self.lista(f, "Capacidad", par, "metodo_capacidad", {
+            "webster": "Radios de giro (Webster)", "ajustada": "Saturación ajustada (Ingeniería de Tránsito)"})
         for t in TIPOS_VEHICULO:
             self.numero(f, f"Equivalencia, {t}", par, f"eq_{t}", 0, 6, 2)
         self.numero(f, "Equivalencia, izquierda opuesta", par, "eq_izquierda_opuesta", 1, 5, 2)
