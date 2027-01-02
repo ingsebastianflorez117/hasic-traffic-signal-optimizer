@@ -193,6 +193,9 @@ Solo en la versión web. Se abre con el botón **Intersección compleja** de la 
 guarda su propio proyecto, así que puede pasar de uno a otro sin perder nada. Al abrir un archivo, HASIC
 elige el modo que le corresponde.
 
+El botón **Guía** abre la [guía de uso](guia_de_uso.md), con procedimientos paso a paso, ejemplos que se abren y la lista
+de lo que se ingresa y lo que se calcula. Este capítulo es el resumen de los controles.
+
 Lo que dibuja cambia el proyecto, y el proyecto cambia los conflictos, las fases y el ciclo.
 
 Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Elemento** o en la lista de la pestaña
@@ -202,6 +205,7 @@ Haga clic en un acceso, carril, cebra, separador o isla, o elíjalo en **Element
 |---|---|
 | Cambiar el ángulo de un acceso | Arrastre el círculo azul de la vía, o escríbalo. El ajuste al arrastrar es de 1, 5 o 15° |
 | Agregar un acceso | Clic derecho en el terreno, o **+ Acceso** en Elementos. Máximo seis; se cambia en Parámetros, hasta ocho |
+| Girar toda la intersección | Escriba los grados en **Girar toda la intersección**, en Elementos, y pulse **Girar** |
 | Quitar un acceso | Clic derecho en la vía, o **Eliminar acceso** |
 | Agregar un carril mixto, BRT o bici | Clic derecho en la vía, o los botones **+** del acceso |
 | Cambiar tipo, sentido o movimientos de un carril | Clic derecho en el carril, o elíjalo y use el panel |

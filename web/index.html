@@ -30,6 +30,7 @@
   <div id="modos" role="group" aria-label="Modo"><button data-ir="simple">Intersección sencilla</button><button data-ir="complejo">Intersección compleja<span class="detalle"> (editor geométrico)</span></button></div>
   <button id="b-deshacer" disabled>Deshacer</button>
   <button id="b-rehacer" disabled>Rehacer</button>
+  <button id="b-guia" aria-pressed="false">Guía</button>
   <span class="aire"></span>
   <button id="b-pdf" class="descarga fuerte" disabled>Informe PDF</button>
   <button id="b-plan" class="descarga fuerte" title="Planeamiento con las hojas que usa Bogotá: mapa, matrices y programa" disabled>Planeamiento PDF</button>
@@ -73,6 +74,10 @@
     </div>
     <div id="pagina" hidden></div>
   </section>
+  <aside id="guia" aria-label="Guía de uso" hidden>
+    <div class="guia-cabeza"><h2>Guía de uso</h2><button id="guia-cerrar">Cerrar</button><input id="guia-buscar" type="search" placeholder="Buscar en la guía" aria-label="Buscar en la guía"></div>
+    <div class="guia-cuerpo"><p id="guia-nada" role="status" hidden>Ninguna sección tiene todas esas palabras.</p><div id="guia-texto"></div></div>
+  </aside>
 </main>
 <div id="carga"><div>
   <h2>Abriendo HASIC</h2>
@@ -89,6 +94,8 @@
 <script src="editor/impacto.js"></script>
 <script src="editor/medir.js"></script>
 <script src="editor/modo.js"></script>
+<script src="guia_texto.js"></script>
+<script src="guia.js"></script>
 <script src="inicio.js"></script>
 </body>
 </html>

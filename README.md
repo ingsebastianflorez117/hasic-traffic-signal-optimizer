@@ -29,6 +29,8 @@ sigue igual en **Intersección sencilla**.
 
 ![Editor geométrico](docs/img/aceptacion_1b1/01_antes.png)
 
+El botón **Guía** abre la [guía de uso](docs/guia_de_uso.md) al lado del dibujo, también sin conexión.
+
 - De 2 a 8 accesos (6 por omisión) en cualquier ángulo, carriles mixtos, BRT (rojo) y bici (azul), cebras, islas, separadores y
   refugios, que se editan sobre el dibujo o con números.
 - El proyecto es un JSON y es la única fuente de verdad. El SVG, los conflictos X y M, el diagnóstico,

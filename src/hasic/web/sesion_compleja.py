@@ -323,6 +323,23 @@ class SesionCompleja(Sesion):
         self._validar_angulo(a, angulo)
         self._datos(a)["angle_deg"] = angulo % 360
 
+    def _op_girar_todo(self, grados):
+        """Gira el cruce completo en sentido antihorario: no cambian los ángulos entre accesos ni los códigos."""
+        for x in self._cruce["accesses"]:
+            x["angle_deg"] = round((x["angle_deg"] + grados) % 360, 2)
+        giro = math.radians(grados)
+        cos, sen = math.cos(giro), math.sin(giro)
+
+        def girado(x, y):
+            return [round(x * cos - y * sen, 2), round(x * sen + y * cos, 2)]
+
+        for i in self._cruce["islands"]:
+            if i["shape"] == "polygon":
+                i["vertices"] = [girado(*v) for v in i["vertices"]]
+            elif not i.get("access"):  # las de un acceso giran con él
+                i["x_m"], i["y_m"] = girado(i["x_m"], i["y_m"])
+                i["angle_deg"] = round((i["angle_deg"] + grados + 180) % 360 - 180, 2)
+
     def _validar_angulo(self, a: str, angulo: float) -> None:
         otros = {x["id"]: x["angle_deg"] for x in self._cruce["accesses"] if x["id"] != a}
         for b, ang in otros.items():
@@ -474,7 +491,10 @@ class SesionCompleja(Sesion):
                 filas.append(fila | {"efecto": "Se elimina con el acceso"})
                 continue
             entra, sale = (y["entra"], y["sale"]) if y else (None, None)
-            if (entra, sale) == (x["entra"], x["sale"]) and not (revision and x["volumen"] and not (entra and sale)):
+            # De carril mixto a carril propio gana, no pierde: el directo de bicicletas cuando su salida pasa a ser de bici.
+            valor = {None: 0, MIXTO: 1}
+            pierde = any(valor.get(n, 2) < valor.get(v, 2) for n, v in ((entra, x["entra"]), (sale, x["sale"])))
+            if not pierde and not (revision and x["volumen"] and not (entra and sale)):
                 if y["carriles"] != x["carriles"] and len(y["carriles"]) < len(x["carriles"]):
                     cuales = ", ".join(f"{a}{i + 1}" for i in y["carriles"])
                     filas.append(fila | {"efecto": f"Sigue por el carril {cuales}"})

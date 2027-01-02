@@ -208,9 +208,9 @@ const FICHAS = {
 
 function inspector() {
   const [que, ...datos] = est.sel;
-  return `<section id="inspector" aria-label="Inspector del elemento elegido"><div class="campo ancho"><label for="elemento"><b>Elemento</b></label><select id="elemento">${
+  return `<section id="inspector" aria-label="Inspector del elemento elegido"><div class="campo ancho con-ayuda"><label for="elemento"><b>Elemento</b></label><select id="elemento">${
     elementos().map(([g, lista]) => `<optgroup label="${esc(g)}">${lista.map(([sel, t]) =>
-      `<option value='${JSON.stringify(sel)}'${mismaSel(sel) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+      `<option value='${JSON.stringify(sel)}'${mismaSel(sel) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select><button id="b-guia-elemento" title="Ver este elemento en la guía" aria-label="Ver este elemento en la guía">?</button></div>
     ${FICHAS[que](...datos)}</section>`;
 }
 
@@ -268,6 +268,6 @@ function cambioEditor(c) {
   } else if (d.vertice) {
     const n = aNumero(c.value);
     if (n === null) { c.value = d.previo; nota('Escriba un número.'); } else fijar([JSON.parse(d.vertice), +n.toFixed(2)]);
-  } else return c.id === 'json' || c.id === 'angulo-nuevo';
+  } else return c.id === 'json' || c.id === 'angulo-nuevo' || c.id === 'giro-todo';
   return true;
 }

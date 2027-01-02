@@ -272,6 +272,7 @@ no salen del navegador. Después de cargar, la página no pide nada a otros siti
 | `web/trabajador.js` | Carga Python en un hilo aparte y atiende los pedidos de la página |
 | `web/app.js`, `app.css`, `index.html` | Interfaz |
 | `web/editor/` | Paneles, dibujo y menús del editor geométrico |
+| `web/guia.js`, `web/guia.py` | Panel de la guía. Su texto es `docs/guia_de_uso.md`, que `construir.py` convierte a HTML |
 | `web/v1/` | Respaldo de la versión 0.3.0 |
 | `web/construir.py` | Arma `web/dist`, para cualquier sitio estático, y `web/hasic.html` |
 | `web/arranque.js`, `web/local.js` | Solo en `hasic.html`: leen lo que en `web/dist` son archivos |

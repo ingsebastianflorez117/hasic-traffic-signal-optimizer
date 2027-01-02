@@ -23,6 +23,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from guia import guia
+
 WEB = Path(__file__).resolve().parent
 RAIZ = WEB.parent
 CACHE, DIST = WEB / ".cache", WEB / "dist"
@@ -33,7 +35,8 @@ NUCLEO = ["pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "pyodide-lock.json
 # Paquetes de Pyodide y de PyPI que lleva cada grupo. La página carga los grupos en este orden.
 GUIONES = ("app.js", "editor/inspector.js", "editor/paneles.js", "editor/plano.js", "editor/impacto.js",
            "editor/medir.js", "editor/modo.js",
-           "inicio.js")
+           "guia_texto.js", "guia.js", "inicio.js")
+TEXTO_GUIA = "guia_texto.js"  # se genera de docs/guia_de_uso.md
 GRUPOS = {
     "calculo": (["numpy"], []),
     "figuras": (["matplotlib", "contourpy", "cycler", "kiwisolver", "packaging", "pillow",
@@ -125,7 +128,7 @@ def archivo_unico() -> None:
     paquete = gzip.compress(len(cabeza).to_bytes(4, "little") + cabeza + cuerpo, 9, mtime=0)
 
     def leer(nombre):
-        texto = (WEB / nombre).read_text(encoding="utf-8")
+        texto = (DIST / nombre if nombre == TEXTO_GUIA else WEB / nombre).read_text(encoding="utf-8")
         if "</script" in texto:
             raise SystemExit(f"{nombre}: no puede contener el cierre de una etiqueta script.")
         return texto
@@ -153,7 +156,8 @@ def main() -> None:
     shutil.rmtree(DIST, ignore_errors=True)
     python = DIST / "python"
     letras = [f"fuentes/{p.name}" for p in sorted((WEB / "fuentes").iterdir())]
-    for n in ("index.html", "app.css", *GUIONES, "trabajador.js", *letras):
+    escribir(DIST / TEXTO_GUIA, f"const GUIA = {json.dumps(guia(), ensure_ascii=False)};\n".encode())
+    for n in ("index.html", "app.css", *(g for g in GUIONES if g != TEXTO_GUIA), "trabajador.js", *letras):
         escribir(DIST / n, (WEB / n).read_bytes())
     for n in NUCLEO[:4]:
         escribir(python / n, (pyodide / n).read_bytes())
