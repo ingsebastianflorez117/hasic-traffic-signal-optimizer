@@ -20,6 +20,7 @@ ENFASIS = {"desde donde llegan", "entrada", "salida", "Clic derecho", "Por el se
 def test_los_nombres_en_negrita_estan_en_la_pantalla():
     fuentes = [RAIZ / "web/index.html", *(p for p in (RAIZ / "web").glob("*.js")), *(RAIZ / "web/editor").glob("*.js")]
     pantalla = " ".join(p.read_text(encoding="utf-8") for p in fuentes)
+    pantalla = re.sub(r"</?span[^>]*>", "", pantalla)
     pantalla = re.sub(r"\$\{LADO_SENDA[^}]*\}|\$\{n\}", "la entrada", pantalla)
     plano = re.sub(r"\s+", " ", TEXTO)
     armados = {"+ Mixto", "+ BRT", "+ Bici", "+ Isla", "+ Separador", "+ Refugio", "Agregar acceso a 60°"}  # `+ ${n}`

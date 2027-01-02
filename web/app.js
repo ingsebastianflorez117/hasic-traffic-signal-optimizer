@@ -123,7 +123,7 @@ async function calcular() {
   else if (antes?.firma !== res.firma) cambio = MODOS[modo].comparar?.(antes, res) ?? '';
   otroDocumento = false;
   $('b-pdf').disabled = $('b-xlsx').disabled = !!res.error;
-  $('b-sig').disabled = !res.planes.some(p => p.fases);
+  $('b-sig').disabled = $('b-plan').disabled = !res.planes.some(p => p.fases);
   $('resumen').classList.remove('viejo');
   $('pagina').classList.remove('viejo');
   olvidarFiguras();
@@ -770,7 +770,7 @@ async function guardar(filename, data) {
 }
 $('b-guardar').onclick = async () => { cerrarMenus(); guardar(`${nombreArchivo()}.json`, await pedir('documento')); };
 async function exportar(tipo) {
-  const botones = [$('b-pdf'), $('b-xlsx')];
+  const botones = [$('b-pdf'), $('b-xlsx'), $('b-plan')];
   botones.forEach(b => { b.disabled = true; });
   nota('Preparando el archivo…', 60000);
   try {
@@ -779,10 +779,11 @@ async function exportar(tipo) {
     else {
       const datos = await pedir('exportar', tipo, plan);
       nota('Archivo listo. Confirme para guardarlo.');
-      await guardar(`${nombreArchivo()}_informe.${tipo}`, datos);
+      await guardar(tipo === 'planeamiento' ? `${nombreArchivo()}_planeamiento.pdf` : `${nombreArchivo()}_informe.${tipo}`, datos);
     }
   } catch (e) { nota(e.message); }
   botones.forEach(b => { b.disabled = !!res.error; });
+  $('b-plan').disabled = !res.planes.some(p => p.fases);
 }
 async function exportarSig(completar) {
   try {
@@ -794,6 +795,7 @@ async function exportarSig(completar) {
 }
 $('b-sig').onclick = () => exportarSig(false);
 $('b-pdf').onclick = () => exportar('pdf');
+$('b-plan').onclick = () => exportar('planeamiento');
 $('b-xlsx').onclick = () => exportar('xlsx');
 
 // --- teclado y arranque ------------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 'use strict';
-// Prueba de aceptación de la versión 0.9.0 (programa de señales .sig para PTV Vissim), sin red.
+// Prueba de aceptación de las versiones 0.9.0 y 0.10.0 (.sig para PTV Vissim y planeamiento en PDF), sin red.
 // Uso: node tests/aceptacion_1f.js <carpeta de salida>      (requiere Playwright)
 const assert = require('assert');
 const fs = require('fs');
@@ -56,6 +56,10 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
   await calculado();
   assert.strictEqual(await p.evaluate(() => res.sig), null);
 
+  // Planeamiento en PDF.
+  const [plan, pdf] = await bajar('#b-plan');
+  assert(plan.endsWith('_planeamiento.pdf') && pdf.startsWith('%PDF'));
+
   // También en la intersección sencilla.
   await p.click('[data-ir=simple]');
   await calculado();
@@ -66,5 +70,5 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
   assert.deepStrictEqual(red, []);
   fs.writeFileSync(path.join(SALIDA, 'resultados.json'), JSON.stringify({navegador: await p.evaluate(() => navigator.userAgent), correcto: true}, null, 2));
   await navegador.close();
-  console.log('Aceptación 0.9.0: correcta');
+  console.log('Aceptación 0.9.0 y 0.10.0: correcta');
 })().catch(e => { console.error(e); process.exit(1); });

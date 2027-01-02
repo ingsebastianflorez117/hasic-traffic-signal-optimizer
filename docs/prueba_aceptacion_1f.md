@@ -1,4 +1,4 @@
-# Prueba de aceptación de la versión 0.9.0
+# Prueba de aceptación de las versiones 0.9.0 y 0.10.0
 
 Hecha el 2027-01-02 sobre `web/hasic.html`, abierta como archivo local y sin red. Se repite con
 `node tests/aceptacion_1f.js <carpeta>`. Parte del ejemplo de cebras por mitades.
@@ -10,7 +10,8 @@ Hecha el 2027-01-02 sobre `web/hasic.html`, abierta como archivo local y sin red
 | **Guardar .sig completado** | Conserva los programas, agrega la matriz y el plan elegido |
 | Abrir un archivo que no es `.sig` | Se rechaza y sigue abierto el anterior |
 | **Quitar** | Desaparece la revisión |
+| Pulsar **Planeamiento PDF** | Baja un PDF de seis hojas |
 | Pasar a la intersección sencilla y exportar | Baja su `.sig` |
 
-Sin errores de la página ni solicitudes de red. **Falta abrir los archivos en Vissim**: aquí solo se comprobó que
-su estructura es la de archivos reales de Vissim 2020 y que los verdes y entretiempos leídos de vuelta son los calculados.
+Sin errores de la página ni solicitudes de red. Un `.sig` completado se abrió y guardó en Vissim
+sin errores el 2027-01-02. De los demás se comprobó que los verdes y entretiempos leídos de vuelta son los calculados.

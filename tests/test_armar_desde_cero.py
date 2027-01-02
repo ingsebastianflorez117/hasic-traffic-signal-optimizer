@@ -1,4 +1,4 @@
-"""Lo que hizo falta para armar con el editor, desde cero, los cruces de los planeamientos (0.9.1)."""
+"""Lo que hizo falta para armar con el editor, desde cero, los cruces de los planeamientos (0.10.1)."""
 
 import json
 

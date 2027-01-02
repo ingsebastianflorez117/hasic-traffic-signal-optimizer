@@ -134,6 +134,7 @@ class Ventana(QMainWindow):
         accion(m, "Guardar como…", self.guardar_como, "Ctrl+Shift+S")
         m.addSeparator()
         accion(m, "Exportar informe PDF…", lambda: self.exportar("pdf"), "Ctrl+P")
+        accion(m, "Exportar planeamiento PDF…", lambda: self.exportar("planeamiento"))
         accion(m, "Exportar a Excel…", lambda: self.exportar("xlsx"), "Ctrl+E")
         accion(m, "Exportar .sig de Vissim…", lambda: self.exportar("sig"))
         m.addSeparator()
@@ -300,18 +301,21 @@ class Ventana(QMainWindow):
         if not self.resultado:
             QMessageBox.warning(self, "Exportar", "Corrija los datos antes de exportar.")
             return
-        nombre = {"pdf": "Informe PDF (*.pdf)", "xlsx": "Libro de Excel (*.xlsx)", "sig": "Programa de señales de Vissim (*.sig)"}[tipo]
-        ruta, _ = QFileDialog.getSaveFileName(self, "Exportar", f"{'programa' if tipo == 'sig' else 'informe'}.{tipo}", nombre)
+        nombre = {"pdf": "Informe PDF (*.pdf)", "planeamiento": "Planeamiento PDF (*.pdf)", "xlsx": "Libro de Excel (*.xlsx)", "sig": "Programa de señales de Vissim (*.sig)"}[tipo]
+        ext = "pdf" if tipo == "planeamiento" else tipo
+        archivo = {"sig": "programa", "planeamiento": "planeamiento"}.get(tipo, "informe")
+        ruta, _ = QFileDialog.getSaveFileName(self, "Exportar", f"{archivo}.{ext}", nombre)
         if not ruta:
             return
-        ruta = ruta if ruta.lower().endswith(f".{tipo}") else f"{ruta}.{tipo}"
+        ruta = ruta if ruta.lower().endswith(f".{ext}") else f"{ruta}.{ext}"
         from ..utils.excel import exportar_excel
         from ..utils.pdf import exportar_pdf
+        from ..utils.planeamiento import exportar_planeamiento
         from ..utils.vissim import exportar_sig
 
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            {"pdf": exportar_pdf, "xlsx": exportar_excel, "sig": exportar_sig}[tipo](self.resultado, ruta, self.plan)
+            {"pdf": exportar_pdf, "xlsx": exportar_excel, "sig": exportar_sig, "planeamiento": exportar_planeamiento}[tipo](self.resultado, ruta, self.plan)
         except (OSError, ErrorDeDatos) as e:
             QMessageBox.critical(self, "No se pudo exportar", str(e))
             return

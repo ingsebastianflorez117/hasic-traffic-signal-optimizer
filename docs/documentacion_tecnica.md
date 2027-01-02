@@ -16,7 +16,7 @@
 | `core/desempeno.py` | Capacidad, demora, nivel de servicio y cola |
 | `core/normativa.py` | Diagnóstico, con umbrales en `core/normativa.json` |
 | `core/motor.py` | `calcular(interseccion)` une todo lo anterior |
-| `utils/`, `gui/` | Figuras, Excel, PDF, `.sig` de Vissim y ventana |
+| `utils/`, `gui/` | Figuras, Excel, informe y planeamiento en PDF, `.sig` de Vissim y ventana |
 | `web/` | Sesión, dibujo y tablas para la versión del navegador (sección 14) |
 
 El núcleo no depende de la interfaz:
@@ -232,8 +232,8 @@ Notas de interpretación:
 
 ## 12. Límites
 
-- El `.sig` sigue la estructura que escribe Vissim 2020 (`version="202001"`), deducida de archivos reales y
-  sin probar dentro de Vissim. No lleva etapas, interetapas ni listas de programas diarios. Un grupo con verde
+- El `.sig` sigue la estructura que escribe Vissim 2020 (`version="202001"`), deducida de archivos reales. Un
+  archivo completado se abrió en Vissim sin errores. No lleva etapas, interetapas ni listas de programas diarios. Un grupo con verde
   continuo queda con 1 s de rojo por ciclo, porque la secuencia necesita pasar por el rojo.
 - Las glorietas tienen sus propias reglas, fuentes y límites en [Reglas de los conflictos](reglas_conflictos_v2.md#10-glorieta).
 - Hasta cuatro accesos en la intersección sencilla y 8 en la compleja (6 si no se cambia el máximo), con
