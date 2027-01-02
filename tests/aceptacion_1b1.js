@@ -167,9 +167,10 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
   for (const t of ['Semáforo', 'Cebra', 'Línea de parada', 'Cruce', 'Convergencia', 'Divergencia']) assert(informe.leyenda.includes(t), t);
   await foto('08_leyenda_y_puntos');
   await p.uncheck('#ver-conflictos');
-  const choques = await p.$$eval('#plano .rotulo', l => { const c = l.map(e => e.getBoundingClientRect()); return c.flatMap((a, i) => c.slice(i + 1).filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length; });
+  // En un solo paso: con $$eval el dibujo puede rehacerse entre buscar los rótulos y medirlos.
+  const choques = await p.evaluate(() => { const c = [...document.querySelectorAll('#plano .rotulo')].map(e => e.getBoundingClientRect()); return c.flatMap((a, i) => c.slice(i + 1).filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length; });
   assert.strictEqual(choques, 0);
-  const altos = await p.$$eval('#plano .rotulo', l => l.map(e => e.getBoundingClientRect().height));
+  const altos = await p.evaluate(() => [...document.querySelectorAll('#plano .rotulo')].map(e => e.getBoundingClientRect().height));
   assert(altos.every(h => h >= 11), String(altos));
 
   // 8. Incumplimientos: lleva al detalle. Desempeño explica el nivel.
