@@ -15,6 +15,8 @@ const PANELES_EDITOR = {
       h2('Agregar') +
       `<div class="fila"><label for="angulo-nuevo">Acceso a</label><input id="angulo-nuevo" class="corto" inputmode="decimal" value="45"><span>grados</span><button data-nuevo-acceso${lleno ? ' disabled' : ''}>+ Acceso</button></div>` +
       parrafo(`Tiene ${est.accesos.length} de ${cruce().max_accesses} accesos. El máximo se cambia en Parámetros.`) +
+      `<div class="fila"><label for="giro-todo">Girar toda la intersección</label><input id="giro-todo" class="corto" inputmode="decimal" value="15"><span>grados</span><button data-girar-todo>Girar</button></div>` +
+      parrafo('Positivo en sentido antihorario. Conserva los ángulos entre accesos y los códigos.') +
       `<div class="fila">${Object.entries({island: 'Isla', separator: 'Separador', refuge: 'Refugio'}).map(([k, n]) => accion(`+ ${n}`, 'agregar_isla', null, null, k)).join('')}</div>` +
       parrafo('Aparecen en la esquina del acceso elegido; arrástrelos a su sitio. Con clic derecho en el dibujo se agregan donde haga clic. Una isla no puede quedar fuera de la intersección.');
   },
@@ -101,6 +103,9 @@ $('panel').addEventListener('click', e => {
   if (b.dataset.nuevoAcceso !== undefined) {
     const n = aNumero($('angulo-nuevo').value);
     if (n === null) nota('Escriba el ángulo en grados.'); else cambiar('operar', 'agregar_acceso', n);
+  } else if (b.dataset.girarTodo !== undefined) {
+    const n = aNumero($('giro-todo').value);
+    if (n === null) nota('Escriba el giro en grados.'); else cambiar('operar', 'girar_todo', n);
   } else if (b.dataset.sel) cambiar('seleccionar', ...JSON.parse(b.dataset.sel));
   else if (b.dataset.json) ACCION_JSON[b.dataset.json]();
 });

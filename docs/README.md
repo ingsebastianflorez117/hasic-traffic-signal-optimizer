@@ -1,6 +1,7 @@
 # Documentación de HASIC
 
 - [Manual de usuario](manual_usuario.md)
+- [Guía de uso del editor](guia_de_uso.md): qué se mueve, qué se ingresa y qué se calcula. Es la del botón **Guía**
 - [Documentación técnica](documentacion_tecnica.md): fórmulas, fuentes y límites
 - [Esquema JSON 2.0](esquema_json_v2.md) del editor geométrico
 - [Reglas de los conflictos X y M](reglas_conflictos_v2.md)
