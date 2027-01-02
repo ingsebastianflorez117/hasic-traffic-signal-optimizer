@@ -468,6 +468,7 @@ los dos métodos.
   «1234 KR 10 x CL 20»; el **Analista**, la **Fecha** y el **Periodo** se escriben en **Proyecto**. Es un borrador, sin escudos ni firmas.
 - **Vissim .sig** exporta el programa de señales para tiempo fijo, con la matriz de entretiempos. La pestaña **Vissim** muestra
   el número de cada grupo y permite completar un `.sig` que ya tenga. La red y las cabezas se dibujan en Vissim.
+  Si usa HASIC como página de claude.ai, el archivo baja como `.sig.txt`: quítele el `.txt` final al nombre antes de abrirlo en Vissim.
 
 Las fórmulas, sus fuentes y los límites están en la [documentación técnica](documentacion_tecnica.md) y en las
 [reglas de los conflictos](reglas_conflictos_v2.md).
