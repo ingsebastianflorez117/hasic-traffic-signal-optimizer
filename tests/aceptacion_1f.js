@@ -29,6 +29,21 @@ const SALIDA = path.resolve(process.argv[2] ?? 'aceptacion');
   assert.strictEqual(cuantos(texto, 'prog'), await p.evaluate(() => res.planes.length));
   assert.strictEqual(cuantos(texto, 'intergreenmatrix'), 1);
   assert(cuantos(texto, 'intergreen') > 0);
+
+  // claude.ai rechaza la extensión .sig: se entrega el mismo contenido como .sig.txt y se explica.
+  await p.evaluate(() => {
+    window.descargasReales = descargas;
+    window.entregados = [];
+    descargas = {async save(a) {
+      if (a.filename.endsWith('.sig')) throw Object.assign(new Error('extensión'), {code: 'rejected_extension'});
+      window.entregados.push([a.filename, a.data]);
+    }};
+  });
+  await p.click('#b-sig');
+  await p.waitForFunction(() => window.entregados.length && document.getElementById('nota').textContent.includes('.sig.txt'));
+  const entregados = await p.evaluate(() => { descargas = window.descargasReales; return window.entregados; });
+  assert.deepStrictEqual(entregados, [[`${path.basename(nuevo)}.txt`, texto]]);
+
   await ver('Vissim');
   await foto('vissim_nuevo');
 

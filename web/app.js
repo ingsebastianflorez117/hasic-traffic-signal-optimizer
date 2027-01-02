@@ -764,8 +764,16 @@ async function guardar(filename, data) {
   try {
     await descargas.save({filename, data});
     nota(`Se guardó ${filename}.`);
+    return true;
   } catch (e) {
-    if (e.code !== 'declined') nota(e.code === 'host_unavailable' ? 'Esta aplicación no permite guardar archivos. Abra el enlace en un navegador.' : 'No se pudo guardar el archivo. Intente de nuevo.');
+    if (e.code === 'rejected_extension' && filename.endsWith('.sig')) await guardarComoTexto(filename, data);
+    else if (e.code !== 'declined') nota(e.code === 'host_unavailable' ? 'Esta aplicación no permite guardar archivos. Abra el enlace en un navegador.' : 'No se pudo guardar el archivo. Intente de nuevo.');
+  }
+}
+// La página de claude.ai no deja guardar archivos .sig: se entrega el mismo contenido como texto.
+async function guardarComoTexto(filename, data) {
+  if (await guardar(`${filename}.txt`, data)) {
+    nota(`Se guardó como ${filename}.txt, porque esta página no permite archivos .sig. Quítele el .txt final al nombre para abrirlo en Vissim. El archivo hasic.html sí lo guarda como .sig.`, 20000);
   }
 }
 $('b-guardar').onclick = async () => { cerrarMenus(); guardar(`${nombreArchivo()}.json`, await pedir('documento')); };
