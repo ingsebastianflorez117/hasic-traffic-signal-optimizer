@@ -25,6 +25,8 @@ MAX_HISTORIA = 100
 
 
 class Sesion:
+    sig = ("", "")  # nombre y texto del .sig de Vissim que se revisa. No se guarda en el documento.
+
     def __init__(self, texto: str | None = None):
         self.inter = _leer(texto) if texto else interseccion_nueva()
         self.acceso = next(iter(self.inter.accesos), "")
@@ -77,11 +79,13 @@ class Sesion:
         """Reemplaza el documento. Deshacer recupera el anterior."""
         self.inter = _leer(texto)
         self.acceso = next(iter(self.inter.accesos))
+        self.sig = ("", "")
         return self._confirmar()
 
     def nueva(self) -> str:
         self.inter = interseccion_nueva()
         self.acceso = next(iter(self.inter.accesos))
+        self.sig = ("", "")
         return self._confirmar()
 
     def seleccionar(self, a: str) -> str:
@@ -207,6 +211,7 @@ class Sesion:
             "hallazgos": hallazgos(ev),
             "planeamiento": _tabla(t.planeamiento(res, ev)), "grupos": _tabla(t.grupos(res, ev)),
             "desempeno": _tabla(t.desempeno(res, ev)),
+            "vissim": _tabla(t.vissim_grupos(res, ev)) if ev.plan.fases else None,
         } for nombre, ev in self._planes()]
         return _json({
             "error": "", "aviso": res.error_existente, "planes": planes,
@@ -215,6 +220,7 @@ class Sesion:
             "entretiempos": _tabla(t.matriz_entretiempos(res), True),
             "detalle": _tabla(t.detalle_entretiempos(res)),
             "carriles": _tabla(t.carriles(res)), "alternativas": _tabla(t.alternativas(res)),
+            "sig": self._revision(),
         })
 
     def _planes(self):
@@ -243,6 +249,40 @@ class Sesion:
         memoria = io.BytesIO()
         fig.savefig(memoria, format="png", dpi=180)
         return memoria.getvalue()
+
+    def cargar_sig(self, nombre: str = "", texto: str = "") -> None:
+        """Recibe un .sig existente para revisarlo y completarlo. Sin argumentos, lo quita."""
+        from ..utils.vissim import leer_sig
+
+        if texto:
+            leer_sig(texto)
+        self.sig = (nombre, texto)
+
+    def _revision(self) -> dict | None:
+        from ..utils import tablas as t
+        from ..utils import vissim as v
+
+        nombre, texto = self.sig
+        if not texto:
+            return None
+        res = self.resultado
+        revision = v.revisar(res, v.leer_sig(texto))
+        parejas, filas = t.vissim_revision(res, revision)
+        return {
+            "nombre": nombre, "parejas": _tabla(parejas), "filas": _tabla(filas) if revision.filas else None,
+            "ajenos": revision.ajenos, "sueltos": [res.grupos[i].nombre for i in revision.sueltos],
+            "con_pareja": any(g.grupos for g in revision.grupos),
+            "con_plan": v.admite_plan(revision.grupos, revision.sueltos),
+        }
+
+    def exportar_sig(self, plan: int, completar: bool = False) -> str:
+        """El .sig nuevo o, si `completar`, el existente con la matriz de HASIC."""
+        from ..utils.vissim import sig_completado, sig_nuevo
+
+        planes = self._planes()
+        if completar:
+            return sig_completado(self.resultado, self.sig[1], planes, plan)
+        return sig_nuevo(self.resultado, planes, plan)
 
     def exportar(self, tipo: str, plan: int) -> bytes:
         ruta = f"/tmp/informe.{tipo}"

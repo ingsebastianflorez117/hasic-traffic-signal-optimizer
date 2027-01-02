@@ -123,6 +123,7 @@ async function calcular() {
   else if (antes?.firma !== res.firma) cambio = MODOS[modo].comparar?.(antes, res) ?? '';
   otroDocumento = false;
   $('b-pdf').disabled = $('b-xlsx').disabled = !!res.error;
+  $('b-sig').disabled = !res.planes.some(p => p.fases);
   $('resumen').classList.remove('viejo');
   $('pagina').classList.remove('viejo');
   olvidarFiguras();
@@ -181,10 +182,36 @@ const PAGINAS = {
     h2('Tiempos por grupo semafórico') + tabla(p.grupos, [1]),
   Desempeño: (r, p) => p && h2('Capacidad y nivel de servicio') + tabla(p.desempeno) + h2('Carga por carril') + tabla(r.carriles),
   Alternativas: r => tabla(r.alternativas, [9]),
+  Vissim: (r, p) => {
+    if (!p) return '';
+    const nuevo = h2('Archivo .sig nuevo') + (p.vissim
+    ? parrafo('Lleva un programa por alternativa, con el plan elegido arriba como programa 1, y la matriz de entretiempos. Los números son los grupos de señales que se asignan a las cabezas en Vissim.') +
+      '<div class="fila"><button data-sig="nuevo" class="descarga">Exportar .sig nuevo</button></div>' + tabla(p.vissim, [3])
+    : parrafo('Este plan opera sin semáforos: no hay un programa de señales para exportar.'));
+    const existente = h2('Completar un .sig existente') + sigExistente(r.sig);
+    return r.sig ? existente + nuevo : nuevo + existente;
+  },
 };
+function sigExistente(s) {
+  const abrir = t => `<button data-sig="abrir">${t}</button>`;
+  if (!s) return parrafo('HASIC empareja los grupos por su código (1, 5, 91, 21, 31…), revisa los tiempos de cada programa y agrega la matriz de entretiempos. No cambia los programas que trae el archivo.') + abrir('Abrir .sig existente');
+  const lista = (t, l) => l.length ? `<p><b>${t}:</b> ${esc(l.join(', '))}.</p>` : '';
+  return `<p id="sig-nombre"><b>${esc(s.nombre)}</b></p><div class="fila">${s.con_pareja ? '<button data-sig="completo" class="descarga">Guardar .sig completado</button>' : ''}${abrir('Abrir otro .sig')}<button data-sig="quitar">Quitar</button></div>` +
+    (s.con_pareja ? parrafo(s.con_plan ? 'El archivo completado lleva la matriz y, como un programa más, el plan elegido arriba.'
+      : 'El archivo completado lleva la matriz. El plan de HASIC no se agrega porque los grupos de los dos no coinciden uno a uno.')
+      : parrafo('Ningún grupo del archivo tiene el código de un grupo de esta intersección.')) +
+    lista('Grupos del .sig que no están en esta intersección, sin entretiempo', s.ajenos) + lista('Grupos de HASIC que el .sig no tiene', s.sueltos) +
+    h2('Tiempos por revisar') + (s.filas ? parrafo('Dependen de la geometría, las velocidades y los movimientos permitidos que tenga el dibujo: confírmelos antes de concluir que el programa incumple.') + tabla(s.filas, [1, 2])
+      : parrafo(s.con_pareja ? 'Los programas del archivo cumplen los entretiempos y los verdes mínimos calculados.' : 'No hay grupos para comparar.')) +
+    h2('Emparejamiento de grupos') + tabla(s.parejas, [2]);
+}
 let filtro = '';  // del Diagnóstico: un resultado, o todos
 const verPagina = n => $('p-resultados').querySelector(`[data-tab="${n}"]`).click();
 $('pagina').addEventListener('click', e => {
+  const sig = e.target.dataset.sig;
+  if (sig === 'abrir') $('archivo-sig').click();
+  else if (sig === 'quitar') pedir('cargar_sig').then(calcular);
+  else if (sig) exportarSig(sig === 'completo');
   if (e.target.dataset.filtro !== undefined) { filtro = e.target.dataset.filtro; pintarPagina(); }
 });
 function pintarPagina() {
@@ -716,9 +743,19 @@ async function abrirTexto(texto, mensaje) {
   reemplazar('abrir', mensaje, texto);
 }
 async function abrirArchivo(archivo) {
+  if (/\.sig$/i.test(archivo?.name)) return abrirSig(archivo);
   if (archivo) abrirTexto(await archivo.text(), `Se abrió ${archivo.name}.`);
 }
 $('archivo').onchange = async e => { await abrirArchivo(e.target.files[0]); e.target.value = ''; };
+$('archivo-sig').onchange = async e => { if (e.target.files[0]) await abrirSig(e.target.files[0]); e.target.value = ''; };
+async function abrirSig(archivo) {
+  try {
+    await pedir('cargar_sig', archivo.name, await archivo.text());
+    await calcular();
+    verPagina('Vissim');
+    nota(`Se abrió ${archivo.name}.`);
+  } catch (e) { nota(e.message); }
+}
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); if (est) abrirArchivo(e.dataTransfer.files[0]); });
 
@@ -747,6 +784,15 @@ async function exportar(tipo) {
   } catch (e) { nota(e.message); }
   botones.forEach(b => { b.disabled = !!res.error; });
 }
+async function exportarSig(completar) {
+  try {
+    await calcular();
+    if (res.error) { nota('Corrija los datos antes de exportar.'); return; }
+    const texto = await pedir('exportar_sig', plan, completar);
+    await guardar(completar ? res.sig.nombre.replace(/(\.sig)?$/i, '_hasic.sig') : `${nombreArchivo()}.sig`, texto);
+  } catch (e) { nota(e.message); }
+}
+$('b-sig').onclick = () => exportarSig(false);
 $('b-pdf').onclick = () => exportar('pdf');
 $('b-xlsx').onclick = () => exportar('xlsx');
 

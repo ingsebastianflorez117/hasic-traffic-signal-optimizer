@@ -210,6 +210,37 @@ def matriz_entretiempos(res: Resultado) -> pd.DataFrame:
     return pd.DataFrame(datos, index=n, columns=n, dtype=object)
 
 
+def vissim_grupos(res: Resultado, ev: PlanEvaluado) -> pd.DataFrame:
+    """Lo que lleva el .sig nuevo: un grupo de señales por fila, con el plan elegido."""
+    from . import vissim as v
+
+    filas = []
+    for g in v.grupos_nuevos(res):
+        grupo = res.grupos[g.propio]
+        verde, rojo = v.tiempos(res, ev.plan, g.propio)
+        am, ra = v.fijos(res, g.propio)
+        filas.append({
+            "N.º": g.id, "Grupo de señales": g.nombre, "Grupo de HASIC": grupo.nombre, "Descripción": grupo.descripcion,
+            "Inicio del verde (s)": verde, "Inicio del rojo (s)": rojo,
+            "Verde mínimo (s)": _num(res.datos.verde_min[g.propio], 0),
+            "Final del verde": f"Intermitente {am} s" if grupo.peatonal else f"Amarillo {am} s",
+            "Rojo y amarillo (s)": ra or "",
+        })
+    return pd.DataFrame(filas)
+
+
+def vissim_revision(res: Resultado, revision) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(pareja de cada grupo de un .sig existente, tiempos que no alcanzan lo calculado)."""
+    parejas = pd.DataFrame([{
+        "N.º": g.id, "Grupo del .sig": g.nombre,
+        "Grupos de HASIC": ", ".join(res.grupos[i].nombre for i in g.grupos) or "Sin pareja"} for g in revision.grupos])
+    filas = pd.DataFrame([{
+        "Programa": programa, "Grupos": grupos, "Revisión": tema,
+        "Tiene (s)": "—" if tiene is None else _num(tiene), "HASIC calcula (s)": _num(necesita)}
+        for programa, grupos, tema, tiene, necesita in revision.filas])
+    return parejas, filas
+
+
 def detalle_entretiempos(res: Resultado, todos: bool = False) -> pd.DataFrame:
     lista = res.detalles if todos else [d for _, _, d in res.detalle_que_rige()]
     return pd.DataFrame([{

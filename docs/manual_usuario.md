@@ -132,6 +132,30 @@ diagnóstico señala los que son menos exigentes que el Manual.
 **Archivo** permite guardar la intersección en un archivo `.json` y exportar el plan elegido a PDF o
 Excel. El Excel incluye el cálculo de entretiempos de todos los puntos de conflicto.
 
+### Programa de señales para Vissim (.sig)
+
+El botón **Vissim .sig** guarda un archivo para el control de tiempo fijo de PTV Vissim con:
+
+- Un grupo de señales por grupo semafórico, con el código del planeamiento: 1, 5, 91 (derecha 9(1)), 21, 31,
+  41. Si hay BRT, 1A es el mixto y 1B el BRT.
+- Un programa por alternativa. El plan elegido en el resumen queda como programa 1.
+- La matriz de entretiempos, asignada a todos los programas. Los pares que se permiten cediendo el paso no
+  llevan entretiempo.
+- El verde mínimo y los tiempos fijos: amarillo calculado, el rojo y amarillo de los parámetros (2 s si
+  está en cero, y nunca más que el todo rojo disponible) y 2 s de verde intermitente al final del verde peatonal.
+
+La pestaña **Vissim** muestra el número de cada grupo de señales, que es el que se asigna a las cabezas en la
+red. Las cabezas, los detectores y la red se dibujan en Vissim: el `.sig` no los contiene.
+
+**Abrir .sig existente**, en la misma pestaña, recibe un archivo que ya se tenga. HASIC empareja los grupos
+por su código, lista los tiempos que no alcanzan el entretiempo o el verde mínimo calculado, y
+**Guardar .sig completado** devuelve el archivo con la matriz agregada. Los programas originales no cambian. Si
+los grupos coinciden uno a uno, lleva además el plan elegido. Los grupos de otra intersección, los sonoros y
+los de protección se conservan sin entretiempo. El archivo abierto no se guarda con la intersección.
+
+Las diferencias dependen de la geometría, las velocidades y los movimientos permitidos del dibujo. Confírmelas
+antes de concluir que un programa incumple.
+
 ## 9. Mensajes frecuentes
 
 | Mensaje | Qué hacer |

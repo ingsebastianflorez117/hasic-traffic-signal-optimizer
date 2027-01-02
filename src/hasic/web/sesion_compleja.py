@@ -200,6 +200,7 @@ class SesionCompleja(Sesion):
     def abrir(self, texto: str) -> str:
         """Reemplaza el documento. Deshacer recupera el anterior."""
         self.doc = esquema.leer(texto)
+        self.sig = ("", "")
         self._reiniciar_seleccion()
         return self._confirmar()
 
@@ -208,6 +209,7 @@ class SesionCompleja(Sesion):
         self.doc = (esquema.documento_miniglorieta() if tipo == "miniglorieta"
                     else esquema.documento_glorieta(tipo == "glorieta_basica") if tipo.startswith("glorieta")
                     else esquema.documento_nuevo())
+        self.sig = ("", "")
         self._reiniciar_seleccion()
         return self._confirmar()
 

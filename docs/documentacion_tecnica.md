@@ -16,8 +16,8 @@
 | `core/desempeno.py` | Capacidad, demora, nivel de servicio y cola |
 | `core/normativa.py` | Diagnóstico, con umbrales en `core/normativa.json` |
 | `core/motor.py` | `calcular(interseccion)` une todo lo anterior |
-| `utils/`, `gui/` | Figuras, Excel, PDF y ventana |
-| `web/` | Sesión, dibujo y tablas para la versión del navegador (sección 13) |
+| `utils/`, `gui/` | Figuras, Excel, PDF, `.sig` de Vissim y ventana |
+| `web/` | Sesión, dibujo y tablas para la versión del navegador (sección 14) |
 
 El núcleo no depende de la interfaz:
 
@@ -225,10 +225,16 @@ Notas de interpretación:
 - `tests/test_complejo.py` cubre el JSON 2.0, las reglas de X y M y el editor. `tests/aceptacion_1a.js`,
   `aceptacion_1a1.js`, `aceptacion_1a2.js`, `aceptacion_1b.js`, `aceptacion_1b1.js`, `aceptacion_1c.js` y `aceptacion_1c1.js` hacen en el navegador las pruebas de aceptación
   [1A](prueba_aceptacion_1a.md), [1A.1](prueba_aceptacion_1a1.md), [1A.2](prueba_aceptacion_1a2.md), [1B](prueba_aceptacion_1b.md),
-  [1B.1](prueba_aceptacion_1b1.md), [1C](prueba_aceptacion_1c.md) [1C.1](prueba_aceptacion_1c1.md), [0.7.0](prueba_aceptacion_1d.md) y [0.8.0](prueba_aceptacion_1e.md). Las cinco últimas corren también en Windows, con Edge y sin red, en cada cambio del repositorio.
+  [1B.1](prueba_aceptacion_1b1.md), [1C](prueba_aceptacion_1c.md) [1C.1](prueba_aceptacion_1c1.md), [0.7.0](prueba_aceptacion_1d.md) y [0.8.0](prueba_aceptacion_1e.md). Las seis últimas, con la [0.9.0](prueba_aceptacion_1f.md), corren también en Windows, con Edge y sin red, en cada cambio del repositorio.
+
+- `tests/test_vissim.py` lee de vuelta cada `.sig` y comprueba sus verdes y entretiempos, con los ejemplos del
+  repositorio. La [prueba 0.9.0](prueba_aceptacion_1f.md) hace el recorrido en el navegador.
 
 ## 12. Límites
 
+- El `.sig` sigue la estructura que escribe Vissim 2020 (`version="202001"`), deducida de archivos reales y
+  sin probar dentro de Vissim. No lleva etapas, interetapas ni listas de programas diarios. Un grupo con verde
+  continuo queda con 1 s de rojo por ciclo, porque la secuencia necesita pasar por el rojo.
 - Las glorietas tienen sus propias reglas, fuentes y límites en [Reglas de los conflictos](reglas_conflictos_v2.md#10-glorieta).
 - Hasta cuatro accesos en la intersección sencilla y 8 en la compleja (6 si no se cambia el máximo), con
   30° o más entre vecinos.
@@ -244,7 +250,14 @@ Notas de interpretación:
   Planeación y Diseño (STT Bogotá, 2005); 29n es el uso de los planeamientos de la ciudad. Los de las diagonales (25 a 28,
   35 a 38 y `origen>destino`) son convenciones de esta herramienta.
 
-## 13. Versión web
+## 13. Archivo .sig
+
+`utils/vissim.py` escribe milisegundos. `display="3"` marca el inicio del verde y `display="1"` el del rojo; el
+amarillo o el intermitente terminan en el inicio del rojo. El verde peatonal de HASIC ya incluye el
+intermitente. El entretiempo de Vissim va del fin del verde de quien despeja al inicio del verde de quien
+entra, la misma definición de RILSA, así que los valores pasan sin conversión.
+
+## 14. Versión web
 
 La página de `web/` corre este mismo código Python dentro del navegador con
 [Pyodide](https://pyodide.org). No hay un servidor de cálculo ni fórmulas en JavaScript: los datos
